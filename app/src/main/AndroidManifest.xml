@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v2026.12.28 -->
+<!-- v2026.12.29 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
@@ -29,6 +29,8 @@
         <package android:name="art.kquinn.kuehealth" />
         <package android:name="art.kquinn.kuetools" />
         <package android:name="art.kquinn.kuego" />
+        <!-- Kindle books on the shelf open there. -->
+        <package android:name="com.amazon.kindle" />
     </queries>
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -63,6 +65,12 @@
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="application/vnd.comicbook+zip" />
                 <data android:mimeType="application/x-cbz" />
+            </intent-filter>
+            <!-- "Share" in Kindle: the book goes on the shelf by its name. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
 

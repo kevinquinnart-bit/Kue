@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuebooks
 
 import android.content.Intent
@@ -17,7 +17,8 @@ class MainActivity : ComponentActivity() {
         KueSettings.init(this)
         Google.init(this)
         Shelf.init(this)
-        handOver(intent)
+        // Opened again later from the phone's recent apps, what was shared then isn't shared anew.
+        if (savedInstanceState == null || intent?.action != Intent.ACTION_SEND) handOver(intent)
         KuePanels.opened(intent)
         // Words on screen can be held to select and copy.
         setContent { SelectionContainer { Ui.App() } }
@@ -29,8 +30,18 @@ class MainActivity : ComponentActivity() {
         KuePanels.opened(intent)
     }
 
-    /** "Open with KueBooks" from another app (Files, Gmail, a browser download): added to the shelf and opened. */
+    /**
+     * "Open with KueBooks" from another app (Files, Gmail, a browser download): added to the shelf and opened. A book
+     * shared from Kindle: its name shown on the Add books page, to be added there.
+     */
     private fun handOver(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND) {
+            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+            fun words(name: String) = intent.getCharSequenceExtra(name)?.toString().orEmpty().take(MOST_SHARED)
+            val told = Kindle.told(words(Intent.EXTRA_TEXT), words(Intent.EXTRA_SUBJECT))
+            if (told != null) Kindle.shared = told else Shelf.told = "That isn't a Kindle book."
+            return
+        }
         val uri = intent?.takeIf { it.action == Intent.ACTION_VIEW }?.data ?: return
         lifecycleScope.launch {
             val ids = Shelf.addFiles(listOf(uri))
@@ -56,5 +67,10 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         if (isChangingConfigurations) return
         Updates.left(applicationContext)
+    }
+
+    private companion object {
+        /** The most letters read of what is shared. */
+        const val MOST_SHARED = 2_000
     }
 }

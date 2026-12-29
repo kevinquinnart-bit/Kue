@@ -1,4 +1,4 @@
-// v2026.12.29.4
+// v2026.12.29.5
 package art.kquinn.kuebooks
 
 import android.graphics.Bitmap
@@ -28,10 +28,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -54,10 +58,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -199,7 +206,7 @@ private const val WIDEST_LETTER = 0.64f
 
 /** The front page: carry on reading, then every book. */
 object ShelfPage {
-    private val shows = listOf("All", "Reading", "Ebooks", "Audiobooks", "PDFs", "Comics", "Finished")
+    private val shows = listOf("All", "Reading", "Ebooks", "Kindle", "Audiobooks", "PDFs", "Comics", "Finished")
 
     @Composable
     fun Show(onSettings: () -> Unit, onAdd: () -> Unit, onOpen: (String) -> Unit) {
@@ -252,7 +259,8 @@ object ShelfPage {
                     val p = places[b.id]
                     when (show) {
                         "Reading" -> p != null && p.at > 0 && !p.done
-                        "Ebooks" -> b.kind == "epub" || b.kind == "txt"
+                        "Ebooks" -> b.kind == "epub" || b.kind == "txt" || b.kind == Kindle.KIND
+                        "Kindle" -> b.kind == Kindle.KIND
                         "Audiobooks" -> b.kind == Audiobooks.KIND
                         "PDFs" -> b.kind == "pdf"
                         "Comics" -> b.kind == "cbz"
@@ -260,14 +268,18 @@ object ShelfPage {
                         else -> true
                     }
                 }
-            // A book opens here, with its cover coming near; an audiobook in KueSounds.
+            // A book opens here, with its cover coming near; an audiobook in KueSounds, and a Kindle book in Kindle.
             val open = { b: Book, tapped: String ->
-                if (b.kind == Audiobooks.KIND) Audiobooks.listen(context, b.id)
-                else {
-                    Motion.tap(tapped)
-                    onOpen(b.id)
+                when (b.kind) {
+                    Audiobooks.KIND -> Audiobooks.listen(context, b.id)
+                    Kindle.KIND -> Kindle.open(context, b)
+                    else -> {
+                        Motion.tap(tapped)
+                        onOpen(b.id)
+                    }
                 }
             }
+            val kindle = books.any { it.kind == Kindle.KIND }
             LazyColumn(Modifier.fillMaxSize()) {
                 if (reading != null && search.isEmpty())
                     item("carry") {
@@ -289,8 +301,11 @@ object ShelfPage {
                                 Words(carryOn, 13, K.Accent, bold = true)
                                 Words(reading.title, 17, bold = true)
                                 if (reading.author.isNotBlank()) Words(reading.author, 13, K.Soft)
-                                ReaderUi.Progress(Rules.progress(reading.kind, p), Modifier.padding(top = 4.dp))
-                                Words(Rules.progressWords(reading.kind, p), 12, K.Soft)
+                                if (reading.kind == Kindle.KIND) Words("In Kindle", 12, K.Soft)
+                                else {
+                                    ReaderUi.Progress(Rules.progress(reading.kind, p), Modifier.padding(top = 4.dp))
+                                    Words(Rules.progressWords(reading.kind, p), 12, K.Soft)
+                                }
                             }
                         }
                     }
@@ -314,7 +329,9 @@ object ShelfPage {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            for (s in shows) if (s != "Audiobooks" || listened.isNotEmpty())
+                            for (s in shows) if (
+                                (s != "Audiobooks" || listened.isNotEmpty()) && (s != "Kindle" || kindle)
+                            )
                                 KueSettings.SubChip(s, show == s, look) { show = s }
                         }
                     }
@@ -380,13 +397,15 @@ object ShelfPage {
     @Composable
     private fun BookRow(b: Book, p: Place, open: Boolean, onOpen: () -> Unit, onMore: () -> Unit) {
         val listened = b.kind == Audiobooks.KIND
+        val kindle = b.kind == Kindle.KIND
         Column(Modifier.fillMaxWidth()) {
             Row(
                 Modifier.fillMaxWidth()
                     .heightIn(min = 76.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .clickable(
-                        onClickLabel = (if (listened) "Listen to " else "Read ") + b.title,
+                        onClickLabel =
+                            (if (listened) "Listen to " else "Read ") + b.title + if (kindle) " in Kindle" else "",
                         onClick = onOpen,
                     )
                     .padding(start = 16.dp, top = 8.dp, end = 4.dp, bottom = 8.dp),
@@ -404,6 +423,7 @@ object ShelfPage {
                             " · " +
                             when {
                                 listened -> "KueSounds"
+                                kindle -> "Kindle"
                                 b.account.isNotEmpty() -> b.account.substringBefore('@')
                                 else -> "on this phone"
                             },
@@ -417,6 +437,10 @@ object ShelfPage {
                     Spacer(Modifier.width(6.dp))
                     Words("Listen", 15, K.Accent, bold = true)
                 }
+                if (kindle) {
+                    Spacer(Modifier.width(10.dp))
+                    KueSettings.Icon(KueSettings.Icons.OPEN, 18.dp, K.Accent)
+                }
                 IconButton(KueSettings.Icons.MORE, "More for " + b.title, onClick = onMore)
             }
             // What else can be done with it, in place (no pop-up).
@@ -426,7 +450,7 @@ object ShelfPage {
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     if (!listened && (p.done || p.at > 0))
-                        Button("Start again") {
+                        Button(if (kindle) "Mark as new" else "Start again") {
                             Shelf.keep(b.id, Place(parts = p.parts))
                             onMore()
                         }
@@ -439,6 +463,7 @@ object ShelfPage {
                         if (listened) Audiobooks.remove(b.id) else Shelf.remove(b.id)
                         val still =
                             if (listened) "It's still in KueSounds."
+                            else if (kindle) "It's still in Kindle."
                             else if (b.account.isNotEmpty()) "It's still in your Drive." else ""
                         Shelf.told = b.title + " taken off. " + still
                     }
@@ -525,11 +550,14 @@ object AddPage {
             }
         }
 
+        val shared = Kindle.shared
+        val scroll = rememberScrollState()
+        LaunchedEffect(shared) { if (shared != null) scroll.scrollTo(0) }
         Column(Modifier.fillMaxSize()) {
             Title("Add books", onBack)
             Column(
                 Modifier.fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -543,7 +571,10 @@ object AddPage {
                         else K.Soft,
                     )
 
-                KueSettings.GroupLabel("This phone", look, Modifier.padding(top = 6.dp))
+                // One just shared from Kindle comes first.
+                if (shared != null) KindleBooks(shared, onBack)
+
+                KueSettings.GroupLabel("This phone", look, Modifier.padding(top = if (shared == null) 6.dp else 14.dp))
                 Button("Pick books", main = true, icon = KueSettings.Icons.PHONE) {
                     pickFiles.launch(
                         arrayOf(
@@ -601,9 +632,76 @@ object AddPage {
                     K.Soft,
                 )
 
+                if (shared == null) KindleBooks(null, onBack)
+
                 KueSettings.GroupLabel("Audiobooks", look, Modifier.padding(top = 14.dp))
                 Words(Audiobooks.words(), 13, K.Soft)
             }
+        }
+        DisposableEffect(Unit) { onDispose { Kindle.shared = null } }
+    }
+
+    /** A Kindle book put on the shelf by its name: typed in, or as Kindle [shared] it, to look over first. */
+    @Composable
+    private fun KindleBooks(shared: Kindle.Told?, onBack: () -> Unit) {
+        val look = K.look
+        val here = Kindle.here(LocalContext.current)
+        var typing by rememberSaveable(shared) { mutableStateOf(shared != null) }
+        var title by rememberSaveable(shared) { mutableStateOf(shared?.title.orEmpty()) }
+        var author by rememberSaveable(shared) { mutableStateOf(shared?.author.orEmpty()) }
+        val first = remember { FocusRequester() }
+        val add = {
+            if (title.isNotBlank()) {
+                Shelf.told = Kindle.add(title, author, shared?.link.orEmpty())
+                // One that was shared is shown on the shelf; after one typed in, the next can be typed straight away.
+                if (shared != null) onBack()
+                else {
+                    title = ""
+                    author = ""
+                    first.requestFocus()
+                }
+            }
+        }
+        KueSettings.GroupLabel("Kindle", look, Modifier.padding(top = if (shared == null) 14.dp else 6.dp))
+        if (!here && shared == null) {
+            Words("With the Kindle app on this phone, its books can be on this shelf too.", 13, K.Soft)
+            return
+        }
+        if (typing) {
+            Typed(title, "Title", ImeAction.Next, Modifier.focusRequester(first)) { title = it }
+            Typed(author, "Author", ImeAction.Done, onDone = add) { author = it }
+            Button("Add to the shelf", main = true, icon = KueSettings.Icons.PLUS, onClick = add)
+            LaunchedEffect(Unit) { if (title.isEmpty()) first.requestFocus() }
+        } else Button("Add a Kindle book", icon = BookIcons.BOOK) { typing = true }
+        Words(
+            "Opens in the Kindle app." + if (shared == null) " Or share a book from Kindle to KueBooks." else "",
+            13,
+            K.Soft,
+        )
+    }
+
+    /** A box to type one line in, with [hint] in it until then. */
+    @Composable
+    private fun Typed(
+        value: String,
+        hint: String,
+        action: ImeAction,
+        modifier: Modifier = Modifier,
+        onDone: () -> Unit = {},
+        onChange: (String) -> Unit,
+    ) {
+        Box(Modifier.field(K.look)) {
+            if (value.isEmpty()) Words(hint, 15, K.Soft.copy(alpha = 0.6f))
+            BasicTextField(
+                value,
+                onChange,
+                singleLine = true,
+                textStyle = TextStyle(color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins),
+                cursorBrush = SolidColor(K.Accent),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = action),
+                keyboardActions = KeyboardActions(onDone = { onDone() }),
+                modifier = modifier.fillMaxWidth().semantics { contentDescription = hint },
+            )
         }
     }
 }

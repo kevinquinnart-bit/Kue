@@ -1,4 +1,4 @@
-// v2026.12.29.4
+// v2026.12.29.5
 package art.kquinn.kuebooks
 
 import android.content.Context
@@ -27,7 +27,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * One book. [account]: the Google account it is in ("" for a book on this phone). [uri]: where a phone book is (a file
- * picked, or one found in a folder picked); for a Drive book, its Drive file id.
+ * picked, or one found in a folder picked); for a Drive book, its Drive file id; for a Kindle book, its number at
+ * Amazon, the link that leads to that, or "".
  */
 data class Book(
     val id: String,
@@ -68,7 +69,8 @@ object Rules {
 
     fun kindWords(kind: String) =
         when (kind) {
-            "epub" -> "Ebook"
+            "epub",
+            Kindle.KIND -> "Ebook"
             "pdf" -> "PDF"
             "cbz" -> "Comic"
             "txt" -> "Text"
@@ -168,11 +170,12 @@ object Rules {
         else ((p.part + p.frac) / p.parts).coerceIn(0f, 1f)
     }
 
-    /** "New", "34%", "Finished". */
+    /** "New", "34%", "Finished"; how far through a Kindle book is, only Kindle knows. */
     fun progressWords(kind: String, p: Place): String =
         when {
             p.done -> "Finished"
             p.at == 0L -> "New"
+            kind == Kindle.KIND -> "Started"
             else -> (progress(kind, p) * 100).toInt().toString() + "%"
         }
 
@@ -256,6 +259,15 @@ object Rules {
         return known.isEmpty() || known.any { it in names }
     }
 
+    /** Whether two books go by the same name; one with no author given may be anyone's. */
+    fun sameName(a: Book, b: Book): Boolean =
+        bare(a.title) == bare(b.title) &&
+            (a.author.isBlank() || b.author.isBlank() || bare(a.author) == bare(b.author))
+
+    /** The id of a Kindle book, made from its name. */
+    fun kindleId(title: String, author: String): String =
+        "k:" + UUID.nameUUIDFromBytes((bare(title) + "|" + bare(author)).toByteArray())
+
     /** Natural order for page names: "page2" before "page10". */
     fun natural(name: String): String = name.lowercase().replace(Regex("\\d+")) { it.value.padStart(8, '0') }
 
@@ -264,7 +276,7 @@ object Rules {
         val words = search.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
         if (words.isEmpty()) return books
         return books.filter { b ->
-            val all = (b.title + " " + b.author + " " + kindWords(b.kind)).lowercase()
+            val all = (b.title + " " + b.author + " " + kindWords(b.kind) + " " + b.kind).lowercase()
             words.all { it in all }
         }
     }
@@ -388,6 +400,12 @@ object Shelf {
             saveBooks()
         }
         return new.size
+    }
+
+    /** Puts [b] on the shelf by hand, even if it was once taken off. */
+    fun put(b: Book) {
+        prefs().edit().putStringSet("hidden", hidden() - b.id).apply()
+        add(listOf(b))
     }
 
     /** Takes books off the shelf that came from [account] or folder [from] and are no longer there. */
