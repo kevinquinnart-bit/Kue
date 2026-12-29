@@ -679,6 +679,17 @@ internal fun FilmPage(
                         }
                     }
                 }
+                item(key = "share") {
+                    KindChip("Share", false) {
+                        Share.title(
+                            context,
+                            film.name,
+                            film.year.takeIf { it > 0 } ?: yearInName(film.name),
+                            imdb,
+                            series = false,
+                        )
+                    }
+                }
             }
         }
         if (alike.isNotEmpty())
