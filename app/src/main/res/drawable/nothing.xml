@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- v2026.12.27 -->
-<!-- Nothing at all: for Android's own opening picture, as KueTV has its own (Opening.kt). -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@android:color/transparent" />
-</shape>
