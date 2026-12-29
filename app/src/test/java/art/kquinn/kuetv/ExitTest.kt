@@ -1,6 +1,7 @@
-// v2026.12.27.3
+// v2026.12.29
 package art.kquinn.kuetv
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -8,7 +9,11 @@ import android.graphics.Bitmap
 import android.os.Looper
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalDensity
@@ -84,6 +89,13 @@ class ExitTest {
         }
         looper.idle()
     }
+
+    /** Whether KueTV is the home screen is read on another thread. */
+    private fun waitForTheOtherThread() =
+        repeat(20) {
+            Thread.sleep(50)
+            settle(50)
+        }
 
     private fun press(key: Key) {
         rule.onAllNodes(isRoot())[0].performKeyInput { pressKey(key, 20) }
@@ -165,6 +177,53 @@ class ExitTest {
         assertTrue("to the TV's own home screen", wentHome())
         assertTrue("KueTV closes behind it", rule.activity.isFinishing)
         assertTrue("and the Home button is the TV's own", HomeGuard.left(rule.activity))
+    }
+
+    @Test
+    fun backLandsOnItFromTheRowsBelowToo() {
+        watcher(true)
+        open("Home")
+        press(Key.DirectionDown)
+        assertTrue("on a channel: " + on(), "Channel" in on())
+        back()
+        assertEquals(Exit.NAME, on())
+    }
+
+    @Test
+    fun backLandsOnItOnceKueTvBecomesTheHomeScreen() {
+        open("Home")
+        watcher(true)
+        TvHome.changed()
+        waitForTheOtherThread()
+        back()
+        assertEquals(Exit.NAME, on())
+    }
+
+    @Test
+    fun backNeverClosesTheTvsHomeScreen() {
+        val entry = ComponentName(rule.activity.packageName, "art.kquinn.kuetv.TvHome")
+        fun home(on: Int) = rule.activity.packageManager.setComponentEnabledSetting(entry, on, 1)
+        home(PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
+        assertTrue(TvHome.isOn(rule.activity))
+        var page by mutableStateOf(false)
+        var heard = 0
+        rule.setContent {
+            BackStays()
+            if (page) BackHandler { heard++ }
+        }
+        waitForTheOtherThread()
+        back()
+        assertFalse("still opening", rule.activity.isFinishing)
+        page = true
+        settle(300)
+        back()
+        assertEquals("a page's own Back comes first", 1, heard)
+        page = false
+        home(PackageManager.COMPONENT_ENABLED_STATE_DISABLED)
+        TvHome.changed()
+        waitForTheOtherThread()
+        back()
+        assertTrue("where it isn't, Back leaves as it always has", rule.activity.isFinishing)
     }
 
     @Test
