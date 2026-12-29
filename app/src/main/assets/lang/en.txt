@@ -1214,3 +1214,18 @@ Give back the TV's own home screen
 Giving back the TV's home screen…
 The TV's home screen wouldn't open.
 Update while the TV is off
+Update while the TV is in standby
+Go to the TV's own home screen
+KueTV opens again when the TV next comes on
+Opening the TV's home screen…
+Keep the TV's own home screen
+The TV's own home screen is back
+Make KueTV the home screen again?
+OK to do it
+Back to leave it
+Asking the TV…
+KueTV is the TV's home screen again.
+Make KueTV the TV's home screen
+Making KueTV the home screen…
+Turn off before removing KueTV
+Needs USB debugging on
