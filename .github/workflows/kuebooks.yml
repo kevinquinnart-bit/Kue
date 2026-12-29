@@ -1,4 +1,4 @@
-# v2026.12.24
+# v2026.12.29
 name: KueBooks
 
 # Every push to this branch: test, build, and put the app on the "kuebooks" download.
@@ -89,7 +89,8 @@ jobs:
           # The download (updates itself), and the Google Play version as the bundle the store takes.
           # A compile error is shown as a note on the run, readable without signing in.
           set +e
-          ./gradlew :app:assembleDirectRelease :app:bundlePlayRelease --stacktrace > build.log 2>&1
+          ./gradlew :app:assembleDirectRelease --stacktrace > build.log 2>&1 &&
+            ./gradlew :app:bundlePlayRelease --stacktrace >> build.log 2>&1
           built=$?
           set -e
           tail -40 build.log
@@ -101,6 +102,16 @@ jobs:
           cp app/build/outputs/apk/direct/release/app-direct-universal-release.apk dist/KueBooks.apk
           # Each kind of chip's own half, which updates download.
           for abi in armeabi-v7a arm64-v8a; do cp app/build/outputs/apk/direct/release/app-direct-$abi-release.apk dist/KueBooks-$abi.apk; done
+          # The list of what KueBooks runs, with the build it is for: put on with it, the app's code is ready at once. One list
+          # does for every kind of chip, as long as the code in them is the same.
+          cp app/build/outputs/apk/direct/release/baselineProfiles/0/app-direct-universal-release.dm dist/KueBooks.dm
+          for abi in armeabi-v7a arm64-v8a; do
+            for a in KueBooks KueBooks-$abi; do unzip -v dist/$a.apk 'classes*.dex' | awk '/dex$/ {print $7, $8}' > /tmp/$a.code; done
+            cmp /tmp/KueBooks.code /tmp/KueBooks-$abi.code || { echo "The $abi half has other code than the whole app"; exit 1; }
+          done
+          printf '{"packageName":"art.kquinn.kuebooks","versionCode":%s}' "$VERSION_CODE" > /tmp/manifest.json
+          zip -j dist/KueBooks.dm /tmp/manifest.json
+          unzip -l dist/KueBooks.dm | grep -q 'primary.prof$' || { echo "The list of what KueBooks runs is empty"; exit 1; }
           ls -l dist
           cp app/build/outputs/bundle/playRelease/app-play-release.aab dist/KueBooks-play.aab
           printf 'KueBooks, version %s\n' "$VERSION_NAME" > dist/NOTES.md
@@ -120,6 +131,7 @@ jobs:
             dist/KueBooks.apk
             dist/KueBooks-armeabi-v7a.apk
             dist/KueBooks-arm64-v8a.apk
+            dist/KueBooks.dm
             dist/KueBooks-play.aab
           body_path: dist/NOTES.md
           prerelease: false

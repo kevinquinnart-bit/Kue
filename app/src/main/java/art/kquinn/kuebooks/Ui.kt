@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.29
 package art.kquinn.kuebooks
 
 import android.Manifest
@@ -346,7 +346,12 @@ object Ui {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     Box(Modifier.weight(1f)) {
                         val home = { screen = Screen.Shelf }
-                        KueMotion.Pages(screen, Screen.Shelf, K.Page) { s ->
+                        KueMotion.Pages(
+                            screen,
+                            Screen.Shelf,
+                            K.Page,
+                            comes = { (it as? Screen.Read)?.let { s -> Motion.opening(s.id) } },
+                        ) { s ->
                             when (s) {
                                 Screen.Shelf ->
                                     ShelfPage.Show(

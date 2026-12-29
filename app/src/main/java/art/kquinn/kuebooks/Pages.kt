@@ -1,8 +1,9 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuebooks
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,16 +58,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** The covers shown last, so that one coming back into view is there at once. */
+private val covers = LruCache<String, Bitmap>(48)
+
 /** A book's cover: the one kept from inside it, else a drawn book with its kind. */
 @Composable
 internal fun Cover(b: Book, width: Dp) {
-    val tick = Shelf.covers
+    val key = b.id + " " + Shelf.covers
     val pic by
-        produceState<Bitmap?>(null, b.id, tick) {
-            value =
+        produceState(covers.get(key), key) {
+            if (covers.get(key) == null)
                 withContext(Dispatchers.IO) {
-                    Shelf.coverFile(b.id).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
-                }
+                        Shelf.coverFile(b.id).takeIf { it.exists() }?.let { BitmapFactory.decodeFile(it.path) }
+                    }
+                    ?.let { covers.put(key, it) }
+            value = covers.get(key)
         }
     val shape = RoundedCornerShape(6.dp)
     val p = pic
@@ -148,12 +154,15 @@ object ShelfPage {
                                 .clip(RoundedCornerShape(12.dp))
                                 .combinedClickable(
                                     onClickLabel = "Carry on reading " + reading.title,
-                                    onClick = { onOpen(reading.id) },
+                                    onClick = {
+                                        Motion.tap(Motion.carry(reading.id))
+                                        onOpen(reading.id)
+                                    },
                                 )
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Cover(reading, 66.dp)
+                            Box(with(Motion) { Modifier.standing(carry(reading.id)) }) { Cover(reading, 66.dp) }
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Words("Carry on reading", 13, K.Accent, bold = true)
@@ -204,7 +213,10 @@ object ShelfPage {
                             b,
                             places[b.id] ?: Place(),
                             held == b.id,
-                            onOpen = { onOpen(b.id) },
+                            onOpen = {
+                                Motion.tap(Motion.row(b.id))
+                                onOpen(b.id)
+                            },
                             onHold = { held = if (held == b.id) "" else b.id },
                         )
                     }
@@ -254,7 +266,7 @@ object ShelfPage {
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Cover(b, 42.dp)
+                Box(with(Motion) { Modifier.standing(row(b.id)) }) { Cover(b, 42.dp) }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Words(b.title, 15, bold = true)

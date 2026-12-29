@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.29
 package art.kquinn.kuebooks
 
 // The reader: a book's pages, its look and its place. The same reader as KueSounds'.
@@ -57,6 +57,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -147,10 +148,20 @@ object ReaderUi {
         }
         var file by remember(id) { mutableStateOf<File?>(null) }
         var failed by remember(id) { mutableStateOf(false) }
+        // The page has come to rest: the shelf under it is put in its new order, and the words drawn, only then.
+        val page = KueMotion.LocalPage.current
+        var here by remember(id) { mutableStateOf(page == null) }
+        LaunchedEffect(id) {
+            page?.arrived()
+            here = true
+        }
         LaunchedEffect(id) {
             file = Shelf.fileOf(b)
             if (file == null) failed = true
-            else Shelf.keep(b.id, Shelf.place(b.id).copy(at = System.currentTimeMillis(), done = false))
+            else {
+                page?.arrived()
+                Shelf.keep(b.id, Shelf.place(b.id).copy(at = System.currentTimeMillis(), done = false))
+            }
         }
         val f = file
         when {
@@ -178,14 +189,14 @@ object ReaderUi {
                     )
                 }
             b.kind == "pdf" || b.kind == "cbz" -> Pages(b, f, back)
-            else -> TextReader(b, f, back)
+            else -> TextReader(b, f, here, back)
         }
     }
 
     /** EPUB and text books: one chapter at a time in a web page, styled to the reader's choices. */
     @SuppressLint("SetJavaScriptEnabled")
     @Composable
-    private fun TextReader(b: Book, file: File, back: () -> Unit) {
+    private fun TextReader(b: Book, file: File, here: Boolean, back: () -> Unit) {
         val ctx = LocalContext.current
         val look = K.look
         var epub by remember(b.id) { mutableStateOf<Epub?>(null) }
@@ -216,9 +227,17 @@ object ReaderUi {
             Message("This file isn't a book KueBooks can read.", back)
             return
         }
-        if (e == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = K.KueBlue)
+        if (e == null || !here) {
+            // A blank page in the reader's own colour until the words are on it.
+            val paper = remember {
+                Color(android.graphics.Color.parseColor(ReadLook.pages[ReadLook.theme(ctx)].second))
+            }
+            Column(Modifier.fillMaxSize().background(paper)) {
+                Column(Modifier.background(K.Page)) { Title(b.title, back, form = true) }
+                if (here)
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = K.KueBlue)
+                    }
             }
             return
         }
@@ -388,7 +407,8 @@ object ReaderUi {
                 }
             Box(Modifier.weight(1f)) {
                 AndroidView(
-                    modifier = Modifier.fillMaxSize(),
+                    // Kept in its own part of the page: as it starts it paints all it can reach.
+                    modifier = Modifier.fillMaxSize().clipToBounds(),
                     factory = { c ->
                         WebView(c).apply {
                             setBackgroundColor(android.graphics.Color.parseColor(bg))
