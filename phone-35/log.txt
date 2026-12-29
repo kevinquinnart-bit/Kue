@@ -1,0 +1,54 @@
+   49  Android 15
+   49  screen 1080 2400 WebView Current WebView Update Service state
+   75  ok   covers without opening 6 of 6 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg']
+   95  text opens at (0, 0.0)
+   98  ok   text a swipe left goes on a page (0, 0.0) (1, 0.0)
+   98  ok   text the page is another one
+  101  ok   text a swipe right goes back (0, 0.0)
+  101  ok   text to the very same page 0
+  105  ok   text held half way, the flat part is as it was 0
+  105  ok   text and the page is lifted
+  111  ok   text let go where it was, it stays (0, 0.0)
+  118  text six quick swipes (0, 0.0) (1, 0.0139)
+  118  ok   text quick swipes go on
+  194  chapters crossed 1 [(0, 0.0), (1, 0.0), (1, 0.0135), (1, 0.027), (1, 0.0405), (1, 0.0405), (1, 0.0541), (1, 0.0676), (1, 0.0676), (1, 0.0676), (1, 0.0811), (1, 0.0946), (1, 0.0946), (1, 0.1081), (1, 0.1216), (1, 0.1351), (1, 0.1486), (1, 0.1622), (1, 0.1757), (1, 0.1757), (1, 0.1892), (1, 0.2027), (1, 0.2162), (1, 0.2297), (1, 0.2432), (1, 0.2568), (1, 0.2703), (1, 0.2838), (1, 0.2973), (1, 0.2973), (1, 0.2973), (1, 0.2973), (1, 0.2973), (1, 0.3108), (1, 0.3243)]
+  194  BAD  every swipe turned a page 9 did not
+  212  BAD  and back the same way [(1, 0.3243), (1, 0.3243), (1, 0.3243), (1, 0.3243), (1, 0.3243), (1, 0.3243), (1, 0.3243), (1, 0.3243), (1, 0.3243), (1, 0.3243), (1, 0.3243)]
+  225  NOT ON SCREEN: Text size and page colour | Alice's Adventures in Wonderland / Contents · 2 of 15 / Alice’s Adventures in Wonderland / The Project Gutenberg eBook of Alice's Adventures in Wonderland / This eBook is for the use of anyone anywhere in the United States and most other parts of the world at no cost and with almost no restrictions whatsoever. You may copy it, give it away or re-use it under the terms of the Project Gutenberg Lice
+  238  NOT ON SCREEN: A+ | Alice's Adventures in Wonderland / Contents · 2 of 15 / Alice’s Adventures in Wonderland / The Project Gutenberg eBook of Alice's Adventures in Wonderland / This eBook is for the use of anyone anywhere in the United States and most other parts of the world at no cost and with almost no restrictions whatsoever. You may copy it, give it away or re-use it under the terms of the Project Gutenberg Lice
+  251  NOT ON SCREEN: A+ | Alice's Adventures in Wonderland / Contents · 2 of 15 / Alice’s Adventures in Wonderland / The Project Gutenberg eBook of Alice's Adventures in Wonderland / This eBook is for the use of anyone anywhere in the United States and most other parts of the world at no cost and with almost no restrictions whatsoever. You may copy it, give it away or re-use it under the terms of the Project Gutenberg Lice
+  263  NOT ON SCREEN: A+ | Alice's Adventures in Wonderland / Contents · 2 of 15 / Alice’s Adventures in Wonderland / The Project Gutenberg eBook of Alice's Adventures in Wonderland / This eBook is for the use of anyone anywhere in the United States and most other parts of the world at no cost and with almost no restrictions whatsoever. You may copy it, give it away or re-use it under the terms of the Project Gutenberg Lice
+  276  NOT ON SCREEN: Paper | Alice's Adventures in Wonderland / Contents · 2 of 15 / Alice’s Adventures in Wonderland / The Project Gutenberg eBook of Alice's Adventures in Wonderland / This eBook is for the use of anyone anywhere in the United States and most other parts of the world at no cost and with almost no restrictions whatsoever. You may copy it, give it away or re-use it under the terms of the Project Gutenberg Lice
+  280  ok   larger words, the same chapter (1, 0.3243) (1, 0.3243)
+  298  NOT ON SCREEN: Contents and bookmarks | Books / Carry on reading / Alice's Adventures in Wonderland / Lewis Carroll / 8% / Add books / 6 books / All / Reading / Ebooks / PDFs / Comics / Finished / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · 8% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · 1% · on this phone / comic / Comic · New · on this phone / Le Vrai Régime anti-cancer / Pr David Khayat / Ebook · 
+  310  NOT ON SCREEN: Read aloud | At a glance / Tue, Dec 29 / Gmail / Photos / YouTube / Home / Phone / Messages / Chrome / KueBooks / Google search / Google app / Voice search / Google Lens
+  320  voice ['- STREAM_TTS (aliased to: STREAM_MUSIC):', '   Volume Group: AUDIO_STREAM_TTS']
+  327  NOT ON SCREEN: Stop reading aloud | At a glance / Tue, Dec 29 / Gmail / Photos / YouTube / Home / Phone / Messages / Chrome / KueBooks / Google search / Google app / Voice search / Google Lens
+  331  BAD  a swipe from the very edge stays in the book
+  355  ok   arabic turns the other way (0, 0.0) (1, 0.0)
+  382  ok   manga turns the other way (0, 0.0) (1, 0.0)
+  411  ok   pdf three swipes, page four (3, 0.0)
+  413  ok   pdf one back (2, 0.0)
+  424  ok   pdf larger, the same page (3, 0.0) (3, 0.0)
+  428  ok   pdf and back (3, 0.0)
+  440  ok   pdf past the last page it is finished {'at': 1798550233503, 'done': True, 'frac': 0.0, 'part': 7, 'parts': 8}
+  442  BAD  pdf and shut
+  465  ok   comic three swipes, page four (3, 0.0)
+  467  ok   comic one back (2, 0.0)
+  477  ok   comic larger, the same page (3, 0.0) (3, 0.0)
+  482  ok   comic and back (3, 0.0)
+  493  ok   comic past the last page it is finished {'at': 1798550287981, 'done': True, 'frac': 0.0, 'part': 7, 'parts': 8}
+  495  ok   comic and shut
+  517  ok   switch off: scrolled (1, 0.0) (1, 0.3416)
+  519  ok   and a swipe across does nothing
+  534  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  535  ok   nothing fell over
+  535  Native Heap    29469    29416        0        0    33480    42592    36146     2011
+         Native Heap:    29416                          33480
+            Graphics:        0                              0
+           TOTAL PSS:    57431            TOTAL RSS:   195052      TOTAL SWAP (KB):        0
+  535  === BAD 4
+  535    - every swipe turned a page 9 did not
+  535    - and back the same way [(1, 0.3243), (1, 0.3243), (1, 0.3243), (1, 0.3243), (1, 0.3243), (1, 0.3243), (1, 0.3243), (1, 0.3243), (1, 0.3243), (1, 0.3243), (1, 0.3243)]
+  535    - a swipe from the very edge stays in the book
+  535    - pdf and shut
