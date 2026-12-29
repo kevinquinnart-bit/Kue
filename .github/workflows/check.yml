@@ -1,0 +1,25 @@
+name: KueTV trial
+on:
+  push:
+    branches: [ claude/kuetv-secure-1229a ]
+permissions:
+  contents: write
+jobs:
+  servers:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-22.04, ubuntu-24.04, ubuntu-24.04-arm ]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: Try it
+        run: |
+          (sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg python3-pip libnss3-tools) > /dev/null 2>&1
+          pip install -q playwright --break-system-packages 2>/dev/null || pip install -q playwright
+          [ $(uname -m) = aarch64 ] && (python3 -m playwright install --with-deps chromium > /dev/null 2>&1 || true)
+          python3 --version; openssl version; ffmpeg -version | head -1
+          bash check/make_src.sh; python3 check/try_share.py $PWD/cloud-recorder/recorder.py
+          GOBIN=$PWD go install github.com/letsencrypt/pebble/v2/cmd/pebble@v2.10.3 2> /dev/null; python3 check/try_secure.py $PWD/cloud-recorder/recorder.py $PWD/pebble $(go env GOMODCACHE)/github.com/letsencrypt/pebble/v2@v2.10.3
+          SRC=$PWD python3 check/swap.py

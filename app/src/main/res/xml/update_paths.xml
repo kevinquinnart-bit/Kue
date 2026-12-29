@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- What KueTV can hand to other apps: a newer KueTV, to the device's installer, and a recording that is shared. -->
-<paths>
-    <cache-path name="update" path="update/" />
-    <external-files-path name="recordings" path="recordings/" />
-</paths>

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # KueTV's cloud recorder. Records what KueTV sends it at the set times, free version of a channel first, and serves
 # the recordings to KueTV with seeking, and the words said in them for their subtitles. One can be shared by a link of
-# its own, which any browser plays. Python 3 and ffmpeg only.
-import array, ctypes, hashlib, hmac, html, json, os, platform, random, re, secrets, shutil, socket, subprocess, sys
-import tempfile, threading, time, urllib.parse, zipfile
+# its own, which any browser plays. Python 3, ffmpeg and openssl only.
+import array, base64, ctypes, hashlib, hmac, html, ipaddress, json, os, platform, random, re, secrets, shutil, socket
+import ssl, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from operator import add, mul
 
-VERSION = 8  # shown in the log and to KueTV; one more with each change to what it does
+VERSION = 9  # shown in the log and to KueTV; one more with each change to what it does
 CONF = os.environ.get("KUETV_CONF", "/etc/kuetv-recorder.conf")
 conf = json.load(open(CONF))
 KEY = conf["key"]
@@ -1334,6 +1334,206 @@ ENDED = """<div class="about"><h1>This link has ended</h1>
 <p>Ask the person who sent it for a new one.</p></div>"""
 
 
+# Links that open the secure way (https), so that no browser warns of them. It takes a certificate for this server's own
+# address, which Let's Encrypt gives for nothing to whoever answers there. One lasts six days, so a new one is fetched
+# every three. Letting port 443 in to this server is what asks for it, and agrees to their terms
+# (https://letsencrypt.org/repository/): until something has come in by that port, nothing is asked of them.
+LETS_ENCRYPT = "https://acme-v02.api.letsencrypt.org/directory"
+ISSUER = conf.get("issuer", LETS_ENCRYPT)
+SECURE_PORT = int(conf.get("secure_port", 443))
+HALF_USED = 80 * 3600  # seconds left at which a new one is fetched: more often than this, and they stop giving them
+OWN_NAME = "1.3.6.1.5.5.7.1.31"  # what the proof is kept under in a certificate (RFC 8737)
+knocked = threading.Event()  # something has come in by the secure port
+# The certificate in use, the proof while one is asked for, and when KueTV last came by the address it is for.
+secure = {"now": None, "proof": None, "until": 0, "why": "", "met": 0}
+
+
+def b64(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def openssl(*words, told=b""):
+    done = subprocess.run(["openssl", *words], input=told, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+    if done.returncode:
+        raise RuntimeError("openssl " + words[0] + ": " + done.stderr.decode(errors="replace").strip()[-200:])
+    return done.stdout
+
+
+def known_from_outside(address):
+    """Whether a certificate can be had for an address: Let's Encrypt gives them for those on the internet only."""
+    try:
+        return ipaddress.ip_address(address).version == 4 and (ISSUER != LETS_ENCRYPT or ipaddress.ip_address(address).is_global)
+    except ValueError:
+        return False
+
+
+def met_at(host):
+    """Keeps the address that KueTV reaches this server at: the server can't tell by itself. Another one takes its place
+    only once nothing has come by it for an hour, so that two in use don't go on swapping."""
+    address = host.partition(":")[0]
+    if not known_from_outside(address):
+        return
+    with lock:
+        if address != load("secure.json", {}).get("address"):
+            if time.time() - secure["met"] < 3600:
+                return
+            save("secure.json", {"address": address})
+        secure["met"] = time.time()
+
+
+class Issuer:
+    """Whoever gives the certificates, asked the way they are all asked (RFC 8555)."""
+
+    def __init__(self):
+        self.key = path("tls/account.key")
+        if not os.path.exists(self.key):
+            openssl("genrsa", "-out", self.key, "2048")
+        number = openssl("rsa", "-in", self.key, "-noout", "-modulus").decode().strip().partition("=")[2]
+        self.public = {"e": "AQAB", "kty": "RSA", "n": b64(bytes.fromhex(number))}
+        self.mark = b64(hashlib.sha256(json.dumps(self.public, separators=(",", ":")).encode()).digest())
+        self.account = self.once = None
+        self.places = json.loads(self.send(ISSUER)[0])
+        self.account = self.ask(self.places["newAccount"], {"termsOfServiceAgreed": True})[1]["Location"]
+
+    def send(self, url, body=None):
+        r = urllib.request.Request(url, body, {"Content-Type": "application/jose+json", "User-Agent": "KueTV-recorder/%d" % VERSION})
+        with urllib.request.urlopen(r, timeout=60) as a:
+            self.once = a.headers.get("Replay-Nonce") or self.once
+            return a.read(), a.headers
+
+    def ask(self, url, what=None, tries=5):
+        """Asks for something, signed. Without [what] it only looks."""
+        if self.once is None:
+            self.send(self.places["newNonce"])
+        who = {"kid": self.account} if self.account else {"jwk": self.public}
+        top = b64(json.dumps(dict(who, alg="RS256", nonce=self.once, url=url)).encode())
+        text = "" if what is None else b64(json.dumps(what).encode())
+        sign = b64(openssl("dgst", "-sha256", "-sign", self.key, told=(top + "." + text).encode()))
+        self.once = None
+        try:
+            return self.send(url, json.dumps({"protected": top, "payload": text, "signature": sign}).encode())
+        except urllib.error.HTTPError as e:
+            said = e.read().decode(errors="replace")
+            self.once = e.headers.get("Replay-Nonce")
+            if "badNonce" in said and tries > 1:
+                return self.ask(url, what, tries - 1)
+            raise RuntimeError("%d %s" % (e.code, said[:300])) from None
+
+    def when_done(self, url):
+        """What is at [url] once it is settled."""
+        for _ in range(40):
+            now = json.loads(self.ask(url)[0])
+            if now["status"] in ("valid", "ready"):
+                return now
+            if now["status"] not in ("pending", "processing"):
+                why = [c["error"].get("detail", "") for c in now.get("challenges", []) if c.get("error")]
+                raise RuntimeError(" ".join(why) or str(now.get("error") or now["status"]))
+            time.sleep(1.5)
+        raise RuntimeError("no answer in time")
+
+    def certificate(self, address):
+        """A new certificate for [address], and its key, as one text."""
+        order = {"identifiers": [{"type": "ip", "value": address}]}
+        if "shortlived" in self.places.get("meta", {}).get("profiles", {}):
+            order["profile"] = "shortlived"
+        said, heads = self.ask(self.places["newOrder"], order)
+        said, order = json.loads(said), heads["Location"]
+        for one in said["authorizations"]:
+            ways = json.loads(self.ask(one)[0])
+            if ways["status"] == "valid":
+                continue
+            way = next(c for c in ways["challenges"] if c["type"] == "tls-alpn-01")
+            proof = hashlib.sha256((way["token"] + "." + self.mark).encode()).hexdigest()
+            asks_for(address, "-x509", "-days", "2", "-out", path("tls/proof.pem"), extra=OWN_NAME + "=critical,DER:04:20:" + proof)
+            secure["proof"] = shown(path("tls/proof.pem"), "acme-tls/1", path("tls/new.key"))
+            self.ask(way["url"], {})
+            self.when_done(one)
+        self.ask(said["finalize"], {"csr": b64(asks_for(address, "-outform", "DER"))})
+        done = self.when_done(order)
+        while "certificate" not in done:
+            time.sleep(1.5)
+            done = self.when_done(order)
+        return open(path("tls/new.key")).read() + self.ask(done["certificate"])[0].decode()
+
+
+def asks_for(address, *how, extra=""):
+    """Asks for a certificate for [address], or makes one here (-x509), with a key of its own in tls/new.key."""
+    with open(path("tls/ask.conf"), "w") as f:
+        f.write("[req]\ndistinguished_name=who\nprompt=no\n%s=more\n[who]\n" % ("x509_extensions" if extra else "req_extensions"))
+        f.write("[more]\nsubjectAltName=critical,IP:%s\n%s\n" % (address, extra))
+    openssl("genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256", "-out", path("tls/new.key"))
+    return openssl("req", "-new", "-sha256", "-subj", "/", "-config", path("tls/ask.conf"), "-key", path("tls/new.key"), *how)
+
+
+def shown(cert, speaks, key=None):
+    made = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    made.load_cert_chain(cert, key)
+    made.set_alpn_protocols([speaks])
+    return made
+
+
+def put_to_use():
+    """Takes up the certificate that is kept, when it is for the address this server is at and still good."""
+    kept, address = path("tls/now.pem"), load("secure.json", {}).get("address")
+    if not address or not os.path.exists(kept):
+        return
+    ends = ssl.cert_time_to_seconds(openssl("x509", "-in", kept, "-noout", "-enddate").decode().strip().partition("=")[2])
+    fits = b"does match" in openssl("x509", "-in", kept, "-noout", "-checkip", address)
+    secure.update(now=shown(kept, "http/1.1") if fits else None, until=ends if fits else 0)
+
+
+def secure_link(link):
+    """The whole of a link that opens the secure way, or None while there is no certificate."""
+    if not secure["now"] or secure["until"] < time.time() + 600:
+        return None
+    port = "" if SECURE_PORT == 443 else ":%d" % SECURE_PORT
+    return "https://" + load("secure.json", {}).get("address", "") + port + "/w/" + link
+
+
+def securer():
+    """Fetches a certificate, and the next one when half its time is gone. After a no it waits longer each time."""
+    wait = again = 0
+    address = None
+    while True:
+        time.sleep(3)
+        try:
+            now = load("secure.json", {}).get("address")
+            if now != address:
+                address, wait, again = now, 0, 0
+                secure.update(now=None, until=0)
+                put_to_use()
+            if not address or time.time() < again or secure["until"] > time.time() + HALF_USED:
+                continue
+            if not knocked.is_set() and not os.path.exists(path("tls/now.pem")):
+                continue
+            os.makedirs(path("tls"), mode=0o700, exist_ok=True)
+            text = Issuer().certificate(address)
+            with open(path("tls/now.pem.new"), "w") as f:
+                f.write(text)
+            os.replace(path("tls/now.pem.new"), path("tls/now.pem"))
+            put_to_use()
+            secure["why"], wait = "", 0
+            log("links are secure until", time.strftime("%Y-%m-%d %H:%M", time.localtime(secure["until"])))
+        except Exception as e:
+            wait = min(max(wait * 2, 900), 6 * 3600)
+            again, secure["why"] = time.time() + wait, str(e)[:300]
+            log("no certificate:", e)
+        finally:
+            secure["proof"] = None
+
+
+def let_in(port):
+    """Opens a port in this server's own firewall, as setting it up did for the first one."""
+    rule = ["INPUT", "-p", "tcp", "--dport", str(port), "-j", "ACCEPT"]
+    if os.geteuid() or not shutil.which("iptables"):
+        return
+    quiet_ = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+    if subprocess.run(["iptables", "-C"] + rule, **quiet_).returncode:
+        subprocess.run(["iptables", "-I", rule[0], "1"] + rule[1:], **quiet_)
+        if shutil.which("netfilter-persistent"):
+            subprocess.run(["netfilter-persistent", "save"], **quiet_)
+
+
 def halt(pid, how):
     """Stops a recording being made now: "keep" what there is, or "drop" it."""
     if pid not in running:
@@ -1666,6 +1866,7 @@ def scheduler():
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    way = "http"
 
     def handle(self):
         """A browser tries a link the secure way first. That is hung up on at once, for it to go on without waiting."""
@@ -1684,7 +1885,10 @@ class Handler(BaseHTTPRequestHandler):
     def allowed(self):
         q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
         given = self.headers.get("X-Key") or (q.get("key") or [""])[0]
-        return hmac.compare_digest(given.encode(), KEY.encode())
+        right = hmac.compare_digest(given.encode(), KEY.encode())
+        if right:
+            met_at(self.headers.get("Host", ""))
+        return right
 
     def reply(self, code, value=None, text=None, kind="text/plain"):
         body = (text if text is not None else json.dumps(value)).encode()
@@ -1719,7 +1923,8 @@ class Handler(BaseHTTPRequestHandler):
                                         "recording": [dict(v, id=k) for k, v in running.items()], "failed": load("failed.json", [])[-10:],
                                         "have": [p["id"] for p in plans["plans"] if ep_of(p) in have], "bad": list(bad_now()),
                                         "set": [{k: p.get(k) for k in told} for p in plans["plans"]],
-                                        "fixing": len(load("fix.json", [])), "words": words_status()})
+                                        "fixing": len(load("fix.json", [])), "words": words_status(),
+                                        "secure": {"until": int(secure["until"] * 1000), "asked": knocked.is_set(), "why": secure["why"]}})
         if r == "/api/recordings":
             with lock:
                 until = {s["id"]: s["until"] for s in shares()}
@@ -1773,7 +1978,7 @@ class Handler(BaseHTTPRequestHandler):
         head = '<meta property="og:type" content="video.other">\n<meta property="og:site_name" content="KueTV">\n'
         head += '<meta property="og:title" content="%s">\n<meta property="og:description" content="%s">' % (plain(rec["title"]), plain(told))
         if re.fullmatch(r"[\w.:\[\]-]+", host) and os.path.exists(path("rec/" + rec["id"] + ".jpg")):
-            head += '\n<meta property="og:image" content="http://%s%s/p.jpg">' % (host, link)
+            head += '\n<meta property="og:image" content="%s://%s%s/p.jpg">' % (self.way, host, link)
         put = {"LINK": link, "TITLE": plain(rec["title"]), "CHANNEL": plain(rec.get("channel", "")), "ABOUT": plain(about),
                "START": str(int(rec.get("start") or 0)), "UNTIL": str(int(one["until"])), "SEP": '" · "' if rec.get("channel") else '""'}
         body = re.sub("LINK|TITLE|CHANNEL|ABOUT|START|UNTIL|SEP", lambda m: put[m.group()], WATCH)
@@ -1924,7 +2129,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(507, {"error": "room"})
             one = share(rec)
             log("shared:", rec["title"])
-            return self.reply(200, {"path": "/w/" + one["link"], "until": one["until"]})
+            return self.reply(200, {"path": "/w/" + one["link"], "until": one["until"], "link": secure_link(one["link"])})
         # Set again by hand after being cancelled: recorded after all.
         if r.startswith("/api/plans/") and r.endswith("/again"):
             with lock:
@@ -1969,12 +2174,74 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(404, {"error": "no"})
 
 
+class SecureHandler(Handler):
+    """What comes in by the secure port: the shared recordings, and nothing else of the recorder's."""
+    way = "https"
+
+    def setup(self):
+        # Here, on a thread of its own, so that one that is slow to begin holds nobody else up.
+        self.request.settimeout(30)
+        self.request.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        if self.request.recv(1, socket.MSG_PEEK):
+            knocked.set()
+        self.request = self.server.door.wrap_socket(self.request, server_side=True)
+        super().setup()
+
+    def handle(self):
+        try:
+            BaseHTTPRequestHandler.handle(self)
+        except OSError:
+            pass
+
+    def finish(self):
+        try:
+            super().finish()
+        finally:
+            self.connection.close()
+
+    def allowed(self):
+        return False
+
+    def send_file(self, *a, **k):
+        self.connection.settimeout(3600)  # paused, it asks for nothing for a while
+        super().send_file(*a, **k)
+        self.connection.settimeout(30)
+
+
+class SecureServer(ThreadingHTTPServer):
+    def __init__(self, at):
+        super().__init__(at, SecureHandler)
+        self.door = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self.door.sni_callback = self.which
+
+    def which(self, sock, name, door):
+        """Whoever gives the certificates asks for this address by its number turned round (RFC 8738), to see the proof."""
+        proof = secure["proof"] if (name or "").rstrip(".").endswith(".in-addr.arpa") else None
+        if not proof and not secure["now"]:
+            return ssl.ALERT_DESCRIPTION_INTERNAL_ERROR
+        sock.context = proof or secure["now"]
+
+    def handle_error(self, request, client):
+        pass
+
+
+def secure_side():
+    """Answers by the secure port too, where this server has it free."""
+    try:
+        server = SecureServer(("0.0.0.0", SECURE_PORT))
+        let_in(SECURE_PORT)
+    except Exception as e:
+        secure["why"] = str(e)
+        return log("no secure links:", e)
+    threading.Thread(target=securer, daemon=True).start()
+    server.serve_forever()
+
+
 SOURCE = "https://raw.githubusercontent.com/kevinquinnart-bit/Kue/main/cloud-recorder/recorder.py"
 
 
 def updater():
     """Every hour, while nothing is recording: if a newer recorder is on GitHub, stop, and the service starts it."""
-    import urllib.request
     me = os.path.abspath(__file__)
     while True:
         time.sleep(3600)
@@ -2002,7 +2269,7 @@ def main():
     # Failures kept with no reason are cleared.
     save("failed.json", [x for x in load("failed.json", []) if x.get("why")])
     pick_up()
-    for work in (scheduler, updater, fixer, photographer, slimmer, writer, sharer):
+    for work in (scheduler, updater, fixer, photographer, slimmer, writer, sharer, secure_side):
         threading.Thread(target=work, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
 
