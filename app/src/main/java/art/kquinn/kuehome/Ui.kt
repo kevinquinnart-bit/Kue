@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.29
 package art.kquinn.kuehome
 
 import android.Manifest
@@ -364,15 +364,12 @@ object Ui {
             }
         LaunchedEffect(Unit) { if (!allowed) ask.launch(Ble.permissions()) }
         // Bluetooth turned on or off, or allowed in the phone's own settings, while KueHome is open.
-        LaunchedEffect(Unit) {
-            while (true) {
-                delay(1500)
-                val nowOn = Ble.on(context)
-                val nowAllowed = Ble.allowed(context)
-                if (nowOn && !btOn && nowAllowed && Lights.connectOnOpen) Ble.connectAll(context)
-                btOn = nowOn
-                allowed = nowAllowed
-            }
+        Every(1500) {
+            val nowOn = Ble.on(context)
+            val nowAllowed = Ble.allowed(context)
+            if (nowOn && !btOn && nowAllowed && Lights.connectOnOpen) Ble.connectAll(context)
+            btOn = nowOn
+            allowed = nowAllowed
         }
         LaunchedEffect(Lights.told) {
             if (Lights.told.isNotEmpty()) {
