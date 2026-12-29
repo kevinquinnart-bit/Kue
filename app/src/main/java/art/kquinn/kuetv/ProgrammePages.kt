@@ -472,6 +472,33 @@ internal fun Pane.ProgrammePage(
                                 programme.stopMs,
                             )
                         val reminded = reminders.any { it.id == remind.id }
+                        val save = {
+                            val p =
+                                catchupPlayable(
+                                    channel.name,
+                                    account,
+                                    channel.id,
+                                    programme,
+                                    serverAheadSec,
+                                )
+                            TimedStore.add(
+                                context,
+                                Timed.whole(
+                                    channel.name,
+                                    programme.title.ifBlank { "Programme" },
+                                    p.url,
+                                    programme.startMs,
+                                    programme.stopMs - programme.startMs,
+                                    System.currentTimeMillis(),
+                                ),
+                            )
+                            kueToast(
+                                context,
+                                "Saving \"" +
+                                    programme.title.ifBlank { "this programme" } +
+                                    "\" to Recordings. It carries on with the app closed.",
+                            )
+                        }
                         ProgrammeRow(
                             whenText =
                                 if (group != null)
@@ -544,7 +571,8 @@ internal fun Pane.ProgrammePage(
                                 (if (i == 0 && lead == 0) Modifier.focusRequester(first) else Modifier).then(
                                     if (key == state.resumeKey) Modifier.focusRequester(resume) else Modifier
                                 ),
-                            // Catch-up: holding OK saves the whole programme to Recordings, without watching it.
+                            // Catch-up: holding OK saves the whole programme to Recordings, without watching it. A
+                            // phone offers to share it too.
                             onHold =
                                 if (onNow && !catchUp)
                                     ({
@@ -559,35 +587,25 @@ internal fun Pane.ProgrammePage(
                                                     onPlay(listOf(Playable(programme.title, u)), 0, false, key)
                                                 }
                                     })
-                                else if (!catchUp || group != null || !providerHas(programme)) null
-                                else
+                                else if (!catchUp || group != null) null
+                                else if (LocalPhone.current)
                                     ({
-                                        val p =
-                                            catchupPlayable(
-                                                channel.name,
-                                                account,
-                                                channel.id,
-                                                programme,
-                                                serverAheadSec,
-                                            )
-                                        TimedStore.add(
-                                            context,
-                                            Timed.whole(
-                                                channel.name,
-                                                programme.title.ifBlank { "Programme" },
-                                                p.url,
-                                                programme.startMs,
-                                                programme.stopMs - programme.startMs,
-                                                System.currentTimeMillis(),
-                                            ),
-                                        )
-                                        kueToast(
-                                            context,
-                                            "Saving \"" +
-                                                programme.title.ifBlank { "this programme" } +
-                                                "\" to Recordings. It carries on with the app closed.",
-                                        )
-                                    }),
+                                        menu =
+                                            programme.title to
+                                                listOfNotNull(
+                                                    if (providerHas(programme)) "Save to Recordings" to save else null,
+                                                    "Share" to
+                                                        {
+                                                            Share.programme(
+                                                                context,
+                                                                channel.name,
+                                                                programme.title,
+                                                                programme.startMs,
+                                                            )
+                                                        },
+                                                )
+                                    })
+                                else if (providerHas(programme)) save else null,
                         )
                     }
                 }
@@ -986,13 +1004,15 @@ private fun Pane.EpisodePage(
         ) {
             seriesChoosing = false
         }
+    val imdb = if (show.id.startsWith(Catalogue.PREFIX)) show.id.removePrefix(Catalogue.PREFIX) else null
+    val year = Regex("\\d{4}").find(show.about.year)?.value?.toIntOrNull() ?: yearInName(show.name)
     // Wikipedia's facts for the series, with its ratings first.
     val page =
         rememberFacts(
             show.id,
-            if (show.id.startsWith(Catalogue.PREFIX)) show.id.removePrefix(Catalogue.PREFIX) else null,
+            imdb,
             show.name,
-            Regex("\\d{4}").find(show.about.year)?.value?.toIntOrNull() ?: yearInName(show.name),
+            year,
             series = true,
             shown = ratingOf(show.about.rating),
         )
@@ -1013,7 +1033,7 @@ private fun Pane.EpisodePage(
         scores = page.scores,
         about = show.about,
         type = "series",
-        imdb = if (show.id.startsWith(Catalogue.PREFIX)) show.id.removePrefix(Catalogue.PREFIX) else null,
+        imdb = imdb,
         poster = seriesPoster,
         catalogue =
             if (show.id.startsWith(Catalogue.PREFIX)) "series" to show.id.removePrefix(Catalogue.PREFIX) else null,
@@ -1089,6 +1109,9 @@ private fun Pane.EpisodePage(
                             )
                         }
                     }
+                item(key = "share") {
+                    KindChip("Share", false) { Share.title(context, show.name, year, imdb, series = true) }
+                }
             }
         }
         when {
