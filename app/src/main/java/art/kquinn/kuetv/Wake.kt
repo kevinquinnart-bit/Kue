@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuetv
 
 /**
@@ -64,6 +64,7 @@ internal object Wake {
                 ScreenReader,
                 SearchHistory,
                 SeriesLinks,
+                Share,
                 SharedMini,
                 SleepTimer,
                 SpareKeys,

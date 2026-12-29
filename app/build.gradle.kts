@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -120,6 +120,8 @@ dependencies {
     // Speech to words on the device, for subtitles where a channel sends none: sherpa-onnx 1.12.23 (Apache 2.0), ARM
     // only.
     implementation(files("libs/speech-engine.aar"))
+    // The code to scan when something is shared from a TV (Apache 2.0).
+    implementation("com.google.zxing:core:3.5.3")
     implementation("androidx.core:core:1.19.0")
     implementation("androidx.annotation:annotation:1.10.0")
     testImplementation("junit:junit:4.13.2")

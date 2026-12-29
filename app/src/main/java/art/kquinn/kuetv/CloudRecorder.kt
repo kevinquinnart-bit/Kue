@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuetv
 
 // The server side is cloud-recorder/recorder.py in this repository.
@@ -45,6 +45,8 @@ object CloudRecorder {
         val locked: Boolean = false,
         /** The recorder has made subtitles for it. From recorder v7. */
         val subtitles: Boolean = false,
+        /** Until when its link works; 0 when it isn't shared. From recorder v8. */
+        val sharedUntil: Long = 0,
     )
 
     /** [provider]: recorded from the provider, on its one connection; false from a free version of the channel. */
@@ -68,6 +70,7 @@ object CloudRecorder {
         val bad: Set<String> = emptySet(),
         /** Null before recorder v7. */
         val words: WordsStatus? = null,
+        val version: Int = 0,
     )
 
     /**
@@ -98,6 +101,14 @@ object CloudRecorder {
         private set
 
     private fun mark(channel: String, startMs: Long) = channel.trim().lowercase() + "|" + startMs / 60_000
+
+    /** Goes up when a recording is shared or no longer is, for a list of them that is showing to be asked for again. */
+    var shareChanges by mutableIntStateOf(0)
+        private set
+
+    fun shareChanged() {
+        shareChanges++
+    }
 
     /** The recording of a programme, by its id, or null. */
     fun recorded(channel: String, startMs: Long): String? = kept[mark(channel, startMs)]
@@ -274,6 +285,7 @@ object CloudRecorder {
                     o.get("series")?.asBoolean ?: false,
                     o.get("locked")?.asBoolean ?: false,
                     o.get("words")?.asString == "made",
+                    o.get("shared")?.asLong ?: 0,
                 )
             }
                 .getOrNull()
@@ -326,6 +338,7 @@ object CloudRecorder {
             o.getAsJsonArray("have")?.mapNotNull { runCatching { it.asInt }.getOrNull() }.orEmpty().toSet(),
             o.getAsJsonArray("bad")?.mapNotNull { runCatching { it.asString }.getOrNull() }.orEmpty().toSet(),
             WordsStatus.read(o),
+            o.get("version")?.asInt ?: 0,
         )
     }
 
@@ -371,6 +384,33 @@ object CloudRecorder {
     fun watched(context: Context, id: String) {
         runCatching { call(request(context, "/api/recordings/$id/watched").post(ByteArray(0).toRequestBody()).build()) }
     }
+
+    /** A recording's own link and until when it works, or [why] there is none. */
+    class Shared(val link: String?, val untilMs: Long, val why: String = "")
+
+    /** Has the recorder make a link that plays this one recording to whoever has it. Off the screen's thread. */
+    fun share(context: Context, id: String): Shared {
+        val (code, text) =
+            call(request(context, "/api/recordings/$id/share").post(ByteArray(0).toRequestBody()).build())
+        if (code == 200) {
+            val o = JsonParser.parseString(text).asJsonObject
+            return Shared(address(context) + o.get("path").asString, o.get("until").asLong)
+        }
+        val old = code == 404 && runCatching { status(context).version < 8 }.getOrDefault(false)
+        val why =
+            when {
+                old -> "Your recorder is about to update itself for this. Try again in an hour."
+                code == 507 -> "The recorder is too full to share it. Delete a recording first."
+                code == 409 -> "It's from a locked channel, so it can't be played."
+                code == 404 -> "The recorder no longer has it."
+                else -> "The recorder didn't answer. Try again."
+            }
+        return Shared(null, 0, why)
+    }
+
+    /** Ends a recording's link. Off the screen's thread. */
+    fun unshare(context: Context, id: String): Boolean =
+        call(request(context, "/api/recordings/$id/share").delete().build()).first == 200
 
     fun delete(context: Context, id: String): Boolean = runCatching {
         call(request(context, "/api/recordings/$id").delete().build()).first == 200

@@ -1,4 +1,4 @@
-<!-- v2026.12.29 -->
+<!-- v2026.12.29.2 -->
 # KueTV
 
 An IPTV app for Android TV and Android phones (one app, it lays itself out for each), written from scratch. No code from any other IPTV player.
@@ -14,6 +14,7 @@ An IPTV app for Android TV and Android phones (one app, it lays itself out for e
 - `Opening.kt`: the logo putting itself together as KueTV opens; its pictures are made by `art/opening/make_opening.py`
 - `Exit.kt`: out of KueTV to the TV's own home screen
 - `TvHome.kt`: KueTV as the TV's own home screen, and keeping that place; `HomeGuard.kt`: the Home button, and opening KueTV when the TV comes on; `TvStart.kt`: switching that on; `TvDebugging.kt`: the TV's own debugging, which both go through
+- `Share.kt`: sharing a recording, programme or film: the phone's share list, or a code to scan on a TV
 - `Player.kt`: the player; `Engine.kt`: what it opens a stream with
 - `Subtitles.kt`: a stream's own subtitles, or others when it sends none; `AutoSubs.kt`: made on the device from the sound; `RecorderWords.kt`: made by the cloud recorder
 - `Device.kt`: telling a TV from a phone
@@ -22,7 +23,7 @@ An IPTV app for Android TV and Android phones (one app, it lays itself out for e
 - `TvApps.kt`: the free UK and Irish TV apps (opens them, or the app store)
 - `PhoneLink.kt`, `Relay.kt`: the TV's Irish players fetching through the phone's connection
 - `app/src/test`: tests against a pretend provider
-- `cloud-recorder/recorder.py`: the cloud recorder, a small server's program that records while the TV is off and writes down what is said in each recording; `pack-words.sh` packs what it does that with
+- `cloud-recorder/recorder.py`: the cloud recorder, a small server's program that records while the TV is off, writes down what is said in each recording, and gives one a link of its own when it is shared; `pack-words.sh` packs what it does that with
 - `.github/scripts/quick-model.py`: makes the words model for the TV quicker to get ready
 
 Every push to the `main` branch builds the app and publishes it as `KueTV.apk` on the `kuetv` release. Each build is also put on the old `kuetv2` release as `KueTV2.apk`, so apps up to 0.1.156 still find it.
