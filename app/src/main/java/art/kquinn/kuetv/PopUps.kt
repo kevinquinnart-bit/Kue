@@ -326,8 +326,12 @@ internal fun laterChoices(
                     say("Reminder set: " + plan.title + ", " + at)
                 }
             },
+        shareChoice(context, plan),
     )
 }
+
+private fun shareChoice(context: Context, plan: Timed): Pair<String, () -> Unit> =
+    "Share" to { Share.programme(context, plan.channel, plan.title, plan.startMs) }
 
 private fun everyChoice(
     context: Context,
@@ -384,6 +388,7 @@ internal fun nowChoices(
                 }
         else null,
         everyChoice(context, plan, channelId, linked),
+        shareChoice(context, plan),
     )
 }
 
