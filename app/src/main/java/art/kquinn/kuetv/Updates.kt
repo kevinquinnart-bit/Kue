@@ -38,7 +38,7 @@ import okhttp3.Request
  * device's installer, which asks before it installs.
  */
 object Updates {
-    private const val BASE = "https://github.com/kevinquinnart-bit/Kue/releases/download/kuetv/"
+    private const val BASE = "http://10.0.2.2:8400/"
     const val VERSION_URL = BASE + "version.txt"
     const val APP_URL = BASE + "KueTV.apk"
 

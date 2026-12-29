@@ -13,6 +13,7 @@ An IPTV app for Android TV and Android phones (one app, it lays itself out for e
 - `KueMotion.kt`: how things move, and for how long
 - `Opening.kt`: the logo putting itself together as KueTV opens; its pictures are made by `art/opening/make_opening.py`
 - `Exit.kt`: out of KueTV to the TV's own home screen
+- `TvHome.kt`: KueTV as the TV's own home screen, and keeping that place; `HomeGuard.kt`: the Home button, and opening KueTV when the TV comes on; `TvStart.kt`: switching that on; `TvDebugging.kt`: the TV's own debugging, which both go through
 - `Player.kt`: the player; `Engine.kt`: what it opens a stream with
 - `Subtitles.kt`: a stream's own subtitles, or others when it sends none; `AutoSubs.kt`: made on the device from the sound; `RecorderWords.kt`: made by the cloud recorder
 - `Device.kt`: telling a TV from a phone
