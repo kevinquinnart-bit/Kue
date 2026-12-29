@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuebooks
 
 import android.content.Context
@@ -9,13 +9,15 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import java.io.File
+import java.text.Normalizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -120,6 +122,38 @@ object Rules {
             )
         )
 
+    /** A picture, by its file's ending: a comic's page. */
+    fun isPicture(name: String): Boolean =
+        name.substringAfterLast('.', "").lowercase() in setOf("jpg", "jpeg", "png", "webp")
+
+    /** A title without what follows its colon, semicolon or bracket. */
+    fun mainTitle(title: String): String = title.split(':', ';', '(', '[').first().trim().ifEmpty { title }
+
+    /**
+     * What a book may be called and by whom: as it says, or, with no author known, from a name like "Author - Title".
+     */
+    fun namesOf(title: String, author: String): List<Pair<String, String>> {
+        val parts = title.split(" - ").map { it.trim() }.filter { it.isNotEmpty() }
+        if (author.isNotBlank() || parts.size != 2) return listOf(title to author)
+        return listOf(parts[1] to parts[0], parts[0] to parts[1])
+    }
+
+    /** Only letters and figures, in lower case and without accents, for telling whether two names are the same. */
+    private fun bare(text: String): String =
+        Normalizer.normalize(text.lowercase(), Normalizer.Form.NFD)
+            .replace(Regex("[\\p{M}'’]"), "")
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
+
+    /** Whether a book found by name is the one looked for: the same main title, and a name of its author's. */
+    fun sameBook(title: String, author: String, found: String, by: List<String>): Boolean {
+        fun main(t: String) = bare(mainTitle(t)).removePrefix("the ").removePrefix("a ").removePrefix("an ")
+        if (main(title).isEmpty() || main(title) != main(found)) return false
+        val known = bare(author).split(' ').filter { it.length > 2 }
+        val names = by.flatMap { bare(it).split(' ') }
+        return known.isEmpty() || known.any { it in names }
+    }
+
     /** Natural order for page names: "page2" before "page10". */
     fun natural(name: String): String = name.lowercase().replace(Regex("\\d+")) { it.value.padStart(8, '0') }
 
@@ -143,10 +177,18 @@ object Shelf {
     var told by mutableStateOf("")
     /** What is being done now (looking in Drive), shown on the front page. */
     var doing by mutableStateOf("")
-    /** Changes when covers are made, for screens to follow. */
-    var covers by mutableIntStateOf(0)
+    /** How many covers each book has had, for screens to follow. */
+    private val coversKept = mutableStateMapOf<String, Int>()
     /** Whole-app switch, on to start: phone copies of Drive books not opened for a month are cleared. */
     var tidy by mutableStateOf(true)
+        private set
+
+    /** Whole-app switch, on to start: a swipe turns the page. Off, a chapter is scrolled. */
+    var turns by mutableStateOf(true)
+        private set
+
+    /** Whole-app switch, on to start: an ebook with no cover inside is looked up by name. */
+    var lookUp by mutableStateOf(true)
         private set
 
     private val gson = Gson()
@@ -159,6 +201,9 @@ object Shelf {
         app = context.applicationContext
         val p = prefs()
         tidy = p.getBoolean("tidy", true)
+        turns = p.getBoolean("turns", true)
+        lookUp = p.getBoolean("lookUp", true)
+        Covers.init(app)
         runCatching {
             val list: List<Book>? = gson.fromJson(p.getString("books", null), object : TypeToken<List<Book>>() {}.type)
             books.addAll(list.orEmpty().filter { it.id.isNotEmpty() })
@@ -186,6 +231,25 @@ object Shelf {
     fun chooseTidy(on: Boolean) {
         tidy = on
         prefs().edit().putBoolean("tidy", on).apply()
+    }
+
+    fun chooseTurns(on: Boolean) {
+        turns = on
+        prefs().edit().putBoolean("turns", on).apply()
+    }
+
+    fun chooseLookUp(on: Boolean) {
+        lookUp = on
+        prefs().edit().putBoolean("lookUp", on).apply()
+    }
+
+    /** Titles and authors read from inside books, by their ids. */
+    fun name(found: Map<String, Pair<String, String>>) {
+        for ((i, b) in books.toList().withIndex()) {
+            val (title, author) = found[b.id] ?: continue
+            books[i] = b.copy(title = title.ifBlank { b.title }, author = author.ifBlank { b.author }, named = true)
+        }
+        saveBooks()
     }
 
     fun change(id: String, how: (Book) -> Book) {
@@ -457,17 +521,31 @@ object Shelf {
 
     // Covers
 
-    fun coverFile(id: String): File =
-        File(File(app.filesDir, "covers").apply { mkdirs() }, id.replace(':', '_') + ".png")
+    /** How wide a cover is kept, in dots. */
+    const val COVER_WIDE = 480
+
+    fun coverFile(id: String): File {
+        val folder = File(app.filesDir, "covers").apply { mkdirs() }
+        val name = id.replace(':', '_')
+        // One kept small, as a PNG, does until there is a larger one.
+        return File(folder, "$name.png").takeIf { it.exists() } ?: File(folder, "$name.jpg")
+    }
+
+    /** Changes with each cover a book is given. */
+    fun coverOf(id: String): Int = coversKept[id] ?: 0
 
     fun keepCover(id: String, bitmap: Bitmap) {
         runCatching {
-            val w = 240
-            val h = (w.toFloat() * bitmap.height / bitmap.width).toInt().coerceIn(1, 480)
-            Bitmap.createScaledBitmap(bitmap, w, h, true).let { s ->
-                coverFile(id).outputStream().use { s.compress(Bitmap.CompressFormat.PNG, 90, it) }
+            val w = minOf(COVER_WIDE, bitmap.width)
+            val h = (w.toFloat() * bitmap.height / bitmap.width).toInt().coerceIn(1, 2 * COVER_WIDE)
+            val old = coverFile(id)
+            val new = File(old.parentFile, old.nameWithoutExtension + ".jpg")
+            val part = File(new.path + ".part")
+            part.outputStream().use {
+                Bitmap.createScaledBitmap(bitmap, w, h, true).compress(Bitmap.CompressFormat.JPEG, 88, it)
             }
-            covers++
+            if (part.renameTo(new) && old != new) old.delete()
+            Snapshot.withMutableSnapshot { coversKept[id] = coverOf(id) + 1 }
         }
     }
 
@@ -476,7 +554,7 @@ object Shelf {
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(picture.path, o)
             var s = 1
-            while (o.outWidth / (s * 2) >= 240) s *= 2
+            while (o.outWidth / (s * 2) >= COVER_WIDE) s *= 2
             BitmapFactory.decodeFile(
                     picture.path,
                     BitmapFactory.Options().apply { inSampleSize = s },
