@@ -1,0 +1,2 @@
+    8  image google/sdk_google_atv_amati_x86/generic_x86_arm:12/STT9.221129.002/9351024:user/dev-keys | api 31
+   27  install Performing Streamed Install Success
