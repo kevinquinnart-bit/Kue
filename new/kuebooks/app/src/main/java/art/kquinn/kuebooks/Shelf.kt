@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuebooks
 
 import android.content.Context
@@ -126,17 +126,55 @@ object Rules {
     fun isPicture(name: String): Boolean =
         name.substringAfterLast('.', "").lowercase() in setOf("jpg", "jpeg", "png", "webp")
 
+    /** The words a picture beside a book has in its name when it is the cover, the surest first. */
+    private val coverWords = listOf("cover", "front", "folder", "albumart")
+
+    /**
+     * Which picture in a book's folder is its cover; null when none is sure to be. [names]: every file in the folder.
+     * One named after the book is; and in a folder with only this book in it, one that says it is a cover, or, unless
+     * [sure] is wanted, the only picture there.
+     */
+    fun coverBeside(title: String, author: String, names: List<String>, sure: Boolean = false): String? {
+        val pictures = names.filter { isPicture(it) && !it.lowercase().substringBeforeLast('.').endsWith("back") }
+        fun close(t: String) = bare(t).replace(" ", "")
+        val own = (listOf(title, mainTitle(title)) + namesOf(title, author).map { it.first }).map(::close).toSet()
+        val besides = coverWords + close(author)
+        pictures
+            .firstOrNull { p ->
+                val name = close(titleOf(p))
+                own.any { o ->
+                    val rest = name.removePrefix(o)
+                    o.isNotEmpty() && (rest.isEmpty() || (rest != name && rest in besides))
+                }
+            }
+            ?.let {
+                return it
+            }
+        // Words about a book lie beside it as a text file, so those don't count as other books.
+        val others = names.filter { kindOf(it) != null && kindOf(it) != "txt" }.distinctBy { bare(titleOf(it)) }
+        if (others.size > 1 || names.count { kindOf(it) == "txt" } > 2) return null
+        for (word in coverWords) pictures
+            .firstOrNull { word in it.lowercase() }
+            ?.let {
+                return it
+            }
+        return pictures.singleOrNull()?.takeIf { !sure }
+    }
+
     /** A title without what follows its colon, semicolon or bracket. */
     fun mainTitle(title: String): String = title.split(':', ';', '(', '[').first().trim().ifEmpty { title }
 
     /**
-     * What a book may be called and by whom: as it says, or, with no author known, from a name like "Author - Title".
+     * What a book may be called and by whom: as it says, or, with no author known, from a name like "Author - Title" or
+     * "Title - Author - 2024".
      */
     fun namesOf(title: String, author: String): List<Pair<String, String>> {
-        val parts = title.split(" - ").map { it.trim() }.filter { it.isNotEmpty() }
+        val parts = title.split(" - ").map { it.trim() }.filter { it.isNotEmpty() && !it.matches(YEAR) }
         if (author.isNotBlank() || parts.size != 2) return listOf(title to author)
         return listOf(parts[1] to parts[0], parts[0] to parts[1])
     }
+
+    private val YEAR = Regex("""\(?(?:1[5-9]|20)\d\d\)?""")
 
     /** Only letters and figures, in lower case and without accents, for telling whether two names are the same. */
     private fun bare(text: String): String =

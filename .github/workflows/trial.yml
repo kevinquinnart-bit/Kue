@@ -1,0 +1,91 @@
+name: KueBooks trial
+on:
+  push:
+    branches: [ claude/kuebooks-turn-1229j ]
+permissions:
+  contents: write
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - uses: gradle/actions/setup-gradle@v6
+      - run: bash check/build_new.sh kuebooks KueBooks
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-kuebooks
+          path: |
+            apk
+            out
+          retention-days: 1
+  phone:
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [ { name: 31, api: 31, gpu: swiftshader_indirect, hwui: "" }, { name: 35-lavapipe, api: 35, gpu: lavapipe, hwui: "" }, { name: 36-lavapipe, api: 36, gpu: lavapipe, hwui: "" } ]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: app-*
+          merge-multiple: true
+      - name: Free ebooks
+        run: |
+          mkdir -p books; cd books
+          curl -sfL --retry 4 -o g98.epub https://www.gutenberg.org/ebooks/98.epub3.images
+          curl -sfL --retry 4 -o g11.epub https://www.gutenberg.org/ebooks/11.epub3.images
+          B=https://github.com/IDPF/epub3-samples/releases/download/20230704
+          curl -sfL --retry 4 -o arabic.epub $B/regime-anticancer-arabic.epub; curl -sfL --retry 4 -o manga.epub $B/haruko-html-jpeg.epub
+          ls -l; pip install -q pillow
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          (sudo apt-get install -y -qq ffmpeg > /dev/null 2>&1 || true)
+      - run: nohup sh -c 'while sleep 3; do echo "$(date +%T) $(free -m | awk "/Mem/{print \"free\", \$7}") $(ps -eo rss,comm --sort=-rss | head -4 | tail -3 | tr "\n" " ")"; done' > /tmp/pc.txt 2>&1 &
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 6144M
+          disk-size: 14000M
+          disable-animations: false
+          emulator-options: -no-snapshot-save -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim
+          script: HWUI=${{ matrix.hwui }} python3 check/turn.py results || true
+      # When the pretend phone itself stops: why, from the PC it runs on.
+      - if: always()
+        run: |
+          mkdir -p results; (sudo dmesg -T | grep -i -E "oom|out of memory|killed process|segfault|trap|qemu" | tail -20; tail -60 /tmp/pc.txt) > results/pc.txt 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-${{ matrix.name }}
+          path: results
+          retention-days: 1
+  results:
+    needs: [ app, phone ]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: all
+      - name: Send the results
+        run: |
+          mkdir -p r; cp -r all/app-*/out/* r/ 2>/dev/null || true; for d in all/phone-*; do n=$(basename "$d"); mkdir -p "r/$n"; cp -r "$d"/* "r/$n/" 2>/dev/null || true; done
+          cd r && git init -q && git checkout -q -b p && git add -A
+          git -c user.name=Kue -c user.email=kue@kue.invalid commit -qm "trial" --allow-empty
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" p:refs/heads/claude/kuebooks-turn-1229j-out
