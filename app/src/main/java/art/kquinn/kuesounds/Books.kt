@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -423,6 +423,8 @@ object Books {
             if (looking) return@withContext
             looking = true
             lookingWords = "Looking for books in your Drive"
+            // Everywhere was looked in. If not, what wasn't found stays on the list.
+            var whole = !Scanner.missed && Google.booksSignedIn()
             try {
                 val d = Scanner.data
                 val inBooks = bookFolders(d)
@@ -554,7 +556,13 @@ object Books {
                 }
                 // Ebooks.
                 lookingWords = "Looking for ebooks in your Drive"
-                val files = runCatching { Drive.listAll(EBOOK_QUERY) }.getOrDefault(emptyList())
+                val files =
+                    runCatching { Drive.listAll(EBOOK_QUERY) }
+                        .getOrElse {
+                            Scanner.note("books: ebooks couldn't be read: " + (it.message ?: it.javaClass.simpleName))
+                            whole = false
+                            emptyList()
+                        }
                 for (fi in files) {
                     val lower = fi.name.lowercase()
                     val kind =
@@ -595,6 +603,7 @@ object Books {
                         }
                     }
                         .onFailure {
+                            whole = false
                             Scanner.note("books: $who couldn't be read: " + (it.message ?: it.javaClass.simpleName))
                             Sources.record("Google: $who", "books", 0, it.message ?: it.javaClass.simpleName)
                         }
@@ -609,6 +618,7 @@ object Books {
                             }
                     }
                         .onFailure {
+                            whole = false
                             Scanner.note(
                                 "books: OneDrive " +
                                     a.label +
@@ -628,6 +638,7 @@ object Books {
                             }
                     }
                         .onFailure {
+                            whole = false
                             Scanner.note(
                                 "books: Dropbox " +
                                     a.label +
@@ -647,6 +658,7 @@ object Books {
                             }
                     }
                         .onFailure {
+                            whole = false
                             Scanner.note(
                                 "books: " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)
                             )
@@ -656,12 +668,13 @@ object Books {
                 // A picture in a book's folder is its cover, and a text file beside it its details; such a text file
                 // isn't a book.
                 lookingWords = "Reading covers and details in the book folders"
+                val unique = once(found)
                 val filled = runCatching {
-                    fromFolders(found)
+                    fromFolders(unique)
                 }
                     .getOrElse {
                         Scanner.note("books: folder covers couldn't be read: " + it.message)
-                        found
+                        unique
                     }
                 found.clear()
                 found += filled
@@ -687,8 +700,9 @@ object Books {
                         chapterLook = if (keptParts === o.parts) o.chapterLook else null,
                     )
                 }
-                books = books.filter { it.from != "Drive" } + merged
+                books = after(books, merged, whole)
                 save()
+                if (whole) lookPrefs().edit().putLong("at", System.currentTimeMillis()).putInt("by", BUILD).apply()
                 Scanner.note(
                     "books: " +
                         merged.count { it.audio } +
@@ -740,6 +754,43 @@ object Books {
         val audio = all.filter { it.mime.startsWith("audio/") || it.name.lowercase().endsWith(".m4b") }
         val ebooks = all.filter { n -> listOf(".epub", ".pdf", ".cbz", ".txt").any { n.name.lowercase().endsWith(it) } }
         return booksFrom(folders, audio, ebooks).also { Scanner.note("books: " + it.size + " found in " + label) }
+    }
+
+    /**
+     * Each file in one book, and each book once: an account given both Music and Books is looked through twice, and the
+     * music's look, which knows more of each file, comes first.
+     */
+    fun once(found: List<Book>): List<Book> {
+        val seen = HashSet<String>()
+        return found
+            .filter { b -> (if (b.audio) b.parts.map { it.src } else listOf(b.src)).count { seen.add(it) } > 0 }
+            .distinctBy { it.id }
+    }
+
+    /**
+     * The books after a look: the Drive's are those [found], and also those had before when not everywhere was looked
+     * in ([whole]), as they may be where it wasn't.
+     */
+    fun after(before: List<Book>, found: List<Book>, whole: Boolean): List<Book> {
+        val ids = found.map { it.id }.toSet()
+        return before.filter { it.from != "Drive" } +
+            found +
+            if (whole) emptyList() else before.filter { it.from == "Drive" && it.id !in ids }
+    }
+
+    private fun lookPrefs() = app.getSharedPreferences("book-looks", Context.MODE_PRIVATE)
+
+    private const val BUILD = BuildConfig.VERSION_CODE
+    private const val EVERY = 6 * 3_600_000L
+
+    /** Whether to look again at [now]: six hours after the last whole look, or when that was by another version. */
+    fun due(at: Long, by: Int, now: Long): Boolean = by != BUILD || now - at !in 0..EVERY
+
+    /** Looks for the books again when it is due, so that ones gone from the Drive leave the list. */
+    suspend fun lookIfDue() {
+        if (!::app.isInitialized) return
+        val p = lookPrefs()
+        if (due(p.getLong("at", 0), p.getInt("by", 0), System.currentTimeMillis())) findInDrive()
     }
 
     /** A sound file as its Drive tells of it, for the report. */

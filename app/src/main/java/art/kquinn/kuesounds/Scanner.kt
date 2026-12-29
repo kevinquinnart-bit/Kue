@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -174,6 +174,10 @@ object Scanner {
         private set
 
     var signedOut by mutableStateOf(false)
+
+    /** One of the other accounts couldn't be read in the last look, so its songs are missing for now. */
+    @Volatile var missed = false
+        private set
 
     /** A plain record of what the scan did and what failed, newest last, for the report. */
     private val notes = ArrayDeque<String>()
@@ -643,6 +647,7 @@ object Scanner {
                         stage = 1
                         progress = -1f
                         status = "Finding your music"
+                        missed = false
                         val files =
                             Drive.listAll(Drive.MUSIC_QUERY) { n ->
                                 status = "Finding your music · " + String.format("%,d", n) + " files"
@@ -689,6 +694,7 @@ object Scanner {
                                 Sources.record("Google: $who", "music", f.count { Library.isMusic(it.name, it.mime) })
                             }
                                 .onFailure {
+                                    missed = true
                                     note("music: $who couldn't be read: " + (it.message ?: it.javaClass.simpleName))
                                     Sources.record("Google: $who", "music", 0, it.message ?: it.javaClass.simpleName)
                                 }
@@ -721,6 +727,7 @@ object Scanner {
                                 Sources.record(a.label, "music", f.size)
                             }
                                 .onFailure {
+                                    missed = true
                                     note(
                                         "music: " +
                                             a.label +
@@ -754,6 +761,7 @@ object Scanner {
                                 Sources.record("OneDrive: " + a.label, "music", f.size)
                             }
                                 .onFailure {
+                                    missed = true
                                     note(
                                         "music: OneDrive " +
                                             a.label +
@@ -791,6 +799,7 @@ object Scanner {
                                 Sources.record("Dropbox: " + a.label, "music", f.size)
                             }
                                 .onFailure {
+                                    missed = true
                                     note(
                                         "music: Dropbox " +
                                             a.label +
@@ -1099,6 +1108,11 @@ object Scanner {
                         note("scan finished")
                         // Songs new to a playlist or to the music that are chosen to be kept on the phone.
                         runCatching { Offline.keepUp(app) }
+                        // The books are kept as fresh as the music they were found among.
+                        scope.launch {
+                            runCatching { Books.lookIfDue() }
+                                .onFailure { note("books: the look stopped: " + it.message) }
+                        }
                         break
                     } catch (e: Drive.SignedOut) {
                         note("signed out by Google")

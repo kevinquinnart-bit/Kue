@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuesounds
 
 import java.io.ByteArrayOutputStream
@@ -51,6 +51,44 @@ class BooksTest {
             )
         assertEquals(setOf("v", "d", "t"), Books.vaultFolders(folders))
         assertEquals(emptySet<String>(), Books.vaultFolders(emptyList()))
+    }
+
+    private fun heard(id: String, vararg files: String) =
+        Books.Book(id = id, title = id, parts = files.map { Books.Part(src = "drive:$it") }, from = "Drive")
+
+    @Test
+    fun anAccountLookedThroughTwiceGivesEachBookOnce() {
+        val asMusic = heard("d:rinsed", "1", "2").copy(title = "Rinsed")
+        val read = Books.Book(id = "e:3", kind = "epub", src = "drive:3", from = "Drive")
+        val again = listOf(heard("d:rinsed", "1", "2", "4"), heard("d:other", "9"), read)
+        val once = Books.once(listOf(asMusic, heard("f:9", "9"), read) + again)
+        assertEquals(listOf("d:rinsed", "f:9", "e:3"), once.map { it.id })
+        assertEquals("the first is the one kept", "Rinsed", once.first().title)
+    }
+
+    @Test
+    fun booksGoneFromTheDriveLeaveTheList() {
+        val phone = Books.Book(id = "p:1", from = "Phone")
+        val before = listOf(phone, heard("d:gone", "1"), heard("d:here", "2"))
+        val found = listOf(heard("d:here", "2"), heard("d:new", "3"))
+        assertEquals(listOf("p:1", "d:here", "d:new"), Books.after(before, found, whole = true).map { it.id })
+        // An account that couldn't be reached may still have it.
+        assertEquals(
+            listOf("p:1", "d:here", "d:new", "d:gone"),
+            Books.after(before, found, whole = false).map { it.id },
+        )
+    }
+
+    @Test
+    fun whenTheBooksAreLookedForAgain() {
+        val now = 1_800_000_000_000L
+        val hour = 3_600_000L
+        val by = BuildConfig.VERSION_CODE
+        assertFalse(Books.due(now - hour, by, now))
+        assertTrue(Books.due(now - 7 * hour, by, now))
+        assertTrue("after an update", Books.due(now - hour, by - 1, now))
+        assertTrue("never yet", Books.due(0, 0, now))
+        assertTrue("the phone's clock was put back", Books.due(now + hour, by, now))
     }
 
     @Test

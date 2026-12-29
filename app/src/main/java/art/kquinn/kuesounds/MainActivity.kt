@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuesounds
 
 import android.Manifest
@@ -322,6 +322,11 @@ class MainActivity : ComponentActivity() {
                     Scanner.note("covers: albums waiting to be looked for, so the look starts now")
                     Scanner.scan()
                 }
+            }
+        // A look at the music ends with one at the books; with none under way, the books are looked at now.
+        if (signedIn && !Scanner.running && Net.online(this))
+            lifecycleScope.launch(Dispatchers.IO) {
+                runCatching { Books.lookIfDue() }.onFailure { Scanner.note("books: the look stopped: " + it.message) }
             }
         // The daily backup to the Drive, a minute after opening, out of the way of everything else.
         if (signedIn)
