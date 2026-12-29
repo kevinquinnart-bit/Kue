@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.accessibilityservice.AccessibilityService
@@ -33,7 +33,7 @@ import java.util.concurrent.Executor
  * KueTV as the TV's Home button. Fire OS won't let Amazon's home screen be switched off or replaced, so this waits for
  * it to come to the front and opens KueTV over it straight away, the way dumbtv's home screen does:
  * - a plain black cover, made ready when the watcher starts, goes up at once so Amazon's home screen isn't seen;
- * - KueTV is opened by an alarm, which the TV starts at once (an ordinary start waits 5 seconds after Home);
+ * - KueTV is opened by an alarm, which a Fire TV starts at once (an ordinary start waits 5 seconds after Home);
  * - Fire OS can leave its home screen on top after a quick burst of starts, so it tries again each second until KueTV
  *   is in front (for up to 8 seconds), and stops as soon as any other app comes to the front;
  * - the cover comes down as soon as KueTV is on screen, or after 1.5 seconds whatever happens. It only works while it
@@ -86,21 +86,26 @@ class HomeGuard : AccessibilityService() {
 
     /**
      * The TV's own home screen when it isn't a Fire TV (Google TV, Android TV): each app that answers the Home button,
-     * other than KueTV and Amazon's, with the screen it opens. Read from the TV itself.
+     * other than KueTV and Amazon's, with the screens it opens. Read from the TV itself, once, so one that is switched
+     * off is read too: the TV can switch it on again.
      */
-    private val tvHomes: Map<String, String> by lazy {
+    private val tvHomes: Map<String, Set<String>> by lazy {
         runCatching {
                 packageManager
                     .queryIntentActivities(
                         Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
-                        PackageManager.MATCH_ALL,
+                        PackageManager.MATCH_ALL or PackageManager.MATCH_DISABLED_COMPONENTS,
                     )
                     .map { it.activityInfo }
                     .filter { it.packageName != packageName && it.packageName != AMAZON_HOME }
-                    .associate { it.packageName to (it.targetActivity ?: it.name) }
+                    .groupBy({ it.packageName }, { it.targetActivity ?: it.name })
+                    .mapValues { it.value.toSet() }
             }
             .getOrDefault(emptyMap())
     }
+
+    /** The TV's own home app and when its home screen last came up (uptime). */
+    private var homeCame = "" to -60_000L
     private val toldOther = HashSet<String>()
 
     /** The last app the TV put in front, for the report when the TV comes on. */
@@ -138,18 +143,12 @@ class HomeGuard : AccessibilityService() {
                 if (tvHomes.isEmpty()) ""
                 else
                     "; the TV's own home screen: " +
-                        tvHomes.entries.joinToString(", ") { it.key + " / " + it.value.substringAfterLast('.') },
+                        tvHomes.entries.joinToString(", ") { (app, screens) ->
+                            app + " / " + screens.joinToString(" or ") { it.substringAfterLast('.') }
+                        },
         )
         TvRemote.start(this)
-        // The TV starting from cold (a restart, or a TV that switches fully off): the watcher starts with it.
-        if (SystemClock.elapsedRealtime() < 5 * 60_000L) wakeUp(this, "the TV started up")
-        // A TCL TV switches the watcher off and on again as it comes on, so the screen came on while it was off: KueTV
-        // is opened now that it is back.
-        else if (SystemClock.uptimeMillis() - screenOnAt < 20_000L)
-            wakeUp(
-                this,
-                "the TV came on (watcher back " + (SystemClock.uptimeMillis() - screenOnAt) / 1000 + " s later)",
-            )
+        watching(this)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -160,8 +159,12 @@ class HomeGuard : AccessibilityService() {
         onScreen { cameToFront(pkg, cls) }
     }
 
-    private fun cameToFront(pkg: String, cls: String) {
+    internal fun cameToFront(pkg: String, cls: String) {
         Log.i("KueHome", "front: $pkg / $cls (KueTV in front: $inFront)")
+        // Straight after the TV's home screen came up, a window with no name of its own is the app that was left, seen
+        // once more as it closes. Nobody opened it, so it stops nothing.
+        val sinceHome = SystemClock.uptimeMillis() - homeCame.second
+        if (pkg != packageName && pkg != homeCame.first && sinceHome < 3_000 && cls.startsWith("android.")) return
         if (pkg != "com.android.systemui" && pkg != "android") {
             lastFront = pkg + (if (cls.isNotEmpty()) " / " + cls.substringAfterLast('.') else "")
             PhoneLink.inFront(pkg)
@@ -184,19 +187,26 @@ class HomeGuard : AccessibilityService() {
                 retryHome()
             }
             // The TV's own home screen (Google TV, Android TV): brought back to KueTV as Amazon's is. Its other screens
-            // (its app list, its settings panels) are let through, as any other app.
+            // (its app list, its settings panels) are let through, as any other app. One that comes straight after the
+            // home screen, before anybody could have asked for it (Google TV's "Who's watching?"), is part of it.
             tvHomes[pkg] != null -> {
-                onAmazonHome = cls == tvHomes[pkg]
+                val now = SystemClock.uptimeMillis()
+                if (cls in tvHomes[pkg].orEmpty()) homeCame = pkg to now
+                // So is any of its screens as the TV comes on: Google TV puts "Who's watching?" over KueTV by itself.
+                val byItself = wakingNow() && !pkg.contains("settings", ignoreCase = true)
+                onAmazonHome = byItself || homeCame.first == pkg && now - homeCame.second < 3_000
                 if (!onAmazonHome && cls.isNotEmpty() && toldOther.add("$pkg/$cls"))
                     Report.note(
                         "Home",
                         "the TV's home app showed another screen: " + cls.substringAfterLast('.') + "; left alone",
                     )
-                if (!onAmazonHome || !Launcher.isHome(this) || left(this)) {
+                if (!onAmazonHome || !opensWithTv(this) || left(this)) {
                     stop()
                     if (!onAmazonHome && !wakingNow()) cancelAlarm(this)
                     return
                 }
+                // It has no business here where KueTV is the TV's home screen.
+                if (TvHome.wanted(this)) TvHome.look(this, "the TV's own home screen came up")
                 if (SystemClock.uptimeMillis() < pausedUntil) {
                     stop()
                     return
@@ -314,49 +324,88 @@ class HomeGuard : AccessibilityService() {
         /** When the screen last came on (uptime), heard by KueTV itself whether or not the watcher was running. */
         @Volatile var screenOnAt = -60_000L
         private val wakeMain = Handler(Looper.getMainLooper())
-        @Volatile private var waking = 0L
+        @Volatile internal var waking = 0L
 
         fun wakingNow() = waking > 0 && SystemClock.uptimeMillis() - waking < 7_000
 
         /**
          * Whether KueTV is to open when the TV comes on: KueTV is the TV's home screen, or "Opens with the TV" is on.
          */
-        fun opensWithTv(context: Context): Boolean = TvHome.isOn(context) || Launcher.isHome(context)
+        fun opensWithTv(context: Context): Boolean =
+            TvHome.wanted(context) || TvHome.isOn(context) || Launcher.isHome(context)
+
+        /** Without the watcher, Android lets KueTV open itself only with leave to show over other apps. */
+        private fun mayOpen(context: Context): Boolean =
+            running != null || runCatching { Settings.canDrawOverlays(context) }.getOrDefault(false)
 
         /**
          * The TV coming on. Heard by KueTV's own process, which the TV keeps while the watcher is switched off and on.
          * A Google TV coming on goes back to what was on before, so KueTV is opened: at once, then again at 1, 3 and 6
-         * seconds while it isn't in front.
+         * seconds while it isn't in front. The TV going to standby ends what Exit lent.
          */
         fun listenForScreen(app: Context) {
             val r =
                 object : BroadcastReceiver() {
                     override fun onReceive(context: Context, intent: Intent) {
+                        if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                            TvHome.tvOff(app)
+                            return
+                        }
                         if (intent.action != Intent.ACTION_SCREEN_ON) return
                         screenOnAt = SystemClock.uptimeMillis()
                         PhoneLink.knock()
-                        val watcher = running != null
-                        val overApps = runCatching {
-                            Settings.canDrawOverlays(context)
-                        }
-                            .getOrDefault(false)
                         Report.note(
                             "Home",
                             "the TV came on; watcher " +
-                                (if (watcher) "running" else "not running yet") +
+                                (if (running != null) "running" else "not running yet") +
                                 "; may open over apps: " +
-                                overApps,
+                                runCatching { Settings.canDrawOverlays(context) }.getOrDefault(false),
                         )
-                        // Without the watcher, Android lets KueTV open itself only with leave to show over other apps.
-                        if (watcher || overApps) wakeUp(context.applicationContext, "the TV came on")
+                        wakeUp(app, "the TV came on")
                     }
                 }
             runCatching {
-                val filter = IntentFilter(Intent.ACTION_SCREEN_ON)
+                val filter = IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }
                 if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(r, filter, Context.RECEIVER_EXPORTED)
                 else app.registerReceiver(r, filter)
             }
                 .onFailure { Report.note("Home", "couldn't listen for the TV coming on: " + it.message) }
+        }
+
+        /** The watcher is on: what the TV did just before that it couldn't see. */
+        fun watching(context: Context) {
+            val since = SystemClock.uptimeMillis() - screenOnAt
+            // A TCL TV switches the watcher off and on again as it comes on, so the screen came on while it was off:
+            // KueTV is opened now that it is back. Looked at first, as the TV may have started only minutes ago.
+            if (since < 20_000L) wakeUp(context, "the TV came on (watcher back " + since / 1000 + " s later)")
+            // The TV starting from cold (a restart, or a TV that switches fully off): the watcher starts with it.
+            else if (SystemClock.elapsedRealtime() < 5 * 60_000L) startedUp(context)
+        }
+
+        /**
+         * The TV starting from cold. Heard from the watcher and from Android's own start-up message, whichever comes
+         * first, and answered once for each start, so KueTV never comes over what was opened since. Where KueTV is the
+         * TV's home screen the TV opens it by itself.
+         */
+        fun startedUp(context: Context) {
+            val app = context.applicationContext
+            val start = runCatching {
+                Settings.Global.getInt(app.contentResolver, Settings.Global.BOOT_COUNT)
+            }
+                .getOrDefault(-1)
+            val kept = app.getSharedPreferences("tv-start", Context.MODE_PRIVATE)
+            if (start >= 0 && kept.getInt("started", -1) == start) return
+            if (!mayOpen(app) && !TvHome.isOn(app)) {
+                // The watcher may be here in a moment, and then it may.
+                TvHome.look(app, "the TV started up")
+                return
+            }
+            kept.edit().putInt("started", start).apply()
+            if (TvHome.isOn(app) || Resumes.count > 0) {
+                left(app, false)
+                Report.note("Home", "the TV started up; KueTV " + if (inFront) "in front" else "opened with it")
+                TvHome.look(app, "the TV started up")
+            } else wakeUp(app, "the TV started up")
         }
 
         fun wakeUp(context: Context, why: String) {
@@ -366,7 +415,12 @@ class HomeGuard : AccessibilityService() {
             }
             // The TV switched on again: Exit's leave to stay on the TV's own home screen is over.
             left(context, false)
+            TvHome.look(context, why)
             if (wakingNow()) return
+            if (!mayOpen(context)) {
+                Report.note("Home", "$why; KueTV may not open over other apps")
+                return
+            }
             Report.note("Home", "$why; KueTV " + (if (inFront) "already in front" else "opening"))
             waking = SystemClock.uptimeMillis()
             step(context.applicationContext)
@@ -525,8 +579,14 @@ class HomeGuard : AccessibilityService() {
             )
         }
 
-        /** Opens KueTV through an alarm set for now: the TV starts it at once rather than 5 seconds after Home. */
+        /**
+         * Opens KueTV over the TV's own home screen, straight away. A Fire TV holds that back for 5 seconds after Home,
+         * but not when it comes from an alarm set for now. Other TVs let it through, and there an alarm comes 5 seconds
+         * late.
+         */
         fun openKueTv(context: Context) {
+            val opened = { runCatching { context.startActivity(OneScreen.intent(context, home = true)) }.isSuccess }
+            if (!isFire(context) && opened()) return
             val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             runCatching {
                 alarms.setExact(

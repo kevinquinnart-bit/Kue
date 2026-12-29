@@ -1,0 +1,57 @@
+name: KueTV trial
+on:
+  push:
+    branches: [ claude/kuetv-home-1229q ]
+permissions:
+  contents: write
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build
+        run: |
+          chmod +x ./gradlew; (sudo apt-get install -y -qq ffmpeg > /dev/null 2>&1 &)
+          keytool -genkeypair -keystore app/signing/kuetv.jks -storepass kuetv-fixed -keypass kuetv-fixed -alias kuetv -keyalg RSA -dname CN=check -validity 30
+          mkdir -p ~/.gradle/init.d out
+          cat > ~/.gradle/init.d/mirror.gradle <<'X'
+          def swap = { r -> if (r instanceof MavenArtifactRepository && r.url.toString().contains('repo.maven.apache.org')) r.url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+          beforeSettings { s -> s.pluginManagement.repositories.all(swap); s.dependencyResolutionManagement.repositories.all(swap) }
+          allprojects { buildscript.repositories.all(swap); repositories.all(swap) }
+          X
+          python3 -c "import yaml; y=yaml.safe_load(open('check/build.yml')); open('/tmp/step.sh','w').write([s['run'] for s in y['jobs']['build']['steps'] if s.get('name')=='Build'][0])"
+          for n in 9000 9001; do
+            [ $n = 9002 ] && sed -i '/UPDATE_PACKAGES_WITHOUT_USER_ACTION/d' app/src/main/AndroidManifest.xml
+            VERSION_NAME=0.1.$n VERSION_CODE=$n bash -e /tmp/step.sh > /tmp/build-$n.txt 2>&1 || { tail -c 40000 /tmp/build-$n.txt > out/build.txt; exit 1; }
+            tail -30 /tmp/build-$n.txt | tee out/build-$n.txt; mkdir -p srv/$n; mv dist/* srv/$n/; ls -l srv/$n; (ls -lR app/build/outputs/apk/release/baselineProfiles || true) | tee -a out/build-$n.txt; (unzip -v srv/$n/KueTV.dm || true) | tee -a out/build-$n.txt
+          done
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          target: google-tv
+          arch: x86
+          profile: tv_1080p
+          ram-size: 3072M
+          disk-size: 6000M
+          disable-animations: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: python3 check/run.py out || true
+      - name: Send the results
+        if: always()
+        run: |
+          mkdir -p out && cd out && git init -q && git checkout -q -b p && git add -A
+          git -c user.name=Kue -c user.email=kue@kue.invalid commit -qm "trial" --allow-empty
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" p:refs/heads/claude/kuetv-home-1229q-out
