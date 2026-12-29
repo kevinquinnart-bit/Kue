@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuebooks
 
 import android.accounts.Account
@@ -108,18 +108,22 @@ object Google {
         changes++
     }
 
+    private const val UNKNOWN = "Google doesn't know KueBooks yet. A new set-up can take a few hours to reach it."
+
     fun explain(e: ApiException): String =
         when (e.statusCode) {
-            // DEVELOPER_ERROR: the Google project doesn't list KueBooks yet.
-            10 -> "Google doesn't know KueBooks yet. The one set-up step in Google Cloud is still needed."
+            // DEVELOPER_ERROR: the Google project doesn't list KueBooks.
+            10 -> UNKNOWN
             16,
             12501 -> "Sign-in was closed before it finished."
             7 -> "Couldn't reach Google. Check the internet and try again."
             else ->
-                "Google said no (code " +
-                    e.statusCode +
-                    ")." +
-                    (e.status.statusMessage?.let { "\nGoogle's words: $it" } ?: "")
+                if ("UNREGISTERED" in e.status.statusMessage.orEmpty()) UNKNOWN
+                else
+                    "Google said no (code " +
+                        e.statusCode +
+                        ")." +
+                        (e.status.statusMessage?.let { "\nGoogle's words: $it" } ?: "")
         }
 
     /** A current pass for [account], or null when it needs signing in again. */
