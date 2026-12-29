@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # KueTV's cloud recorder. Records what KueTV sends it at the set times, free version of a channel first, and serves
-# the recordings to KueTV with seeking, and the words said in them for their subtitles. Python 3 and ffmpeg only.
-import array, ctypes, hashlib, hmac, json, os, platform, random, re, shutil, subprocess, sys, tempfile, threading, time
-import urllib.parse, zipfile
+# the recordings to KueTV with seeking, and the words said in them for their subtitles. One can be shared by a link of
+# its own, which any browser plays. Python 3 and ffmpeg only.
+import array, ctypes, hashlib, hmac, html, json, os, platform, random, re, secrets, shutil, socket, subprocess, sys
+import tempfile, threading, time, urllib.parse, zipfile
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from operator import add, mul
 
-VERSION = 7  # shown in the log and to KueTV; one more with each change to what it does
+VERSION = 8  # shown in the log and to KueTV; one more with each change to what it does
 CONF = os.environ.get("KUETV_CONF", "/etc/kuetv-recorder.conf")
 conf = json.load(open(CONF))
 KEY = conf["key"]
@@ -49,7 +50,12 @@ def free_gb():
 
 
 def tidy():
-    """Keeps room: deletes the oldest watched recordings first, then the oldest."""
+    """Keeps room: the copies made for links go first, then the oldest watched recordings, then the oldest."""
+    for copy in sorted((path("rec/" + n) for n in os.listdir(path("rec")) if n.endswith(".mp4")), key=os.path.getmtime):
+        if free_gb() >= KEEP_FREE_GB:
+            break
+        os.remove(copy)
+        log("tidied away a shared copy")
     with lock:
         recs = load("recordings.json", [])
         while recs and free_gb() < KEEP_FREE_GB:
@@ -1080,6 +1086,254 @@ def writer():
         making.clear()
 
 
+# A recording shared by a link of its own. The link opens a page with that one recording on it and nothing else of the
+# recorder's: its letters can't be guessed, the recorder's own key is never in it, and it ends by itself.
+SHARED_DAYS = 7
+AT_ONCE = 3  # devices that can watch one link at the same time
+making_copy = {}  # recording id -> how much of its copy is made, of 1
+no_copy = {}  # recording id -> why there is none: "room" or "failed"
+copy_tries = {}  # recording id -> how often its copy went wrong
+watching = {}  # link -> {address: when it last asked for some of the recording}
+
+
+def shares():
+    """The links that work now, each with its recording and when it ends."""
+    now = time.time() * 1000
+    return [s for s in load("shares.json", []) if s["until"] > now]
+
+
+def shared_copy(rid):
+    return path("rec/" + rid + ".mp4")
+
+
+def room_for(rec):
+    """Whether a copy of a recording fits, with the room that is always kept left over."""
+    return free_gb() - os.path.getsize(path("rec/" + rec["file"])) * 1.05 / 1e9 > KEEP_FREE_GB
+
+
+def share(rec):
+    """The link of a recording: a new one, or the one it has, good for another week."""
+    with lock:
+        now = shares()
+        one = next((s for s in now if s["id"] == rec["id"]), None)
+        if one is None:
+            one = {"link": secrets.token_urlsafe(16), "id": rec["id"]}
+            now.append(one)
+        one["until"] = int((time.time() + SHARED_DAYS * 86400) * 1000)
+        save("shares.json", now)
+    no_copy.pop(rec["id"], None)
+    copy_tries.pop(rec["id"], None)
+    return one
+
+
+def unshare(rid):
+    """Ends the link of a recording. Its copy goes too."""
+    with lock:
+        now = shares()
+        left = [s for s in now if s["id"] != rid]
+        save("shares.json", left)
+    try:
+        os.remove(shared_copy(rid))
+    except OSError:
+        pass
+    return len(left) < len(now)
+
+
+def is_shared(rid):
+    return any(s["id"] == rid for s in shares())
+
+
+def being_watched(link, but=""):
+    """How many devices are watching a link now, leaving [but] out."""
+    since = time.time() - 60
+    now = {who: at for who, at in watching.get(link, {}).items() if at > since}
+    watching[link] = now
+    return len([who for who in now if who != but])
+
+
+def copy_for_browsers(rec):
+    """The copy of a recording that every browser plays: its picture as it is where they know that kind, made into one
+    they do where not, and its sound as AAC."""
+    rid, f, out = rec["id"], path("rec/" + rec["file"]), shared_copy(rec["id"])
+    ask = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+           "stream=codec_name:format=duration", "-of", "json", f]
+    said = json.loads(subprocess.run(ask, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                     timeout=120).stdout or b"{}")
+    kind = (said.get("streams") or [{}])[0].get("codec_name", "")
+    length = float(said.get("format", {}).get("duration") or 0) or max((rec["stop"] - rec["start"]) / 1000, 1)
+    picture = {"h264": ["-c:v", "copy"], "hevc": ["-c:v", "copy", "-tag:v", "hvc1"]}.get(
+        kind, ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-vf", "yadif=deint=interlaced"])
+    sound = spoken(f)
+    cmd = ["nice", "-n", "19", "ffmpeg", "-hide_banner", "-nostats", "-loglevel", "error", "-progress", "pipe:1", "-y",
+           "-fflags", "+genpts+discardcorrupt", "-err_detect", "ignore_err", "-i", f, "-map", "0:v:0"] + picture
+    if sound:
+        cmd += ["-map", sound + ("?" if sound.startswith("0:a") else ""), "-c:a", "aac", "-b:a", "160k", "-ac", "2",
+                "-af", "aresample=async=1000"]
+    cmd += ["-max_muxing_queue_size", "4096", "-movflags", "+faststart", "-f", "mp4", out + ".new"]
+    p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    try:
+        for line in p.stdout:
+            name, _, value = line.strip().partition("=")
+            if name == "out_time_us" and value.lstrip("-").isdigit():
+                making_copy[rid] = min(max(int(value) / 1e6 / length, 0), 0.99)
+            elif name == "progress" and (not is_shared(rid) or free_gb() < KEEP_FREE_GB / 2):
+                p.kill()
+        done = p.wait() == 0 and os.path.getsize(out + ".new") > 50_000
+        if done and is_shared(rid):
+            os.replace(out + ".new", out)
+        return done
+    finally:
+        p.kill()
+        p.wait()
+        if os.path.exists(out + ".new"):
+            os.remove(out + ".new")
+
+
+def sharer():
+    """One at a time, the copy of each recording that has a link; and what is left of links that ended cleared."""
+    while True:
+        time.sleep(2)
+        try:
+            with lock:
+                recs = {r["id"]: r for r in load("recordings.json", [])}
+                now = shares()
+                live = [s for s in now if s["id"] in recs]
+                if len(live) < len(load("shares.json", [])):
+                    save("shares.json", live)
+            for n in os.listdir(path("rec")):
+                if n.endswith((".mp4", ".mp4.new")) and all(n.split(".")[0] != s["id"] for s in live):
+                    os.remove(path("rec/" + n))
+            for s in reversed(live):
+                rec = recs[s["id"]]
+                rid, got = s["id"], rec.get("seconds") or 0
+                # Made again when a cleaner copy of the recording has come since, unless somebody is watching.
+                better = got > s.get("seconds", got) + 5 and not being_watched(s["link"])
+                if os.path.exists(shared_copy(rid)) and not better or copy_tries.get(rid, 0) >= 3:
+                    continue
+                if not room_for(rec):
+                    no_copy[rid] = "room"
+                    continue
+                no_copy.pop(rid, None)
+                making_copy[rid], began = 0, time.time()
+                if copy_for_browsers(rec):
+                    with lock:
+                        kept = shares()
+                        for x in kept:
+                            if x["id"] == rid:
+                                x.update(seconds=got, late=words_late(path("rec/" + rec["file"])))
+                        save("shares.json", kept)
+                    log("ready to share:", rec["title"], "in", int(time.time() - began), "s")
+                elif is_shared(rid):
+                    copy_tries[rid] = copy_tries.get(rid, 0) + 1
+                    if copy_tries[rid] >= 3:
+                        no_copy[rid] = "failed"
+                    log("couldn't make the shared copy of", rec["title"])
+                break
+        except Exception as e:
+            log("sharer:", e)
+            time.sleep(30)
+        making_copy.clear()
+
+
+def words_late(f):
+    """How many seconds after the start of its shared copy a recording's subtitles count from."""
+    ask = ["ffprobe", "-v", "error", "-show_entries", "format=start_time", "-of", "default=nk=1:nw=1", f]
+    try:
+        said = subprocess.run(ask, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=120)
+        late = as_ffmpeg_has_it(f, beginning(f)) - float(said.stdout)
+        return round(late, 3) if abs(late) < 60 else 0
+    except (ValueError, OSError, subprocess.TimeoutExpired):
+        return 0
+
+
+def as_vtt(lines, late):
+    """Subtitles the way a browser reads them."""
+    clock = lambda ms: "%02d:%02d:%02d.%03d" % (ms // 3_600_000, ms // 60_000 % 60, ms // 1000 % 60, ms % 1000)
+    shift = lambda ms: max(0, int(ms + late * 1000))
+    each = ("%s --> %s\n%s\n" % (clock(shift(a)), clock(shift(b)), html.escape(t, quote=False)) for a, b, t in lines)
+    return "WEBVTT\n\n" + "\n".join(each)
+
+
+PAGE = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0D1624">
+<title>TITLE</title>
+HEAD
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #0D1624; color: #EEF2F8; font: 17px/1.5 system-ui, sans-serif }
+main { max-width: 960px; margin: 0 auto; padding: 0 0 32px }
+.k { padding: 14px 18px; font-weight: 700; color: #E3BF36 }
+.screen { position: relative; background: #000; aspect-ratio: 16 / 9; display: grid; place-items: center }
+video { position: absolute; inset: 0; width: 100%; height: 100% }
+.wait { padding: 18px; text-align: center }
+.bar { width: 220px; height: 6px; margin: 14px auto 0; border-radius: 3px; background: #26334A; overflow: hidden }
+.bar i { display: block; height: 100%; width: 0; background: #E3BF36; transition: width .5s }
+.about { padding: 18px }
+h1 { margin: 0; font-size: 26px; line-height: 1.25 }
+.when { color: #E3BF36; margin: 6px 0 12px }
+.ends { color: #A9B6CC; font-size: 15px; margin-top: 18px }
+[hidden] { display: none !important }
+</style>
+</head>
+<body>
+<main>
+<div class="k">KueTV</div>
+BODY
+</main>
+</body>
+</html>
+"""
+
+WATCH = """<div class="screen">
+<video id="v" controls playsinline preload="metadata" controlslist="nodownload" poster="LINK/p.jpg" hidden></video>
+<div class="wait" id="w"><span id="t">Getting it ready…</span><div class="bar" id="b"><i id="i"></i></div></div>
+</div>
+<div class="about">
+<h1>TITLE</h1>
+<div class="when"><span id="d"></span>CHANNEL</div>
+<div>ABOUT</div>
+<div class="ends">This link works until <span id="u"></span>. For you to watch, not to pass on.</div>
+</div>
+<script>
+const at = (ms, o) => new Date(ms).toLocaleString([], Object.assign({weekday: "short", day: "numeric", month: "short"}, o));
+const el = id => document.getElementById(id), v = el("v");
+if (START) el("d").textContent = at(START, {hour: "2-digit", minute: "2-digit"}) + SEP;
+el("u").textContent = at(UNTIL, {});
+const say = t => { v.hidden = true; el("w").hidden = false; el("b").hidden = true; el("t").textContent = t };
+async function look() {
+  let s;
+  try { s = await (await fetch("LINK/state", {cache: "no-store"})).json() } catch (e) { return setTimeout(look, 5000) }
+  if (s.why) return say(s.why);
+  if (!s.ready) {
+    el("i").style.width = Math.round(s.done * 100) + "%";
+    el("t").textContent = "Getting it ready… " + (s.done ? Math.round(s.done * 100) + "%" : "");
+    return setTimeout(look, 2000);
+  }
+  if (s.words && !v.querySelector("track")) {
+    const t = document.createElement("track");
+    t.kind = "subtitles"; t.label = "English"; t.srclang = "en"; t.src = "LINK/s.vtt";
+    v.append(t);
+  }
+  el("w").hidden = true; v.hidden = false;
+  if (!v.src) v.src = "LINK/v.mp4";
+}
+v.addEventListener("error", async () => {
+  let s = {};
+  try { s = await (await fetch("LINK/state", {cache: "no-store"})).json() } catch (e) {}
+  say(s.why || "This browser couldn't play it. Try Chrome or Safari.");
+});
+look();
+</script>"""
+
+ENDED = """<div class="about"><h1>This link has ended</h1>
+<p>Ask the person who sent it for a new one.</p></div>"""
+
+
 def halt(pid, how):
     """Stops a recording being made now: "keep" what there is, or "drop" it."""
     if pid not in running:
@@ -1413,6 +1667,17 @@ def scheduler():
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    def handle(self):
+        """A browser tries a link the secure way first. That is hung up on at once, for it to go on without waiting."""
+        try:
+            self.connection.settimeout(30)
+            first = self.connection.recv(1, socket.MSG_PEEK)
+            self.connection.settimeout(None)
+            if first and first != b"\x16":
+                super().handle()
+        except OSError:
+            pass
+
     def log_message(self, *a):
         pass
 
@@ -1421,10 +1686,10 @@ class Handler(BaseHTTPRequestHandler):
         given = self.headers.get("X-Key") or (q.get("key") or [""])[0]
         return hmac.compare_digest(given.encode(), KEY.encode())
 
-    def reply(self, code, value=None, text=None):
+    def reply(self, code, value=None, text=None, kind="text/plain"):
         body = (text if text is not None else json.dumps(value)).encode()
         self.send_response(code)
-        self.send_header("Content-Type", "application/json" if text is None else "text/plain")
+        self.send_header("Content-Type", "application/json" if text is None else kind)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -1439,6 +1704,10 @@ class Handler(BaseHTTPRequestHandler):
         r = self.route()
         if r == "/hello":
             return self.reply(200, text="KueTV cloud recorder")
+        if r == "/robots.txt":
+            return self.reply(200, text="User-agent: *\nDisallow: /\n")
+        if r.startswith("/w/"):
+            return self.shared(*(r[3:].split("/", 1) + [""])[:2], head)
         if not self.allowed():
             return self.reply(403, {"error": "key"})
         if r == "/api/status":
@@ -1453,7 +1722,9 @@ class Handler(BaseHTTPRequestHandler):
                                         "fixing": len(load("fix.json", [])), "words": words_status()})
         if r == "/api/recordings":
             with lock:
-                return self.reply(200, sorted(load("recordings.json", []), key=lambda x: -x["start"]))
+                until = {s["id"]: s["until"] for s in shares()}
+                recs = sorted(load("recordings.json", []), key=lambda x: -x["start"])
+                return self.reply(200, [dict(x, shared=until.get(x["id"], 0)) for x in recs])
         if r.startswith("/v/"):
             return self.video(r[3:].removesuffix(".ts"), head)
         if r.startswith("/p/"):
@@ -1461,6 +1732,66 @@ class Handler(BaseHTTPRequestHandler):
         if r.startswith("/s/"):
             return self.subtitles(r[3:])
         self.reply(404, {"error": "no"})
+
+    def shared(self, link, part, head):
+        """What a link gives to whoever has it: the page, how far its copy is, the recording, a picture, its words."""
+        with lock:
+            one = next((s for s in shares() if hmac.compare_digest(s["link"].encode(), link.encode())), None)
+            rec = one and next((x for x in load("recordings.json", []) if x["id"] == one["id"]), None)
+        if rec is None:
+            page = PAGE.replace("TITLE", "This link has ended").replace("HEAD", "").replace("BODY", ENDED)
+            return self.page(410 if not part else 404, page, head)
+        rid, who = rec["id"], self.client_address[0]
+        ready = os.path.exists(shared_copy(rid))
+        full = being_watched(link, but=who) >= AT_ONCE
+        if part == "":
+            return self.page(200, self.watch_page(one, rec), head)
+        if part == "state":
+            why = {"room": "The recorder is short of room. Try again later.", "failed": "This recording can't be played in a browser."}
+            said = "It is being watched on %d devices already. Try again later." % AT_ONCE if full and ready else why.get(no_copy.get(rid), "")
+            return self.reply(200, {"ready": ready, "done": round(making_copy.get(rid, 0), 3), "why": "" if ready and not full else said,
+                                    "words": bool((subtitles(rid) or {}).get("lines"))})
+        if part == "p.jpg":
+            return self.photo(rid)
+        if part == "s.vtt":
+            return self.reply(200, text=as_vtt((subtitles(rid) or {}).get("lines", []), one.get("late", 0)), kind="text/vtt; charset=utf-8")
+        if part == "v.mp4" and ready:
+            if full:
+                return self.reply(429, {"error": "busy"})
+            if not head:
+                watching.setdefault(link, {})[who] = time.time()
+            return self.send_file(shared_copy(rid), "video/mp4", head, lambda: watching.setdefault(link, {}).update({who: time.time()}))
+        self.reply(404, {"error": "no"})
+
+    def watch_page(self, one, rec):
+        """The page of a shared recording. What the guide said comes from outside, so none of it is taken as part of the page."""
+        plain = lambda text: html.escape(str(text or ""), quote=True)
+        link = "/w/" + one["link"]
+        host = self.headers.get("Host", "")
+        about = rec.get("about", "")
+        told = " · ".join(x for x in (rec.get("channel", ""), about[:200]) if x)
+        head = '<meta property="og:type" content="video.other">\n<meta property="og:site_name" content="KueTV">\n'
+        head += '<meta property="og:title" content="%s">\n<meta property="og:description" content="%s">' % (plain(rec["title"]), plain(told))
+        if re.fullmatch(r"[\w.:\[\]-]+", host) and os.path.exists(path("rec/" + rec["id"] + ".jpg")):
+            head += '\n<meta property="og:image" content="http://%s%s/p.jpg">' % (host, link)
+        put = {"LINK": link, "TITLE": plain(rec["title"]), "CHANNEL": plain(rec.get("channel", "")), "ABOUT": plain(about),
+               "START": str(int(rec.get("start") or 0)), "UNTIL": str(int(one["until"])), "SEP": '" · "' if rec.get("channel") else '""'}
+        body = re.sub("LINK|TITLE|CHANNEL|ABOUT|START|UNTIL|SEP", lambda m: put[m.group()], WATCH)
+        parts = {"TITLE": put["TITLE"], "HEAD": head, "BODY": body}
+        return re.sub("TITLE|HEAD|BODY", lambda m: parts[m.group()], PAGE)
+
+    def page(self, code, text, head):
+        body = text.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Robots-Tag", "noindex, nofollow")
+        self.send_header("X-Frame-Options", "DENY")
+        self.end_headers()
+        if not head:
+            self.wfile.write(body)
 
     def photo(self, rid):
         with lock:
@@ -1499,11 +1830,15 @@ class Handler(BaseHTTPRequestHandler):
         f = path("rec/" + rid + ".ts")
         if (rec is None and live is None) or not os.path.exists(f):
             return self.reply(404, {"error": "no"})
+        self.send_file(f, "video/mp2t", head)
+
+    def send_file(self, f, kind, head, still=lambda: None):
+        """A file, or the part of it asked for. [still]: told as each piece has gone."""
         size = os.path.getsize(f)
         rng = self.headers.get("Range", "")
         first, last = 0, size - 1
         partial = False
-        if rng.startswith("bytes="):
+        if re.match(r"bytes=(\d+-\d*|-\d+)$", rng):
             a, _, b = rng[6:].partition("-")
             if a:
                 first = int(a)
@@ -1518,7 +1853,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
         self.send_response(206 if partial else 200)
-        self.send_header("Content-Type", "video/mp2t")
+        self.send_header("Content-Type", kind)
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Length", str(last - first + 1))
         if partial:
@@ -1534,6 +1869,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not chunk:
                     break
                 self.wfile.write(chunk)
+                still()
                 left -= len(chunk)
 
     def body(self):
@@ -1576,6 +1912,19 @@ class Handler(BaseHTTPRequestHandler):
                         x["watched"] = True
                 save("recordings.json", recs)
             return self.reply(200, {"ok": True})
+        # A link of its own for one recording, for anybody to watch it with.
+        if r.startswith("/api/recordings/") and r.endswith("/share"):
+            with lock:
+                rec = next((x for x in load("recordings.json", []) if x["id"] == r.split("/")[3]), None)
+            if rec is None or not os.path.exists(path("rec/" + rec["file"])):
+                return self.reply(404, {"error": "no"})
+            if rec.get("locked"):
+                return self.reply(409, {"error": "locked"})
+            if not os.path.exists(shared_copy(rec["id"])) and not room_for(rec):
+                return self.reply(507, {"error": "room"})
+            one = share(rec)
+            log("shared:", rec["title"])
+            return self.reply(200, {"path": "/w/" + one["link"], "until": one["until"]})
         # Set again by hand after being cancelled: recorded after all.
         if r.startswith("/api/plans/") and r.endswith("/again"):
             with lock:
@@ -1601,8 +1950,11 @@ class Handler(BaseHTTPRequestHandler):
             stopped = halt(pid, "keep" if keep else "drop")
             log("cancelled by hand:", pid, "(was recording)" if stopped else "")
             return self.reply(200, {"stopped": stopped})
+        if r.startswith("/api/recordings/") and r.endswith("/share"):
+            return self.reply(200, {"ended": unshare(r.split("/")[3])})
         if r.startswith("/api/recordings/"):
             rid = r.split("/")[3]
+            unshare(rid)
             with lock:
                 recs = load("recordings.json", [])
                 gone = [x for x in recs if x["id"] == rid]
@@ -1629,6 +1981,7 @@ def updater():
         try:
             with lock:
                 busy = bool(running) or (night() and bool(load("fix.json", [])))
+            busy = busy or bool(making_copy) or any(being_watched(s["link"]) for s in shares())
             if busy:
                 continue
             new = urllib.request.urlopen(SOURCE, timeout=30).read()
@@ -1649,7 +2002,7 @@ def main():
     # Failures kept with no reason are cleared.
     save("failed.json", [x for x in load("failed.json", []) if x.get("why")])
     pick_up()
-    for work in (scheduler, updater, fixer, photographer, slimmer, writer):
+    for work in (scheduler, updater, fixer, photographer, slimmer, writer, sharer):
         threading.Thread(target=work, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
 
