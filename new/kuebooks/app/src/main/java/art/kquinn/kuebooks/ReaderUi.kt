@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuebooks
 
 // The reader: a book's pages, its look and its place.
@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.zIndex
 import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
@@ -381,15 +382,16 @@ object ReaderUi {
             }
             Box(
                 Modifier.weight(1f)
-                    // Kept in its own part of the page: as it starts, a web page paints all it can reach.
-                    .clipToBounds()
+                    // A page that is lifted stands out over what is above and below it.
+                    .zIndex(1f)
                     .then(
                         if (pages.turning && tools != "toc") Modifier.turnedBy(pages.turner, e.leftward) else Modifier
                     )
             ) {
-                if (pages.turning)
-                    AndroidView({ pages.press.view }, Modifier.fillMaxSize(), onRelease = { it.destroy() })
-                AndroidView({ pages.live.view }, Modifier.fillMaxSize(), onRelease = { it.destroy() })
+                // Kept in their own part of the page: as it starts, a web page paints all it can reach.
+                val within = Modifier.fillMaxSize().clipToBounds()
+                if (pages.turning) AndroidView({ pages.press.view }, within, onRelease = { it.destroy() })
+                AndroidView({ pages.live.view }, within, onRelease = { it.destroy() })
                 if (!pages.shown) Box(Modifier.fillMaxSize().background(paper))
                 if (pages.turning) TurningPage(pages.turner, if (e.drawn) Color.White else paper, e.leftward, paper)
                 if (tools == "look")
@@ -664,7 +666,7 @@ object ReaderUi {
                     }
                 }
             }
-            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().onSizeChanged { room = it }) {
+            Box(Modifier.weight(1f).fillMaxWidth().zIndex(1f).onSizeChanged { room = it }) {
                 if (turning)
                     Box(
                         Modifier.fillMaxSize().onSizeChanged { pages.fit(it) }.turnedBy(pages.turner, leftward = false),
@@ -684,7 +686,7 @@ object ReaderUi {
                     }
                 else if (room != IntSize.Zero) {
                     val pageWidth = (widthPx * zoom).toInt()
-                    Box(Modifier.fillMaxSize().horizontalScroll(rememberScrollState())) {
+                    Box(Modifier.fillMaxSize().clipToBounds().horizontalScroll(rememberScrollState())) {
                         LazyColumn(
                             Modifier.width(with(density) { pageWidth.toDp() }),
                             state = list,

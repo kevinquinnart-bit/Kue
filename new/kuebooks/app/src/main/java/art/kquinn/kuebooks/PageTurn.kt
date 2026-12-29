@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuebooks
 
 import android.graphics.Bitmap
@@ -10,6 +10,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
+import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import android.os.SystemClock
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -48,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -100,8 +103,13 @@ class Turner(private val scope: CoroutineScope, private val book: Leaves) {
     internal var grip = GRIP
         private set
 
-    /** How wide the pages' part of the screen is. */
+    /** How far up the finger has gone since, as a part of the page's height. */
+    internal var risen by mutableFloatStateOf(0f)
+        private set
+
+    /** How wide the pages' part of the screen is, and how tall. */
     internal var wide = 1f
+    internal var tall = 1f
 
     private var finish: Job? = null
     private var make: Job? = null
@@ -132,6 +140,7 @@ class Turner(private val scope: CoroutineScope, private val book: Leaves) {
         finish?.cancel()
         make?.cancel()
         this.grip = grip
+        risen = 0f
         val last = turn
         val over = book.ready(if (step > 0) 0 else -1)
         val under = if (step > 0) book.ready(1) else book.ready(0)
@@ -149,9 +158,10 @@ class Turner(private val scope: CoroutineScope, private val book: Leaves) {
         }
     }
 
-    fun pull(by: Float) {
+    fun pull(by: Float, down: Float = 0f) {
         if (step == 0) return
         pulled += by
+        risen -= down / tall
         val t = turn ?: return
         if (make?.isActive == true) return
         val to = where()
@@ -160,13 +170,18 @@ class Turner(private val scope: CoroutineScope, private val book: Leaves) {
     }
 
     /**
-     * Where the page is for how far it has been pulled: its free edge, or the fold coming back, stays by the finger.
+     * Where the page is for how far it has been pulled: its free edge, or the bend coming back, stays by the finger.
      */
     private fun where(step: Int = this.step): Float =
         if (step > 0) (-pulled / (2 * wide)).coerceIn(0f, 1f)
         else {
-            val r = Curl.round(wide)
-            ((2 * (wide - pulled.coerceAtLeast(0f) + r) - PI.toFloat() * r) / (2 * wide)).coerceIn(0f, 1f)
+            // How far the bend is out depends on how round it is there, which depends on where the page is.
+            var gone = 1f
+            repeat(6) {
+                val bend = Curl.round(wide, gone) * (PI.toFloat() / 2 - 1)
+                gone = (1 - (pulled.coerceAtLeast(0f) + bend) / wide).coerceIn(0f, 1f)
+            }
+            gone
         }
 
     /** Let go at [speed], in dots a second: over it goes, or back. */
@@ -177,7 +192,7 @@ class Turner(private val scope: CoroutineScope, private val book: Leaves) {
         val go = along > FLICK || (-s * pulled > wide * ENOUGH && along > -FLICK)
         step = 0
         if (go && make?.isActive != true) moveOn(s, true) else if (go) owed = s
-        finish = scope.launch { over(s, go, abs(speed) > FLICK) }
+        finish = scope.launch { over(s, go) }
     }
 
     /** Turns a page with no finger on it. */
@@ -187,10 +202,10 @@ class Turner(private val scope: CoroutineScope, private val book: Leaves) {
         step = 0
         val waiting = make?.isActive == true
         if (waiting) owed = way else moveOn(way, false)
-        finish = scope.launch { over(way, true, false) }
+        finish = scope.launch { over(way, true) }
     }
 
-    private suspend fun over(s: Int, go: Boolean, quick: Boolean) {
+    private suspend fun over(s: Int, go: Boolean) {
         withTimeoutOrNull(WAIT) { make?.join() }
         if (owed != 0) {
             val o = owed
@@ -201,8 +216,9 @@ class Turner(private val scope: CoroutineScope, private val book: Leaves) {
         if (t != null && t.step == s) {
             val to = if (go) t.end else 1 - t.end
             val left = abs(to - t.gone.value)
-            val time = Motion.TURN * (LEAST + (1 - LEAST) * left) * (if (quick) QUICK else 1f)
-            t.gone.animateTo(to, tween(time.toInt(), easing = if (left > 0.9f) Motion.turning else KueMotion.glide))
+            val time = Motion.TURN * (LEAST + (1 - LEAST) * left)
+            // From rest it lifts first; from under a finger it goes on at about the finger's pace.
+            t.gone.animateTo(to, tween(time.toInt(), easing = if (left > 0.96f) Motion.turning else Motion.letGo))
         }
         if (go && s > 0 && t != null && t.under == null) {
             book.ended()
@@ -241,8 +257,7 @@ class Turner(private val scope: CoroutineScope, private val book: Leaves) {
         const val ENOUGH = 0.2f
         const val WAIT = 1_500L
         const val LINGER = 700L
-        const val LEAST = 0.3f
-        const val QUICK = 0.8f
+        const val LEAST = 0.35f
     }
 }
 
@@ -269,7 +284,7 @@ fun Modifier.turnedBy(turner: Turner, leftward: Boolean): Modifier {
                         moved += by
                         if (held) {
                             p.consume()
-                            turner.pull(by.x * side)
+                            turner.pull(by.x * side, by.y)
                         } else {
                             val slop = viewConfiguration.touchSlop
                             val along = abs(moved.x) > slop
@@ -281,9 +296,10 @@ fun Modifier.turnedBy(turner: Turner, leftward: Boolean): Modifier {
                                 held = true
                                 p.consume()
                                 turner.wide = size.width.toFloat()
+                                turner.tall = size.height.coerceAtLeast(1).toFloat()
                                 turner.begin(
                                     if (moved.x * side < 0) 1 else -1,
-                                    (down.position.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f),
+                                    (down.position.y / turner.tall).coerceIn(0f, 1f),
                                 )
                                 // What it moved beyond the first touch counts too: a quick flick may be only that.
                                 turner.pull((moved.x - if (moved.x < 0) -slop else slop) * side)
@@ -330,46 +346,64 @@ fun TurningPage(turner: Turner, paper: Color, leftward: Boolean, behind: Color =
         turner.wide = size.width
         drawRect(behind)
         drawIntoCanvas {
-            curl.draw(it.nativeCanvas, t.over, t.under, t.gone.value, turner.grip, paper, behind, leftward, size.width)
+            val held = Curl.Hold(t.gone.value, turner.grip, turner.risen)
+            curl.draw(it.nativeCanvas, t.over, t.under, held, paper, behind, leftward, size.width)
         }
     }
 }
 
 /**
- * Draws a page that is being turned: flat up to a fold, round over the fold as if over a roller, and on back above
- * itself, its paper's other side up. The fold leans towards where the page is held and is upright again as it goes.
+ * Draws a page that is being turned: flat up to where it leaves the book, bent over in the air, and on back above
+ * itself with its other side up. It is seen from in front, so what is higher looks larger, and the page stands out over
+ * the ones under it. It leans towards where it is held, the corner by the finger going first, and is upright again as
+ * it is laid down.
  *
- * The page is cut along the fold into bands, narrow ones on the roller, and each is drawn where it has got to: only as
- * much is painted as is seen.
+ * The page is cut into bands along the bend, narrow ones where it is round, and each is painted where it has got to:
+ * only as much is painted as is seen.
  */
 internal object Curl {
-    /** The roller, for a page this wide. */
-    fun round(wide: Float) = wide * 0.1f
+    /** How a page is held: how far over it is, how far down it was taken hold of, and how far up it was drawn since. */
+    class Hold(val gone: Float, val grip: Float, val risen: Float = 0f)
 
-    private const val LEAN = 0.3f
-    private const val STRIPS = 10
+    /**
+     * How wide the bend is, for a page this [wide]: tight as it is picked up and laid down, wide in the air between.
+     */
+    fun round(wide: Float, gone: Float) = wide * (0.09f + 0.1f * sin(HALF_TURN * gone.coerceIn(0f, 1f)))
+
+    private val HALF_TURN = PI.toFloat()
+
+    /** The least a page leans, held near the middle, and the most, held by a corner. */
+    private const val LEAN_LEAST = 0.13f
+    private const val LEAN_MOST = 0.36f
+    private const val LEAN_LIMIT = 0.5f
+
+    /** Held above this much of the page, it is the top corner that goes first. */
+    private const val UPPER = 0.35f
+
+    /** How far off the page is seen from, in its own widths. */
+    private const val SEEN_FROM = 3.4f
+    private const val STRIPS = 12
     private const val TONES = 16
 
     /** How far each band reaches under the one beside it, so that no line shows between them. */
     private const val LAP = 0.8f
 
+    /** How a shadow fades: from its darkest, through half of the way, to nothing. */
+    private val PARTS = floatArrayOf(0f, 0.42f, 1f)
+
     /** How much of the page shows through its own back. */
     private const val THROUGH = 0.1f
-
-    private val HALF_TURN = PI.toFloat()
 
     private val picture = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val page = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val shape = Path()
 
     fun draw(
         c: Paper,
         over: Sheet,
         under: Sheet?,
-        gone: Float,
-        grip: Float,
+        hold: Hold,
         paper: Color,
         behind: Color,
         leftward: Boolean,
@@ -385,7 +419,7 @@ internal object Curl {
             fill.color = lerp(paper, Color.Black, 0.06f).toArgb()
             c.drawRect(at, fill)
         }
-        if (gone < 1f) fold(c, over, at, below ?: at, gone.coerceAtLeast(0f), grip, paper, behind, leftward)
+        if (hold.gone < 1f) Bent(c, at, below ?: at, hold, paper, behind).draw(over, leftward)
         c.restore()
     }
 
@@ -415,99 +449,159 @@ internal object Curl {
             )
         }
 
-    private fun fold(
-        c: Paper,
-        s: Sheet,
-        at: RectF,
-        below: RectF,
-        gone: Float,
-        grip: Float,
+    /** One picture of the page at [at] on its way over, with the one at [below] under it. */
+    private class Bent(
+        private val c: Paper,
+        private val at: RectF,
+        private val below: RectF,
+        hold: Hold,
         paper: Color,
-        behind: Color,
-        leftward: Boolean,
+        private val behind: Color,
     ) {
-        val w = at.width()
-        // Further than any corner is from the fold, whichever way it leans.
-        val beyond = 2 * (at.right + at.bottom)
-        // How far the page's free edge has come, from its right side to as far again past the left of the screen.
-        val come = gone * 2 * at.right
-        val r = minOf(round(w), come / HALF_TURN)
-        // A page of another size under it doesn't stick out from behind it before it is turned.
-        fun clear(room: RectF) {
+        private val w = at.width()
+
+        /** Further than any corner is from the bend, whichever way it leans. */
+        private val beyond = 2 * (at.right + at.bottom)
+
+        /** How far the page's free edge has come, from its right side to as far again past the left of the screen. */
+        private val come = hold.gone.coerceAtLeast(0f) * 2 * at.right
+        private val r = minOf(round(w, hold.gone), come / HALF_TURN)
+
+        // Where the page leaves the book, at the height it is held, and which way that line looks.
+        private val x = at.right - come / 2 - HALF_TURN * r / 2
+        private val y = at.top + at.height() * hold.grip
+        private val lean = leaning(hold)
+        private val nx = cos(lean)
+        private val ny = sin(lean)
+        private val turned = Math.toDegrees(lean.toDouble()).toFloat()
+
+        /** How far past that line the page reaches, at the corner that reaches furthest. */
+        private val reach = (at.right - x) * nx + maxOf((at.top - y) * ny, (at.bottom - y) * ny)
+        private val half = HALF_TURN * r
+        private val dark = paper.luminance() < 0.2f
+        private val back =
+            lerp(paper, if (dark) Color.White else Color.Black, if (dark) 0.16f else 0.03f).copy(alpha = 1 - THROUGH)
+        private val eye = SEEN_FROM * w
+        private val strength = ((1 - hold.gone) / 0.22f).coerceIn(0f, 1f)
+        private val shape = Path()
+        private val map = Matrix()
+
+        private fun leaning(hold: Hold): Float {
+            val lower = hold.grip >= UPPER
+            val part = if (lower) (hold.grip - UPPER) / (1 - UPPER) else (UPPER - hold.grip) / UPPER
+            val most = LEAN_LEAST + (LEAN_MOST - LEAN_LEAST) * part.coerceIn(0f, 1f)
+            val drawn = (if (lower) most else -most) + hold.risen * 0.7f
+            // The corner goes first: it leans most a third of the way over.
+            return drawn.coerceIn(-LEAN_LIMIT, LEAN_LIMIT) * sin(HALF_TURN * hold.gone.coerceIn(0f, 1f).pow(0.65f))
+        }
+
+        fun draw(s: Sheet, leftward: Boolean) {
+            if (r < 0.5f) {
+                clear(RectF(-beyond, -beyond, beyond, beyond))
+                show(c, s, at, leftward)
+                return
+            }
+            underIt()
+            // Flat, up to where it leaves the book.
+            if (at != below) upright { clear(RectF(x - beyond, y - beyond, x, y + beyond)) }
+            val print = painted(s, at, leftward)
+            page.shader = print
+            band(-beyond, 0f, -beyond, 0f, 0f, 0f, print)
+
+            // The light comes from above and to the left: it catches the paper as it starts to rise, leaves it over
+            // the top, and finds it again as it comes down. Each side of the paper is painted in one go with the light
+            // on it, or a line would show wherever two bands meet.
+            strips(0f, lit(print) { tone(it) })
+            onIt()
+            val other = lit(print) { tone(it).compositeOver(back) }
+            strips(HALF_TURN / 2, other)
+            if (reach > half) {
+                val far = half - reach
+                band(half, reach, 0f, far, 2 * r, 2 * r, other)
+                // The paper's own edge.
+                cut(RectF(at.right - w * 0.0025f, at.top, at.right, at.bottom), half, reach)?.let {
+                    fill.color =
+                        (if (dark) Color.White else Color.Black).copy(alpha = if (dark) 0.24f else 0.16f).toArgb()
+                    outline(it)
+                    c.drawPath(shape, fill)
+                }
+            }
+            page.shader = null
+        }
+
+        /** A page of another size under it doesn't stick out from behind it before it is turned. */
+        private fun clear(room: RectF) {
             if (at == below) return
             fill.color = behind.toArgb()
             c.drawRect(room, fill)
         }
-        if (r < 0.5f) {
-            clear(RectF(-beyond, -beyond, beyond, beyond))
-            show(c, s, at, leftward)
-            return
-        }
-        // Where the fold is, at the height the page is held, and which way it leans.
-        val x = at.right - come / 2 - HALF_TURN * r / 2
-        val y = at.top + at.height() * grip
-        val lean = LEAN * (grip * 2 - 1).coerceIn(-1f, 1f) * sin(HALF_TURN * gone)
-        val turned = Math.toDegrees(lean.toDouble()).toFloat()
-        val nx = cos(lean)
-        val ny = sin(lean)
-        // How far past the fold the page reaches, at the corner that reaches furthest.
-        val reach = (at.right - x) * nx + maxOf((at.top - y) * ny, (at.bottom - y) * ny)
-        val dark = paper.luminance() < 0.2f
-        val quarter = HALF_TURN * r / 2
-        val half = HALF_TURN * r
 
-        // Draws with the fold upright at [x].
-        fun upright(draw: () -> Unit) {
+        /** Draws with the bend upright at [x]. */
+        private fun upright(draw: () -> Unit) {
             c.save()
             c.rotate(turned, x, y)
             draw()
             c.restore()
         }
 
-        // The band of the page from [from] to [to] past the fold, moved to [there] and drawn out [by] from that point
-        // on; [draw] is handed its shape.
-        fun band(from: Float, to: Float, there: Float, by: Float, draw: (Path) -> Unit) {
-            val lap = LAP / maxOf(abs(by), 0.15f)
-            if (!cut(at, x, y, nx, ny, from - lap, to + lap)) return
-            upright {
-                c.translate(x + there, 0f)
-                c.scale(by, 1f)
-                c.translate(-(x + from), 0f)
-                c.rotate(-turned, x, y)
-                draw(shape)
+        /** How much larger what is [high] over the book looks. */
+        private fun near(high: Float) = eye / (eye - high)
+
+        /** The point [along] past the bend and [across] it, [high] over the book, as it is seen. */
+        private fun seen(along: Float, across: Float, high: Float, into: FloatArray, i: Int) {
+            val by = near(high)
+            into[i] = at.centerX() + (x + along * nx - across * ny - at.centerX()) * by
+            into[i + 1] = at.centerY() + (y + along * ny + across * nx - at.centerY()) * by
+        }
+
+        private val from4 = FloatArray(8)
+        private val to4 = FloatArray(8)
+
+        /**
+         * Paints the band of the page from [from] to [to] past the bend where it has got to: [there] and [then] past
+         * it, [high] and [higher] over the book.
+         */
+        private fun band(from: Float, to: Float, there: Float, then: Float, high: Float, higher: Float, ink: Shader) {
+            val by = abs(then - there) / (to - from)
+            val lap = LAP / maxOf(by, 0.15f)
+            val corners = cut(at, from - lap, to + lap) ?: return
+            val tall = at.height()
+            for ((i, p) in listOf(from to -tall, to to -tall, to to tall, from to tall).withIndex()) {
+                seen(p.first, p.second, 0f, from4, 2 * i)
+                seen(if (p.first == from) there else then, p.second, if (p.first == from) high else higher, to4, 2 * i)
+            }
+            map.setPolyToPoly(from4, 0, to4, 0, 4)
+            outline(corners)
+            // The picture is bent rather than the canvas, so that the edges stay smooth.
+            val flat = Matrix()
+            ink.getLocalMatrix(flat)
+            ink.setLocalMatrix(Matrix(flat).apply { postConcat(map) })
+            page.shader = ink
+            c.drawPath(shape, page)
+            ink.setLocalMatrix(flat)
+        }
+
+        /** Makes [shape] of [corners], where the band painted last has put them. */
+        private fun outline(corners: FloatArray) {
+            map.mapPoints(corners)
+            shape.rewind()
+            shape.moveTo(corners[0], corners[1])
+            for (i in 1 until corners.size / 2) shape.lineTo(corners[2 * i], corners[2 * i + 1])
+            shape.close()
+        }
+
+        /** The bend, a quarter round at a time, from the angle [first]. */
+        private fun strips(first: Float, ink: Shader) {
+            for (i in 0 until STRIPS) {
+                val a0 = first + i * (HALF_TURN / 2) / STRIPS
+                val a1 = first + (i + 1) * (HALF_TURN / 2) / STRIPS
+                if (a0 * r >= reach) break
+                band(a0 * r, a1 * r, r * sin(a0), r * sin(a1), r * (1 - cos(a0)), r * (1 - cos(a1)), ink)
             }
         }
 
-        // What the lifted page keeps the light from, on the one under it.
-        val crest = r * sin(minOf(reach, quarter) / r)
-        val soft = r * 1.3f + w * 0.04f
-        c.save()
-        c.clipRect(below)
-        upright {
-            shadow.shader =
-                fading(
-                    x + crest * 0.5f,
-                    x + crest + soft,
-                    0.45f,
-                    if (dark) 0.75f else 0.38f,
-                    if (dark) 0.35f else 0.14f,
-                )
-            c.drawRect(x + crest * 0.5f, y - beyond, x + crest + soft, y + beyond, shadow)
-        }
-        c.restore()
-
-        // Flat, up to the fold.
-        if (at != below) upright { clear(RectF(x - beyond, y - beyond, x, y + beyond)) }
-        page.shader = painted(s, at, leftward)
-        band(-beyond, 0f, -beyond, 1f) { c.drawPath(it, page) }
-
-        // The light on the roller comes from above and to the left: it catches the paper as it starts to rise, leaves
-        // it over the top, and finds it again as it comes down. Each side of the paper is painted in one go with the
-        // light on it, or a line would show wherever two bands meet.
-        val back =
-            lerp(paper, if (dark) Color.White else Color.Black, if (dark) 0.16f else 0.03f).copy(alpha = 1 - THROUGH)
-        val print = page.shader
-        fun lit(tone: (Float) -> Color): Shader =
+        /** [print] with the light on it: [tone] for each angle round the bend, 0 to a half turn. */
+        private fun lit(print: Shader, tone: (Float) -> Color): Shader =
             ComposeShader(
                 print,
                 LinearGradient(
@@ -521,99 +615,107 @@ internal object Curl {
                 ),
                 PorterDuff.Mode.SRC_OVER,
             )
-        fun strips(first: Float) {
-            for (i in 0 until STRIPS) {
-                val a0 = first + i * (HALF_TURN / 2) / STRIPS
-                val a1 = first + (i + 1) * (HALF_TURN / 2) / STRIPS
-                if (a0 * r >= reach) break
-                val g0 = r * sin(a0)
-                band(a0 * r, a1 * r, g0, (r * sin(a1) - g0) / ((a1 - a0) * r)) { c.drawPath(it, page) }
-            }
-        }
-        page.shader = lit { tone(it, dark) }
-        strips(0f)
 
-        // The other side of the paper, over the top and back.
-        page.shader = lit { tone(it, dark).compositeOver(back) }
-        if (reach > half) {
-            // The shadow of its free edge, on the page it came from.
-            val far = w * 0.07f
+        /** The shade at an angle round the bend, 0 to a half turn, as one thin colour. */
+        private fun tone(a: Float): Color {
+            val most = if (dark) 0.34f else 0.3f
+            val dim = if (a < HALF_TURN / 2) most * (1 - cos(a)) * (1 - cos(a)) else most * sin(a) * sin(a)
+            val lit = if (dark && a < HALF_TURN / 2) 0.13f * sin(a) else 0f
+            val alpha = 1 - (1 - dim) * (1 - lit)
+            val grey = if (alpha > 0f) lit * (1 - dim) / alpha else 0f
+            return Color(grey, grey, grey, alpha)
+        }
+
+        /** What the lifted page keeps the light from, on the one under it: wider and softer the higher it is. */
+        private fun underIt() {
+            val a = minOf(reach / r, HALF_TURN / 2)
+            val crest = r * sin(a)
+            // The bend is seen a little further out than it is.
+            val out = maxOf(0f, (x + crest - at.centerX()) * (near(r * (1 - cos(a))) - 1))
+            val from = x + crest * 0.5f
+            val to = x + crest + out + r * 1.25f + w * 0.05f
+            c.save()
+            c.clipRect(below)
             upright {
-                c.clipRect(x - beyond, y - beyond, x, y + beyond)
+                shadow.shader = fading(from, to, if (dark) 0.75f else 0.36f, if (dark) 0.36f else 0.14f)
+                c.drawRect(from, y - beyond, to, y + beyond, shadow)
+            }
+            c.restore()
+        }
+
+        /** The shadow of the part that is over, all round it, on the page it came from. */
+        private fun onIt() {
+            if (reach <= half) return
+            val far = w * 0.05f + r * 0.7f
+            val near = if (dark) 0.6f else 0.24f
+            val then = if (dark) 0.22f else 0.08f
+            c.save()
+            c.clipRect(at)
+            upright {
+                // On the paper that starts to rise too.
+                c.clipRect(x - beyond, y - beyond, x + r, y + beyond)
                 c.scale(-1f, 1f, x, 0f)
                 c.translate(-half, 0f)
                 c.rotate(-turned, x, y)
-                shadow.shader =
-                    fading(at.right, at.right + far, 0.4f, if (dark) 0.6f else 0.26f, if (dark) 0.2f else 0.07f)
+                // Dark all the way under it, as from in front some of that is seen past its edge.
+                fill.color = inks(near, then)[0]
+                c.drawRect(at, fill)
+                shadow.shader = fading(at.right, at.right + far, near, then)
                 c.drawRect(at.right, at.top, at.right + far, at.bottom, shadow)
-            }
-        }
-        strips(HALF_TURN / 2)
-        if (reach > half)
-            band(half, beyond, 0f, -1f) {
-                c.drawPath(it, page)
-                // The paper's own edge.
-                fill.color = (if (dark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.16f)).toArgb()
-                c.drawRect(at.right - w * 0.0025f, at.top, at.right, at.bottom, fill)
-            }
-        page.shader = null
-    }
-
-    /**
-     * Makes [shape] the part of [at] that lies [from] to [to] past the fold through ([x], [y]), which looks towards
-     * ([nx], [ny]); false when none does.
-     */
-    private fun cut(at: RectF, x: Float, y: Float, nx: Float, ny: Float, from: Float, to: Float): Boolean {
-        var corners = floatArrayOf(at.left, at.top, at.right, at.top, at.right, at.bottom, at.left, at.bottom)
-        for ((limit, side) in listOf(from to 1f, to to -1f)) {
-            val kept = ArrayList<Float>(12)
-            val n = corners.size / 2
-            for (i in 0 until n) {
-                val ax = corners[2 * i]
-                val ay = corners[2 * i + 1]
-                val bx = corners[2 * ((i + 1) % n)]
-                val by = corners[2 * ((i + 1) % n) + 1]
-                val a = side * ((ax - x) * nx + (ay - y) * ny - limit)
-                val b = side * ((bx - x) * nx + (by - y) * ny - limit)
-                if (a >= 0) {
-                    kept += ax
-                    kept += ay
-                }
-                if ((a >= 0) != (b >= 0)) {
-                    val t = a / (a - b)
-                    kept += ax + (bx - ax) * t
-                    kept += ay + (by - ay) * t
+                for ((edge, side) in listOf(at.top to -1f, at.bottom to 1f)) {
+                    c.save()
+                    c.translate(0f, edge)
+                    c.scale(1f, side)
+                    shadow.shader = fading(0f, far, near, then, down = true)
+                    c.drawRect(at.left, 0f, at.right, far, shadow)
+                    shadow.shader = RadialGradient(at.right, 0f, far, inks(near, then), PARTS, Shader.TileMode.CLAMP)
+                    c.drawRect(at.right, 0f, at.right + far, far, shadow)
+                    c.restore()
                 }
             }
-            if (kept.size < 6) return false
-            corners = kept.toFloatArray()
+            c.restore()
         }
-        shape.rewind()
-        shape.moveTo(corners[0], corners[1])
-        for (i in 1 until corners.size / 2) shape.lineTo(corners[2 * i], corners[2 * i + 1])
-        shape.close()
-        return true
-    }
 
-    /** The shade at an angle round the roller, 0 to a half turn, as one thin colour. */
-    private fun tone(a: Float, dark: Boolean): Color {
-        val most = if (dark) 0.32f else 0.3f
-        val dim = if (a < HALF_TURN / 2) most * (1 - cos(a)) * (1 - cos(a)) else most * sin(a) * sin(a)
-        val lit = if (dark && a < HALF_TURN / 2) 0.13f * sin(a) else 0f
-        val alpha = 1 - (1 - dim) * (1 - lit)
-        val grey = if (alpha > 0f) lit * (1 - dim) / alpha else 0f
-        return Color(grey, grey, grey, alpha)
-    }
+        /** The corners of what of [p] lies [from] to [to] past the bend; null when none does. */
+        private fun cut(p: RectF, from: Float, to: Float): FloatArray? {
+            var corners = floatArrayOf(p.left, p.top, p.right, p.top, p.right, p.bottom, p.left, p.bottom)
+            for ((limit, side) in listOf(from to 1f, to to -1f)) {
+                val kept = ArrayList<Float>(12)
+                val n = corners.size / 2
+                for (i in 0 until n) {
+                    val ax = corners[2 * i]
+                    val ay = corners[2 * i + 1]
+                    val bx = corners[2 * ((i + 1) % n)]
+                    val by = corners[2 * ((i + 1) % n) + 1]
+                    val a = side * ((ax - x) * nx + (ay - y) * ny - limit)
+                    val b = side * ((bx - x) * nx + (by - y) * ny - limit)
+                    if (a >= 0) {
+                        kept += ax
+                        kept += ay
+                    }
+                    if ((a >= 0) != (b >= 0)) {
+                        val t = a / (a - b)
+                        kept += ax + (bx - ax) * t
+                        kept += ay + (by - ay) * t
+                    }
+                }
+                if (kept.size < 6) return null
+                corners = kept.toFloatArray()
+            }
+            return corners
+        }
 
-    /** Black that fades from [near] at [from], through [then] a [part] of the way, to nothing at [to]. */
-    private fun fading(from: Float, to: Float, part: Float, near: Float, then: Float): Shader =
-        LinearGradient(
-            from,
-            0f,
-            to,
-            0f,
-            intArrayOf(Color.Black.copy(alpha = near).toArgb(), Color.Black.copy(alpha = then).toArgb(), 0),
-            floatArrayOf(0f, part, 1f),
-            Shader.TileMode.CLAMP,
-        )
+        /** Black that fades from [near] at [from], through [then], to nothing at [to]. */
+        private fun fading(from: Float, to: Float, near: Float, then: Float, down: Boolean = false): Shader =
+            if (down) LinearGradient(0f, from, 0f, to, inks(near, then), PARTS, Shader.TileMode.CLAMP)
+            else LinearGradient(from, 0f, to, 0f, inks(near, then), PARTS, Shader.TileMode.CLAMP)
+
+        /** Fainter as the page is laid down: by then it is hardly over the book. */
+        private fun inks(near: Float, then: Float) =
+            intArrayOf(
+                Color.Black.copy(alpha = near * strength).toArgb(),
+                Color.Black.copy(alpha = then * strength).toArgb(),
+                0,
+            )
+    }
 }

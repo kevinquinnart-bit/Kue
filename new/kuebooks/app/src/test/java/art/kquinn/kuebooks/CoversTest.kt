@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuebooks
 
 import java.io.ByteArrayOutputStream
@@ -130,6 +130,35 @@ class CoversTest {
     fun namesFromAFilesName() {
         assertEquals(listOf("Dune" to "Frank Herbert"), Rules.namesOf("Dune", "Frank Herbert"))
         assertEquals("Dune" to "Frank Herbert", Rules.namesOf("Frank Herbert - Dune", "").first())
+    }
+
+    @Test
+    fun namesWithTheYearInThem() {
+        val names = Rules.namesOf("The Long Harbour - Maeve York - 2024", "")
+        assertTrue("The Long Harbour" to "Maeve York" in names)
+        assertEquals(2, names.size)
+    }
+
+    @Test
+    fun theCoverInTheBooksFolder() {
+        val book = "The Long Harbour - Maeve York - 2024"
+        fun beside(vararg names: String) = Rules.coverBeside(book, "", names.toList())
+        assertEquals("Cover.jpg", beside("$book.txt", "01.mp3", "02.mp3", "map.png", "Cover.jpg"))
+        assertEquals("folder.jpg", beside("$book.txt", "a.jpg", "folder.jpg"))
+        assertEquals("a.jpg", beside("$book.txt", "a.jpg"))
+        assertNull(beside("$book.txt", "a.jpg", "b.jpg"))
+        assertNull(beside("$book.txt", "01.mp3"))
+        assertNull("the back of it", beside("$book.txt", "cover back.jpg"))
+    }
+
+    @Test
+    fun theCoverInAFolderOfManyBooks() {
+        val all =
+            listOf("Dune.epub", "Dune Messiah.epub", "Emma.pdf", "cover.jpg", "Dune Messiah.jpg", "emma cover.png")
+        assertNull(Rules.coverBeside("Dune", "Frank Herbert", all))
+        assertEquals("Dune Messiah.jpg", Rules.coverBeside("Dune Messiah", "Frank Herbert", all))
+        assertEquals("emma cover.png", Rules.coverBeside("Emma", "Jane Austen", all, sure = true))
+        assertNull("only a picture", Rules.coverBeside("Letter", "", listOf("Letter.pdf", "holiday.jpg"), sure = true))
     }
 
     @Test
