@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2026.12.29.3
 package art.kquinn.kuebooks
 
 import android.graphics.Bitmap
@@ -567,7 +567,7 @@ object AddPage {
                 )
 
                 KueSettings.GroupLabel("Audiobooks", look, Modifier.padding(top = 14.dp))
-                Words("Audiobooks play in KueSounds.", 13, K.Soft)
+                Words("Audiobooks play in KueSounds. The text file that describes one is left out here.", 13, K.Soft)
             }
         }
     }

@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2026.12.29.3
 package art.kquinn.kuebooks
 
 import android.content.Context
@@ -88,6 +88,33 @@ object Rules {
         if (kind == "epub" || kind == "cbz") return true
         return bookFolder(account.substringBefore('@')) || folders.any { bookFolder(it) }
     }
+
+    /**
+     * Whether a text file found in a folder only tells of a book: one of a few pages, or one not much longer that lies
+     * with [sound], as the words about an audiobook do, or is named as another book [beside] it is.
+     */
+    fun isAbout(name: String, size: Long, beside: List<String>, sound: Boolean): Boolean {
+        if (kindOf(name) != "txt" || size > ABOUT) return false
+        if (sound || size in 1..FEW_PAGES) return true
+        val own = bare(titleOf(name))
+        return beside.any { kindOf(it) !in setOf(null, "txt") && bare(titleOf(it)) == own }
+    }
+
+    /** The bytes in a text of about three pages: no book is so short. */
+    const val FEW_PAGES = 6_000L
+
+    /** The most bytes there are in a text that only tells of a book: about twenty-five pages. */
+    const val ABOUT = 50_000L
+
+    /** A file to listen to, by its ending. */
+    fun isSound(name: String): Boolean =
+        name.substringAfterLast('.', "").lowercase() in
+            setOf("mp3", "m4a", "m4b", "aac", "ogg", "opus", "flac", "wav", "wma", "aax")
+
+    /** A folder that is one part of an audiobook, such as "CD 2". */
+    fun isPartFolder(name: String): Boolean = name.matches(PART_FOLDER)
+
+    private val PART_FOLDER = Regex("^(cd|disc|disk|part|vol|volume)\\s*\\d+.*$", RegexOption.IGNORE_CASE)
 
     /** A title from a file name: no ending, underscores and dots as spaces. */
     fun titleOf(fileName: String): String =
@@ -232,8 +259,15 @@ object Shelf {
     var lookUp by mutableStateOf(true)
         private set
 
+    /** Whole-app switch, on to start: text files that only tell of a book are left off the shelf. */
+    var onlyBooks by mutableStateOf(true)
+        private set
+
     private val gson = Gson()
     private lateinit var app: Context
+
+    /** Goes up when what counts as a book changes, for everything to be looked in again. */
+    private const val RULES = 1
 
     fun ready() = ::app.isInitialized
 
@@ -244,6 +278,8 @@ object Shelf {
         tidy = p.getBoolean("tidy", true)
         turns = p.getBoolean("turns", true)
         lookUp = p.getBoolean("lookUp", true)
+        onlyBooks = p.getBoolean("onlyBooks", true)
+        if (p.getInt("rules", 0) < RULES) p.edit().remove("looked").putInt("rules", RULES).apply()
         Covers.init(app)
         runCatching {
             val list: List<Book>? = gson.fromJson(p.getString("books", null), object : TypeToken<List<Book>>() {}.type)
@@ -283,6 +319,11 @@ object Shelf {
         lookUp = on
         prefs().edit().putBoolean("lookUp", on).apply()
         if (on) Covers.lookAgain()
+    }
+
+    fun chooseOnlyBooks(on: Boolean) {
+        onlyBooks = on
+        prefs().edit().putBoolean("onlyBooks", on).apply()
     }
 
     /** Titles and authors read from inside books, by their ids. */
@@ -388,8 +429,11 @@ object Shelf {
     fun scanFolder(tree: String): List<Book> {
         val root = Uri.parse(tree)
         val out = ArrayList<Book>()
-        fun walk(docId: String, depth: Int) {
-            if (depth > 12) return
+        // Answers whether there is something to listen to in the folder.
+        fun walk(docId: String, depth: Int): Boolean {
+            if (depth > 12) return false
+            val files = ArrayList<Triple<String, String, Long>>()
+            val inside = ArrayList<Pair<String, String>>()
             val children = DocumentsContract.buildChildDocumentsUriUsingTree(root, docId)
             app.contentResolver
                 .query(
@@ -408,26 +452,29 @@ object Shelf {
                     while (c.moveToNext()) {
                         val id = c.getString(0) ?: continue
                         val name = c.getString(1).orEmpty()
-                        if (c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
-                            walk(id, depth + 1)
-                            continue
-                        }
-                        val kind = Rules.kindOf(name) ?: continue
-                        val uri = DocumentsContract.buildDocumentUriUsingTree(root, id).toString()
-                        out +=
-                            Book(
-                                "p:" +
-                                    uri.hashCode().toUInt().toString(16) +
-                                    ":" +
-                                    name.hashCode().toUInt().toString(16),
-                                Rules.titleOf(name),
-                                kind = kind,
-                                uri = uri,
-                                size = c.getLong(3),
-                                added = System.currentTimeMillis(),
-                            )
+                        if (c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) inside += id to name
+                        else files += Triple(id, name, c.getLong(3))
                     }
                 }
+            val names = files.map { it.second }
+            val here = names.any { Rules.isSound(it) }
+            var sound = here
+            for ((id, name) in inside) if (walk(id, depth + 1) && Rules.isPartFolder(name)) sound = true
+            for ((id, name, size) in files) {
+                val kind = Rules.kindOf(name) ?: continue
+                if (onlyBooks && Rules.isAbout(name, size, names, sound)) continue
+                val uri = DocumentsContract.buildDocumentUriUsingTree(root, id).toString()
+                out +=
+                    Book(
+                        "p:" + uri.hashCode().toUInt().toString(16) + ":" + name.hashCode().toUInt().toString(16),
+                        Rules.titleOf(name),
+                        kind = kind,
+                        uri = uri,
+                        size = size,
+                        added = System.currentTimeMillis(),
+                    )
+            }
+            return here
         }
         runCatching { walk(DocumentsContract.getTreeDocumentId(root), 0) }
             .onFailure { Report.note("folder couldn't be read: " + it.message) }
@@ -644,7 +691,7 @@ object Shelf {
         if (!force && System.currentTimeMillis() - last < 6 * 3600_000L) return
         for (who in Google.accounts()) {
             withContext(Dispatchers.Main) { doing = "Looking in $who" }
-            runCatching { Drive.findBooks(who) }
+            runCatching { Drive.findBooks(who, onlyBooks) }
                 .onSuccess { found ->
                     withContext(Dispatchers.Main) {
                         val new = add(found)

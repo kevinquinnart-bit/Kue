@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2026.12.29.3
 package art.kquinn.kuebooks
 
 import com.google.gson.JsonParser
@@ -80,27 +80,77 @@ object Drive {
         "trashed = false and (mimeType = '$FOLDER' or name contains '.epub' or name contains '.pdf' or " +
             "name contains '.cbz' or name contains '.txt' or mimeType = 'application/epub+zip' or mimeType = 'application/pdf')"
 
-    /** Every book in [account]'s Drive. Off the main thread. */
-    suspend fun findBooks(account: String): List<Book> =
+    /**
+     * Every book in [account]'s Drive; with [only], without the text files that only tell of one. Off the main thread.
+     */
+    suspend fun findBooks(account: String, only: Boolean = true): List<Book> =
         withContext(Dispatchers.IO) {
-            val all = ArrayList<FileInfo>()
-            var next: String? = null
-            do {
-                val url =
-                    API.toHttpUrl()
-                        .newBuilder()
-                        .addQueryParameter("q", QUERY)
-                        .addQueryParameter("pageSize", "1000")
-                        .addQueryParameter("spaces", "drive")
-                        .addQueryParameter("fields", "nextPageToken,files(id,name,mimeType,size,parents)")
-                        .apply { next?.let { addQueryParameter("pageToken", it) } }
-                        .build()
-                val (files, token) = parsePage(get(url.toString(), account))
-                all += files
-                next = token
-            } while (next != null)
-            booksIn(all, account)
+            val all = list(account, QUERY)
+            val found = booksIn(all, account)
+            if (!only) return@withContext found
+            val texts = found.filter { it.kind == "txt" }.map { it.uri }.toSet()
+            // What lies with a text is asked for only when its length doesn't tell.
+            val unsure =
+                foldersOf(
+                    all.filter { it.id in texts && it.size !in 1..Rules.FEW_PAGES && it.size <= Rules.ABOUT },
+                    all,
+                )
+            val lying =
+                unsure.values.flatten().distinct().chunked(FOLDERS_AT_ONCE).flatMap { some ->
+                    val inside = some.joinToString(" or ") { "'$it' in parents" }
+                    list(account, "trashed = false and mimeType != '$FOLDER' and ($inside)")
+                }
+            val about = aboutIn(all.filter { it.id in texts }, all, lying)
+            found.filter { it.uri !in about }
         }
+
+    /**
+     * Each of [texts] by its id, with the folders that what it tells of may lie in: its own, and the parts inside it.
+     */
+    private fun foldersOf(texts: List<FileInfo>, all: List<FileInfo>): Map<String, List<String>> {
+        val parts = all.filter { it.mime == FOLDER && Rules.isPartFolder(it.name) }.groupBy({ it.parent }, { it.id })
+        return texts.associate { t -> t.id to t.parent?.let { listOf(it) + parts[it].orEmpty() }.orEmpty() }
+    }
+
+    /** The ids of those [texts] that only tell of a book. [lying]: the files in their folders. */
+    fun aboutIn(texts: List<FileInfo>, all: List<FileInfo>, lying: List<FileInfo>): Set<String> {
+        val inFolder = lying.groupBy { it.parent }
+        val folders = foldersOf(texts, all)
+        return texts
+            .filter { t ->
+                val near = folders[t.id].orEmpty()
+                val sound = near.any { f ->
+                    inFolder[f].orEmpty().any { it.mime.startsWith("audio/") || Rules.isSound(it.name) }
+                }
+                Rules.isAbout(t.name, t.size, near.take(1).flatMap { inFolder[it].orEmpty() }.map { it.name }, sound)
+            }
+            .map { it.id }
+            .toSet()
+    }
+
+    /** How many folders one question to a Drive names. */
+    private const val FOLDERS_AT_ONCE = 25
+
+    /** Everything in [account]'s Drive that [question] asks for, page after page. */
+    private suspend fun list(account: String, question: String): List<FileInfo> {
+        val all = ArrayList<FileInfo>()
+        var next: String? = null
+        do {
+            val url =
+                API.toHttpUrl()
+                    .newBuilder()
+                    .addQueryParameter("q", question)
+                    .addQueryParameter("pageSize", "1000")
+                    .addQueryParameter("spaces", "drive")
+                    .addQueryParameter("fields", "nextPageToken,files(id,name,mimeType,size,parents)")
+                    .apply { next?.let { addQueryParameter("pageToken", it) } }
+                    .build()
+            val (files, token) = parsePage(get(url.toString(), account))
+            all += files
+            next = token
+        } while (next != null)
+        return all
+    }
 
     /** The address of the Drive a pass is for. */
     suspend fun whoAmI(token: String): String =
@@ -170,15 +220,9 @@ object Drive {
         folders["$account $folder"]?.let {
             return it
         }
-        val url =
-            API.toHttpUrl()
-                .newBuilder()
-                .addQueryParameter("q", "trashed = false and mimeType != '$FOLDER' and '$folder' in parents")
-                .addQueryParameter("pageSize", "1000")
-                .addQueryParameter("spaces", "drive")
-                .addQueryParameter("fields", "files(id,name,mimeType,size,parents)")
-                .build()
-        return parsePage(get(url.toString(), account)).first.also { folders["$account $folder"] = it }
+        return list(account, "trashed = false and mimeType != '$FOLDER' and '$folder' in parents").also {
+            folders["$account $folder"] = it
+        }
     }
 
     /** What was found in each folder, for the other books in it. */
