@@ -1,0 +1,10 @@
+   50  Android 15
+  102  ok   only the books ['A long story', 'A manual', 'A whole novel', 'Dune']
+  103  ok   an older shelf ['A long story', 'A manual', 'A whole novel', 'Dune', 'Persuasion - Jane Austen - 1817']
+  107  ok   put right when it is opened ['A long story', 'A manual', 'A whole novel', 'Dune']
+  115  ok   Settings opened
+  127  ok   switch off: everything ['2026-07-21 Response to a complaint', 'A long letter', 'A long story', 'A manual', 'A whole novel', 'Dune', 'Emma', 'Letter', 'Notes', 'Persuasion - Jane Austen - 1817']
+  130  ok   on again: only the books ['A long story', 'A manual', 'A whole novel', 'Dune']
+  130  report 29 Dec 19:58:58  cover of Dune: not a zip
+  132  ok   nothing fell over
+  132  === BAD 0
