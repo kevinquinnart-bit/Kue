@@ -1,4 +1,4 @@
-// v2026.12.27.3
+// v2026.12.29
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -165,6 +165,26 @@ class ExitTest {
         assertTrue("to the TV's own home screen", wentHome())
         assertTrue("KueTV closes behind it", rule.activity.isFinishing)
         assertTrue("and the Home button is the TV's own", HomeGuard.left(rule.activity))
+    }
+
+    @Test
+    fun backLandsOnItFromTheRowsBelowToo() {
+        watcher(true)
+        open("Home")
+        press(Key.DirectionDown)
+        assertTrue("on a channel: " + on(), "Channel" in on())
+        back()
+        assertEquals(Exit.NAME, on())
+    }
+
+    @Test
+    fun backLandsOnItOnceKueTvBecomesTheHomeScreen() {
+        open("Home")
+        watcher(true)
+        TvHome.changed()
+        settle(300)
+        back()
+        assertEquals(Exit.NAME, on())
     }
 
     @Test
