@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuebooks
 
 import org.junit.Assert.assertEquals
@@ -87,5 +87,48 @@ class RulesTest {
         assertEquals("Emma", books.first().title)
         assertEquals(1200L, books.first().size)
         assertEquals("reader@example.com", books.first().account)
+    }
+
+    @Test
+    fun wordsAboutABook() {
+        fun about(size: Long, vararg beside: String, sound: Boolean = false) =
+            Rules.isAbout("Emma - Jane Austen - 1815.txt", size, beside.toList(), sound)
+        assertTrue("a few pages", about(2_000))
+        assertTrue("with an audiobook", about(20_000, "01.mp3", sound = true))
+        assertTrue("with an audiobook, and no size known", about(0, "01.mp3", sound = true))
+        assertTrue("named as the ebook", about(20_000, "Emma_-_Jane_Austen_-_1815.epub"))
+        assertFalse("a short book among others", about(20_000, "Dune.epub", "Persuasion.pdf"))
+        assertFalse("a whole book with its audiobook", about(900_000, "01.mp3", sound = true))
+        assertFalse("no size known", about(0))
+        assertFalse("not a text", Rules.isAbout("Emma.epub", 2_000, listOf("01.mp3"), true))
+    }
+
+    @Test
+    fun driveWordsAboutAnAudiobook() {
+        val folder = "application/vnd.google-apps.folder"
+        fun text(id: String, size: Long, parent: String?) = Drive.FileInfo(id, "$id.txt", "text/plain", size, parent)
+        val texts =
+            listOf(
+                text("short", 1_500, "shelf"),
+                text("beside", 9_000, "one"),
+                text("above", 9_000, "two"),
+                text("loose", 9_000, "shelf"),
+                text("whole", 700_000, "one"),
+                text("shared", 9_000, null),
+            )
+        val all =
+            texts +
+                listOf("shelf" to "Books", "one" to "Emma", "two" to "Persuasion").map { (id, name) ->
+                    Drive.FileInfo(id, name, folder, 0, "root")
+                } +
+                Drive.FileInfo("disc", "CD 1", folder, 0, "two") +
+                Drive.FileInfo("stray", "CD 1", folder, 0, null)
+        val lying =
+            listOf(
+                Drive.FileInfo("a", "01.m4b", "application/octet-stream", 5, "one"),
+                Drive.FileInfo("b", "Track 1", "audio/mpeg", 5, "disc"),
+                Drive.FileInfo("c", "Track 1", "audio/mpeg", 5, "stray"),
+            )
+        assertEquals(setOf("short", "beside", "above"), Drive.aboutIn(texts, all, lying))
     }
 }
