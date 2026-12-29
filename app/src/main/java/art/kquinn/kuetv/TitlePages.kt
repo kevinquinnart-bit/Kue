@@ -1,4 +1,4 @@
-// v2026.12.26.3
+// v2026.12.29
 package art.kquinn.kuetv
 
 import androidx.activity.compose.BackHandler
@@ -677,6 +677,17 @@ internal fun FilmPage(
                             if (!openElsewhere(context, film.url, film.name))
                                 kueToast(context, "No other video player here. Get VLC from the app store.")
                         }
+                    }
+                }
+                item(key = "share") {
+                    KindChip("Share", false) {
+                        Share.title(
+                            context,
+                            film.name,
+                            film.year.takeIf { it > 0 } ?: yearInName(film.name),
+                            imdb,
+                            series = false,
+                        )
                     }
                 }
             }

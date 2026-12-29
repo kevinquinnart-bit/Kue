@@ -1229,3 +1229,19 @@ Make KueTV the TV's home screen
 Making KueTV the home screen…
 Turn off before removing KueTV
 Needs USB debugging on
+Share
+Stop sharing
+Share the video
+Code to scan
+Point a phone's camera at this
+Works until {}
+Works on the home Wi-Fi only, until {}
+No longer shared: {}
+Nothing here to share with.
+Couldn't share that recording.
+Your recorder is about to update itself for this. Try again in an hour.
+The recorder is too full to share it. Delete a recording first.
+It's from a locked channel, so it can't be played.
+The recorder no longer has it.
+The recorder didn't answer. Try again.
+Save to Recordings
