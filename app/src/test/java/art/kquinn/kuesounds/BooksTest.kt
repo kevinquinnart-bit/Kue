@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import java.io.ByteArrayOutputStream
@@ -36,6 +36,21 @@ class BooksTest {
                     )
             )
         assertEquals(setOf("a", "b", "c"), Books.bookFolders(d))
+    }
+
+    @Test
+    fun kueVaultsFoldersHoldNoAudiobooks() {
+        val folders =
+            listOf(
+                Folder("v", "KueVault", "root"),
+                Folder("d", "Documents", "v"),
+                Folder("t", "Sofa", "d"),
+                Folder("a", "Audiobooks", "root"),
+                Folder("r", "Rinsed", "a"),
+                Folder("o", "Documents", "root"),
+            )
+        assertEquals(setOf("v", "d", "t"), Books.vaultFolders(folders))
+        assertEquals(emptySet<String>(), Books.vaultFolders(emptyList()))
     }
 
     @Test

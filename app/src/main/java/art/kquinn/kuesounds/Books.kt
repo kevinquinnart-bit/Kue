@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.29
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -124,7 +124,14 @@ object Books {
             books = books.filter { it.from != "Recording" }
             save()
         }
+        // Folders of KueVault's taken for audiobooks, named after it or in it.
+        if (books.any(::isVaults)) {
+            books = books.filterNot(::isVaults)
+            save()
+        }
     }
+
+    private fun isVaults(b: Book): Boolean = b.audio && b.id.startsWith("d:") && VAULT in setOf(b.title, b.author)
 
     private fun save() {
         if (!::app.isInitialized) return
@@ -293,15 +300,24 @@ object Books {
     }
 
     /** The ids of the Drive's book folders and every folder inside them. */
-    fun bookFolders(d: LibraryData): Set<String> {
-        if (d.folders.isEmpty()) return emptySet()
-        val byId = d.folders.associateBy { it.id }
+    fun bookFolders(d: LibraryData): Set<String> = foldersIn(d.folders, ::isBookFolderName)
+
+    /** The folder KueVault keeps its papers and recordings in. */
+    private const val VAULT = "KueVault"
+
+    /** The ids of KueVault's folder and every folder inside it: the sound in them is no audiobook. */
+    fun vaultFolders(folders: List<Folder>): Set<String> = foldersIn(folders) { it.trim() == VAULT }
+
+    /** The ids of the [folders] with a name that is [wanted], and of every folder inside them. */
+    private fun foldersIn(folders: List<Folder>, wanted: (String) -> Boolean): Set<String> {
+        if (folders.isEmpty()) return emptySet()
+        val byId = folders.associateBy { it.id }
         val out = HashSet<String>()
-        for (f in d.folders) {
+        for (f in folders) {
             var at: Folder? = f
             var steps = 0
             while (at != null && steps < 40) {
-                if (isBookFolderName(at.name)) {
+                if (wanted(at.name)) {
                     out += f.id
                     break
                 }
@@ -414,10 +430,13 @@ object Books {
                 val found = ArrayList<Book>()
                 parentOf.clear()
                 extras.clear()
+                sounds.clear()
                 for (t in d.tracks) t.folderId?.let { parentOf[t.id] = it }
                 // Audiobooks: one book per .m4b file, else one per folder (CD 1, CD 2... folders join their parent's
                 // book).
-                val audio = d.tracks.filter { isBookTrack(it, inBooks) }
+                val vault = vaultFolders(d.folders)
+                val audio = d.tracks.filter { isBookTrack(it, inBooks) && it.folderId !in vault }
+                for (t in audio) sounds[t.id] = SoundFile(t.fileName, t.mime, t.size)
                 val (single, inFolders) =
                     audio.partition {
                         it.fileName.lowercase().endsWith(".m4b") &&
@@ -677,6 +696,10 @@ object Books {
                         merged.count { !it.audio } +
                         " ebooks in the Drive"
                 )
+                // Those used last are the newest in the record, so the report always has them.
+                for (b in merged.filter { it.audio }.sortedBy { place(it.id).at }.takeLast(MOST_NOTED)) Scanner.note(
+                    "audiobook: " + b.title + " · " + b.author + " · " + madeOf(b)
+                )
                 // Covers and details for new ones, a few at a time.
                 lookingWords = "Finding covers and details"
                 for (b in books.filter { !it.looked }.take(40)) lookUp(b)
@@ -717,6 +740,27 @@ object Books {
         val audio = all.filter { it.mime.startsWith("audio/") || it.name.lowercase().endsWith(".m4b") }
         val ebooks = all.filter { n -> listOf(".epub", ".pdf", ".cbz", ".txt").any { n.name.lowercase().endsWith(it) } }
         return booksFrom(folders, audio, ebooks).also { Scanner.note("books: " + it.size + " found in " + label) }
+    }
+
+    /** A sound file as its Drive tells of it, for the report. */
+    private class SoundFile(val name: String, val mime: String, val size: Long)
+
+    private val sounds = HashMap<String, SoundFile>()
+
+    /** How many audiobooks the report tells of. */
+    private const val MOST_NOTED = 40
+
+    /** What an audiobook was made from: how many files, their size, and the name and kind of the first. */
+    private fun madeOf(b: Book): String {
+        val files = b.parts.map { it.src.removePrefix("drive:") }.distinct().mapNotNull { sounds[it] }
+        val first = files.firstOrNull() ?: return "files not known"
+        return listOf(
+                files.size.toString() + if (files.size == 1) " file" else " files",
+                String.format("%.1f MB", files.sumOf { it.size } / 1_000_000f),
+                first.name,
+                first.mime,
+            )
+            .joinToString(" · ")
     }
 
     // Each book file's folder, and the pictures and text files in book folders, gathered while looking for books.
@@ -808,10 +852,13 @@ object Books {
 
     private fun booksFrom(
         folders: List<Drive.FileInfo>,
-        audio: List<Drive.FileInfo>,
+        allAudio: List<Drive.FileInfo>,
         ebooks: List<Drive.FileInfo>,
     ): List<Book> {
         val byId = folders.associateBy { it.id }
+        val vault = vaultFolders(folders.map { Folder(it.id, it.name, it.parent) })
+        val audio = allAudio.filter { it.parent !in vault }
+        for (f in audio) sounds[f.id] = SoundFile(f.name, f.mime, f.size)
         for (f in audio + ebooks) f.parent?.let { parentOf[f.id] = it }
         val out = ArrayList<Book>()
         val (single, rest) =

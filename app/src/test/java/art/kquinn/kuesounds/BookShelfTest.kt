@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.29.2
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -36,6 +36,9 @@ class BookShelfTest {
                   "parts": [{ "src": "drive:1", "ms": 1000 }, { "src": "drive:2", "ms": 3000 }] },
                 { "id": "d:2", "title": "Persuasion", "kind": "audio", "cover": "https://example.com/p.jpg",
                   "parts": [{ "src": "drive:3", "ms": 1000 }] },
+                { "id": "d:5", "title": "Documents", "author": "KueVault", "kind": "audio",
+                  "parts": [{ "src": "drive:5" }] },
+                { "id": "d:6", "title": "KueVault", "kind": "audio", "parts": [{ "src": "drive:6" }] },
                 { "id": "e:3", "title": "Read, not heard", "kind": "epub", "src": "drive:4" },
                 { "id": "d:4", "title": "Nothing in it", "kind": "audio" }
             ] }"""
