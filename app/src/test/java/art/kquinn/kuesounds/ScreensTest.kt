@@ -1,6 +1,12 @@
 // v2026.12.30
 package art.kquinn.kuesounds
 
+import org.robolectric.Shadows.shadowOf
+import android.os.SystemClock
+import android.media.session.PlaybackState
+import android.content.IntentFilter
+import android.content.Intent
+import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -392,6 +398,80 @@ class ScreensTest : Pictures() {
         Story.init(c)
         playSong()
         tapped("125-song-i", listOf(Screen.Home, Screen.NowPlaying), "About the song", settleMs = 900)
+    }
+
+    // Audible's audiobooks: not let in yet, its player worked from here, and its books among the others.
+    private fun audible(at: Audible.Door, playing: Boolean = true) {
+        shadowOf(c.packageManager).apply {
+            val front = ComponentName(Audible.APP, "Front")
+            addActivityIfNotPresent(front)
+            addIntentFilterForActivity(
+                front,
+                IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) },
+            )
+        }
+        val cover = { n: Int -> cover("audible$n", 0xFF1D3557.toInt() + n * 0x301000, 0xFFE9C46A.toInt()).path }
+        val books =
+            listOf(
+                Audible.Book("Harbour Lights", "Ann Reed", "1", true, cover = cover(1), share = 0.4f, at = 5),
+                Audible.Book("The Long Way Over", "Peter Marsh", "2", true, cover = cover(2)),
+                Audible.Book("Small Hours", "L. Mercer", "3", true),
+            )
+        val can =
+            PlaybackState.ACTION_SEEK_TO or
+                PlaybackState.ACTION_SKIP_TO_NEXT or
+                PlaybackState.ACTION_SKIP_TO_PREVIOUS
+        Audible.forPictures(
+            if (at == Audible.Door.SHUT) emptyList() else books,
+            if (at == Audible.Door.SHUT) null
+            else
+                Audible.Now(
+                    "Harbour Lights",
+                    "Ann Reed",
+                    "Chapter 4",
+                    1_860_000,
+                    734_000,
+                    SystemClock.elapsedRealtime(),
+                    playing = playing,
+                    can = can,
+                ),
+            at,
+        )
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun audiblePlaying() {
+        audible(Audible.Door.OPEN, playing = false)
+        tapped("126-audible", listOf(Screen.Home, Screen.Books, Screen.AudiblePage), settleMs = 500)
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun audibleAsks() {
+        audible(Audible.Door.SHUT)
+        tapped("127-audible-asks", listOf(Screen.Home, Screen.Books, Screen.AudiblePage), settleMs = 500)
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun audibleInLibrary() {
+        audible(Audible.Door.OPEN, playing = false)
+        tapped("128-audible-library", listOf(Screen.Home, Screen.Books), "Library", settleMs = 500)
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun audibleInContinue() {
+        audible(Audible.Door.OPEN, playing = false)
+        tapped("129-audible-continue", listOf(Screen.Home, Screen.Books), settleMs = 500)
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun bigAudible() {
+        audible(Audible.Door.OPEN, playing = false)
+        tapped("130-big-audible", listOf(Screen.Home, Screen.Books, Screen.AudiblePage), settleMs = 500)
     }
 
     @Config(qualifiers = "w360dp-h806dp-xhdpi")

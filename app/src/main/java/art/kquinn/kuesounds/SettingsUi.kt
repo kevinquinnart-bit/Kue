@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuesounds
 
 import android.app.Activity
@@ -1371,7 +1371,8 @@ internal fun Ui.Settings(back: () -> Unit, go: (Screen) -> Unit) {
                         KueSettings.Note(
                             "Your songs stay in your Google Drive. Album and song names go to the MusicBrainz music catalogue and its cover " +
                                 "library to look them up. The podcasts, radio stations and videos you choose are fetched from where they are " +
-                                "published. Tapping i on a cover asks Wikipedia about that song or album, and an artist's page asks about the artist. KueSounds checks GitHub for new versions. Nothing else.",
+                                "published. Tapping i on a cover asks Wikipedia about that song or album, and an artist's page asks about the artist. " +
+                                "Book names go to Google Books and Open Library for their covers. KueSounds checks GitHub for new versions. Nothing else.",
                             look,
                         )
                     }

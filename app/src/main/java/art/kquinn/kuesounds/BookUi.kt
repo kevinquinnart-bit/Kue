@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuesounds
 
 import android.annotation.SuppressLint
@@ -97,22 +97,28 @@ object BookUi {
     @Composable
     fun Home(back: () -> Unit, go: (Screen) -> Unit) {
         val scope = rememberCoroutineScope()
+        val context = LocalContext.current
         LaunchedEffect(Unit) {
+            if (Audible.on) Audible.join(context)
             if (Books.books.none { it.from == "Drive" } && Scanner.data.tracks.isNotEmpty()) Books.findInDrive()
         }
+        DisposableEffect(Unit) {
+            Audible.shown(true)
+            onDispose { Audible.shown(false) }
+        }
         val all = Books.books
-        val audio = all.count { it.audio }
+        val audio = all.count { it.audio } + Audible.books.size
         var part by rememberSaveable { mutableStateOf(if (Books.inProgress().isEmpty()) "Library" else "Continue") }
         Column(Modifier.fillMaxSize()) {
             Front.SectionTop(
                 MoreIcons.BOOK,
                 "Books",
                 when {
-                    all.isEmpty() -> "Audiobooks and ebooks"
+                    all.isEmpty() && audio == 0 -> "Audiobooks and ebooks"
                     else ->
                         String.format("%,d", audio) +
                             (if (audio == 1) " audiobook · " else " audiobooks · ") +
-                            String.format("%,d", all.size - audio) +
+                            String.format("%,d", all.count { !it.audio }) +
                             " to read"
                 },
                 back,
@@ -181,14 +187,14 @@ object BookUi {
         }
     }
 
-    /** Opens [name], one of Amazon's own apps, where the books bought there play; its Play page when it isn't here. */
+    /** Opens Kindle, where the books bought there are read; its Play page when it isn't here. */
     @Composable
-    private fun FromAmazon(name: String) {
+    private fun FromKindle() {
         val context = LocalContext.current
-        val app = Books.Apps.all.first { it.name == name }
+        val app = Books.Apps.all.first { it.name == "Kindle" }
         Front.LinkRow(
-            if (name == "Audible") MoreIcons.HEADPHONES else MoreIcons.BOOK,
-            name,
+            MoreIcons.BOOK,
+            app.name,
             app.what + if (Books.Apps.installed(context, app)) "" else " · get it on Google Play",
         ) {
             Books.Apps.open(context, app)
@@ -229,8 +235,9 @@ object BookUi {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (going.isEmpty()) Ui.Words("Nothing started yet. Pick a book from Library or Browse.", 15, K.Soft)
+            if (going.isEmpty() && Audible.current() == null) Ui.Words("Nothing started yet. Pick a book from Library or Browse.", 15, K.Soft)
             for (b in going) BookRow(b, go, showPlay = true)
+            Audible.current()?.let { b -> AudibleUi.BookRow(b) { go(Screen.AudiblePage) } }
             val markCount = Books.books.sumOf { Books.marksOf(it.id).size }
             Front.LinkRow(
                 MoreIcons.BOOKMARK,
@@ -249,7 +256,7 @@ object BookUi {
                 showDone = !showDone
             }
             if (showDone) for (b in done) BookRow(b, go)
-            FromAmazon("Audible")
+            AudibleUi.Way { go(Screen.AudiblePage) }
             PickFromPhone(go)
             if (!Books.looking)
                 Front.LinkRow(
@@ -267,13 +274,16 @@ object BookUi {
         }
     }
 
+    private fun keyOf(book: Any): String = if (book is Audible.Book) "audible:" + book.key else (book as Books.Book).id
+
     @Composable
     private fun LibraryPart(go: (Screen) -> Unit, again: () -> Unit) {
         var show by rememberSaveable { mutableStateOf("All") }
-        val list =
-            Books.books
-                .filter { show == "All" || (show == "Audiobooks") == it.audio }
-                .sortedBy { Library.sortName(it.title) }
+        // Audible's among them, A to Z.
+        val list: List<Pair<String, Any>> =
+            (Books.books.filter { show == "All" || (show == "Audiobooks") == it.audio }.map { it.title to it } +
+                    if (show == "Ebooks") emptyList() else Audible.books.map { it.title to it })
+                .sortedBy { Library.sortName(it.first) }
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (p in listOf("All", "Audiobooks", "Ebooks")) KueSettings.SubChip(p, show == p, look) { show = p }
@@ -288,19 +298,28 @@ object BookUi {
                         )
                     }
                 if (Books.books.isNotEmpty()) item(key = "playlists") { ExtrasUi.KindPlaylists("books", go) }
-                itemsIndexed(list, key = { _, b -> b.id }) { _, b -> Box(glides()) { BookRow(b, go) } }
-                // Books bought from Audible and Kindle are locked to Amazon's own apps, so KueSounds can't play or show
-                // them; these open those apps.
+                itemsIndexed(list, key = { _, (_, b) -> keyOf(b) }) {
+                    _,
+                    (_, b) ->
+                    Box(glides()) {
+                        when (b) {
+                            is Books.Book -> BookRow(b, go)
+                            is Audible.Book -> AudibleUi.BookRow(b) { go(Screen.AudiblePage) }
+                        }
+                    }
+                }
+                // Books bought from Audible and Kindle are locked to Amazon's own apps: Audible plays its own, worked from
+                // here, and Kindle opens.
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
                         KueSettings.GroupLabel("Bought from Amazon", look)
                         Ui.Words(
-                            "Audible and Kindle books are locked to Amazon's own apps, so they open there.",
+                            "Audible plays its own books, worked from here. Kindle books open in Kindle.",
                             13,
                             K.Soft,
                         )
-                        FromAmazon("Audible")
-                        FromAmazon("Kindle")
+                        AudibleUi.Way { go(Screen.AudiblePage) }
+                        FromKindle()
                     }
                 }
                 item { PickFromPhone(go) }
@@ -319,7 +338,12 @@ object BookUi {
     }
 
     @Composable
-    internal fun BookCover(b: Books.Book?, size: Dp, art: Any? = b?.let { Books.coverOf(it) }) {
+    internal fun BookCover(
+        b: Books.Book?,
+        size: Dp,
+        art: Any? = b?.let { Books.coverOf(it) },
+        listened: Boolean = b?.audio == true,
+    ) {
         Box(
             Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(K.Panel),
             contentAlignment = Alignment.Center,
@@ -333,7 +357,7 @@ object BookUi {
                 )
             else
                 KueSettings.Icon(
-                    if (b?.audio == true) MoreIcons.HEADPHONES else MoreIcons.BOOK,
+                    if (listened) MoreIcons.HEADPHONES else MoreIcons.BOOK,
                     size * 0.45f,
                     K.Soft,
                     2f,

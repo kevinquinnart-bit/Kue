@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.30
 package art.kquinn.kuesounds
 
 import androidx.compose.foundation.clickable
@@ -130,6 +130,13 @@ internal fun Ui.searchElsewhere(query: String, genres: List<String>, go: (Screen
         .take(20)
         .forEach { b ->
             out += Found("Books", b.title, b.author, Glyph.FOLDER, "b:" + b.id) { go(Screen.BookPage(b.id)) }
+        }
+    Audible.books
+        .filter { Library.matches(query, it.title, it.author) }
+        .take(20)
+        .forEach { b ->
+            out +=
+                Found("Books", b.title, b.author, Glyph.FOLDER, "audible:" + b.key) { go(Screen.AudiblePage) }
         }
     Relax.sounds
         .filter { Library.matches(query, it.name, it.note) }

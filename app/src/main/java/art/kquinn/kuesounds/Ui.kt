@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2026.12.30
 package art.kquinn.kuesounds
 
 import android.speech.RecognizerIntent
@@ -293,6 +293,9 @@ sealed class Screen {
     data object Books : Screen()
 
     data class BookPage(val id: String) : Screen()
+
+    /** Audible's audiobooks, played by Audible and worked from here. */
+    data object AudiblePage : Screen()
 
     /** An ebook open for reading; [aloud]: start reading it aloud. */
     data class Reader(val id: String, val aloud: Boolean = false) : Screen()
@@ -774,12 +777,14 @@ object Ui {
         val back: () -> Unit = {
             if (stack.size > 1) stack = stack.dropLast(1)
         }
-        // A link shared to KueSounds from YouTube, YouTube Music or Spotify.
+        // A link shared to KueSounds from Audible, YouTube, YouTube Music or Spotify.
         val shared = sharedLink
+        val ctxShared = LocalContext.current
         LaunchedEffect(shared) {
             if (shared == null) return@LaunchedEffect
             sharedLink = null
-            if (YouTube.read(shared) != null) go(Screen.YouTubePlayer(shared))
+            if (Audible.shared(ctxShared, shared)) go(Screen.AudiblePage)
+            else if (YouTube.read(shared) != null) go(Screen.YouTubePlayer(shared))
             else if (!SpotifyLink.playLink(shared)) Unit
         }
         BackHandler(enabled = stack.size > 1, onBack = back)
@@ -879,6 +884,7 @@ object Ui {
                     is Screen.YouTubePlayer -> OnlineUi.YouTubePlayer(s.url, back, s.tries, s.name)
                     Screen.Books -> BookUi.Home(back, go)
                     is Screen.BookPage -> BookUi.Page(s.id, back, go)
+                    Screen.AudiblePage -> AudibleUi.Page(back)
                     is Screen.Reader -> BookUi.Reader(s.id, s.aloud, back)
                     Screen.Stats -> StatsUi.Page(back, go)
                     Screen.Mood -> MoodUi.Page(back, go)
