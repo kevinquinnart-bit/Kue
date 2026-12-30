@@ -1,10 +1,12 @@
-// v2026.12.29
+// v2026.12.30
 package art.kquinn.kuesounds
 
 import android.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -248,14 +250,47 @@ class PodcastScreensTest : Pictures() {
         Podcasts.setPlayed(listOf("e9-6", "e9-7"), true)
         tapped("P8-show", listOf(Screen.Home, Screen.ShowPage("show9")), settleMs = 500)
         assertTrue(seen("Unplayed · 10") && seen("Played · 2"))
+        // Those in the queue under one heading, the rest under another: each ticks its own.
+        assertTrue(seen("In the queue · 5"))
+        tap("In the queue · 5")
+        assertTrue(seen("5 ticked"))
+        keep("P9-show-ticked")
+        tap("Select none")
+        assertFalse(seen("ticked"))
+        // Every one of them.
+        Podcasts.takeOffQueue(Podcasts.line())
+        compose.waitForIdle()
+        assertFalse(seen("In the queue"))
         tap("Select all")
         assertTrue(seen("10 ticked"))
-        keep("P9-show-ticked")
         tap("Mark as played")
         assertTrue(seen("Played · 12"))
         tap("Played · 12")
         keep("P10-show-played")
         assertTrue(Podcasts.episodes.getValue("show9").all { Podcasts.isPlayed(it.id) })
+    }
+
+    @Test
+    fun theRestArePlayedAndTheQueueIsKept() {
+        Podcasts.sortIn()
+        val all = Podcasts.episodes.getValue("show9").map { it.id }
+        val waiting = all.filter { it in Podcasts.line() }
+        val line = Podcasts.line()
+        assertEquals(5, waiting.size)
+        tapped("P22-show-parted", listOf(Screen.Home, Screen.ShowPage("show9")), settleMs = 500)
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("The rest · 7"))
+        compose.waitForIdle()
+        keep("P23-the-rest")
+        tap("Mark the rest as played")
+        assertTrue(seen("7 episodes marked as played"))
+        assertEquals(waiting, all.filter { !Podcasts.isPlayed(it) })
+        assertEquals(line, Podcasts.line())
+        assertEquals(5 to 5, Podcasts.counts().getValue("show9"))
+        assertTrue(seen("Unplayed · 5") && seen("Played · 7"))
+        keep("P24-the-rest-played")
+        tap("Undo")
+        assertTrue(all.none { Podcasts.isPlayed(it) })
+        assertEquals(line, Podcasts.line())
     }
 
     @Test

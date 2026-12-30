@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.30
 package art.kquinn.kuesounds
 
 import android.os.Handler
@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -152,7 +153,8 @@ object EpisodeUi {
 
     /**
      * [eps] as a list under [head]. [order] is the order's name and what a tap on it does; [takeOut] takes episodes out
-     * of the playlist they are in.
+     * of the playlist they are in. On a show's page those in the Queue come first under their own heading, and the rest
+     * under another, which marks them all as played and leaves the Queue's alone.
      */
     @Composable
     fun EpisodeList(
@@ -169,6 +171,34 @@ object EpisodeUi {
         BackHandler(enabled = picked.isNotEmpty()) { ticked = emptySet() }
         val queued = remember(Podcasts.touches, Sync.entries) { Podcasts.line().toSet() }
         val hint = remember(Podcasts.touches) { !Podcasts.hasSwiped() }
+        val (next, rest) =
+            remember(eps, queued, place) {
+                if (place == Place.SHOW) eps.partition { it.id in queued } else emptyList<Podcasts.Episode>() to eps
+            }
+        val apart = next.isNotEmpty() && rest.isNotEmpty()
+        val tickAll = { these: List<Podcasts.Episode>, on: Boolean ->
+            val ids = these.map { it.id }.toSet()
+            ticked = if (on) ticked + ids else ticked - ids
+        }
+        val rows: LazyListScope.(List<Podcasts.Episode>) -> Unit = { these ->
+            itemsIndexed(these, key = { _, e -> e.id }) { i, e ->
+                Box(glides()) {
+                    Swiped(e, place, e.id in queued, takeOut) {
+                        EpisodeRow(
+                            e,
+                            place,
+                            ticked = e.id in ticked,
+                            onTick = { ticked = if (e.id in ticked) ticked - e.id else ticked + e.id },
+                            queued = e.id in queued,
+                            onPlay = {
+                                if (place == Place.PLAYLIST) Playing.playEpisodes(these, i) else Playing.playEpisode(e)
+                            },
+                            onOpen = { go(Screen.EpisodePage(e.id)) },
+                        )
+                    }
+                }
+            }
+        }
         Column(Modifier.fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxWidth().weight(1f),
@@ -194,30 +224,30 @@ object EpisodeUi {
                                 K.Soft,
                             )
                         }
-                    item(key = "all") {
-                        AllRow(picked.size, eps.size, order) { all ->
-                            ticked = if (all) eps.map { it.id }.toSet() else emptySet()
+                    if (!apart)
+                        item(key = "all") {
+                            AllRow(null, picked.size, eps.size, { tickAll(eps, it) }) { Order(order) }
+                        }
+                }
+                if (apart) {
+                    item(key = "next") {
+                        AllRow("In the queue", picked.count { it.id in queued }, next.size, { tickAll(next, it) }) {
+                            Order(order)
                         }
                     }
-                }
-                itemsIndexed(eps, key = { _, e -> e.id }) { i, e ->
-                    Box(glides()) {
-                        Swiped(e, place, e.id in queued, takeOut) {
-                            EpisodeRow(
-                                e,
-                                place,
-                                ticked = e.id in ticked,
-                                onTick = { ticked = if (e.id in ticked) ticked - e.id else ticked + e.id },
-                                queued = e.id in queued,
-                                onPlay = {
-                                    if (place == Place.PLAYLIST) Playing.playEpisodes(eps, i)
-                                    else Playing.playEpisode(e)
-                                },
-                                onOpen = { go(Screen.EpisodePage(e.id)) },
-                            )
+                    rows(next)
+                    item(key = "rest") {
+                        Column(Modifier.padding(top = 12.dp)) {
+                            AllRow("The rest", picked.count { it.id !in queued }, rest.size, { tickAll(rest, it) }) {
+                                Side(KueSettings.Icons.TICK, "Mark as played", "Mark the rest as played", K.Accent) {
+                                    ticked = emptySet()
+                                    mark(rest, true)
+                                }
+                            }
                         }
                     }
-                }
+                    rows(rest)
+                } else rows(eps)
             }
             val last = remember { arrayOf(picked) }
             if (picked.isNotEmpty()) last[0] = picked
@@ -228,13 +258,23 @@ object EpisodeUi {
         }
     }
 
-    /** Select all, or none once all are, and the order the list is in. */
+    /**
+     * Ticks everything under it, or nothing once all are, with what goes [right] of it. It says so, or the [name] of
+     * what is under it and how many.
+     */
     @Composable
-    private fun AllRow(picked: Int, all: Int, order: Pair<String, () -> Unit>?, onAll: (Boolean) -> Unit) {
+    private fun AllRow(
+        name: String?,
+        picked: Int,
+        all: Int,
+        onAll: (Boolean) -> Unit,
+        right: @Composable () -> Unit,
+    ) {
         val every = picked == all
-        Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.height(48.dp)
+                Modifier.weight(1f)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .toggleable(every, role = Role.Checkbox) { onAll(!every) }
                     .padding(end = 12.dp),
@@ -242,21 +282,39 @@ object EpisodeUi {
             ) {
                 TickBox(every, some = picked > 0)
                 Spacer(Modifier.width(12.dp))
-                Ui.Words(if (every) "Select none" else "Select all", 15)
+                Ui.Words(
+                    when {
+                        name != null -> name + " · " + String.format("%,d", all)
+                        every -> "Select none"
+                        else -> "Select all"
+                    },
+                    15,
+                    bold = name != null,
+                )
             }
-            Spacer(Modifier.weight(1f))
-            if (order != null)
-                Row(
-                    Modifier.height(48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClickLabel = "Change the order", onClick = order.second)
-                        .padding(start = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    KueSettings.Icon(KueSettings.Icons.SORT, 18.dp, K.Soft, 2f)
-                    Spacer(Modifier.width(6.dp))
-                    Ui.Words(order.first, 13, K.Soft)
-                }
+            right()
+        }
+    }
+
+    /** The order the list is in; a tap changes it. */
+    @Composable
+    private fun Order(order: Pair<String, () -> Unit>?) {
+        if (order != null) Side(KueSettings.Icons.SORT, order.first, "Change the order", K.Soft, order.second)
+    }
+
+    /** A sign and its words at the right of a list's top line. [does] is what a tap does, for reading aloud. */
+    @Composable
+    private fun Side(icon: String, words: String, does: String, colour: Color, onClick: () -> Unit) {
+        Row(
+            Modifier.height(48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClickLabel = does, onClick = onClick)
+                .padding(start = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KueSettings.Icon(icon, 18.dp, colour, 2f)
+            Spacer(Modifier.width(6.dp))
+            Ui.Words(words, 13, colour, bold = colour == K.Accent)
         }
     }
 
