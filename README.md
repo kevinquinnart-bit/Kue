@@ -4,7 +4,7 @@ Tap an app's name for all its pictures.
 
 ## [KueSounds](kuesounds)
 
-Went through its pages. Builds for a real iPhone.
+Stopped part way through its pages. Builds for a real iPhone.
 
 <img src="kuesounds/light.png" width="24%" alt="KueSounds"> <img src="kuesounds/2-add-your-sounds.png" width="24%" alt="KueSounds"> <img src="kuesounds/4-podcasts.png" width="24%" alt="KueSounds"> <img src="kuesounds/6-radio.png" width="24%" alt="KueSounds">
 

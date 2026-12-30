@@ -9,8 +9,6 @@
   Ireland
 * Favourites
   Favourites
-* Played lately
-  Played lately
 * Music
   Music
 * Talk and news
@@ -36,6 +34,6 @@
 * BBC Radio 4, comedy, drama, news
   BBC Radio 4
   comedy, drama, news
-* BBC World Service Online, bbc
-  BBC World Service Online
-  bbc
+* BBC Radio 5 Live (128k), news, sports, talk
+  BBC Radio 5 Live (128k)
+  news, sports, talk
