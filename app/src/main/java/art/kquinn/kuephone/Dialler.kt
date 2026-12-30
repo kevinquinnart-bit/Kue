@@ -81,8 +81,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import art.kquinn.kuephone.KueSettings.nowMark
@@ -880,9 +878,14 @@ object Dialler {
                         KueSettings.Icon("M9 6h11.5v12H9l-5.5-6zM12 9.5l5 5M17 9.5l-5 5", 26.dp, K.Soft)
                 }
             }
+            // Big writing gets bigger keys, where the phone has the room.
+            val screen = LocalConfiguration.current
+            val grow =
+                if (screen.screenHeightDp < 700 || screen.screenWidthDp < 350) 1f
+                else LocalDensity.current.fontScale.coerceIn(1f, 1.3f)
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 for (row in listOf("123", "456", "789", "*0#")) Row(
                     Modifier.fillMaxWidth(),
@@ -898,6 +901,7 @@ object Dialler {
                                 90,
                             )
                         },
+                        grow,
                     ) {
                         when (d) {
                             '0' -> typed += '+'
@@ -908,14 +912,12 @@ object Dialler {
                     }
                 }
             }
-            Box(
-                Modifier.padding(vertical = 10.dp).size(68.dp).clip(CircleShape).background(K.CallGreen).clickable(
-                    role = Role.Button,
-                    onClickLabel = "Call",
-                ) {
-                    if (typed.isEmpty()) typed = last else ring(context, typed)
-                },
-                contentAlignment = Alignment.Center,
+            Raised(
+                "Call",
+                K.CallGreen,
+                CircleShape,
+                Modifier.padding(vertical = 10.dp).size(width = 68.dp, height = 71.dp),
+                onTap = { if (typed.isEmpty()) typed = last else ring(context, typed) },
             ) {
                 KueSettings.Icon(PhoneIcons.CALL, 30.dp, Color.White, 2.2f)
             }
@@ -940,35 +942,35 @@ object Dialler {
         }
     }
 
+    /** One key, raised off the page. [grow]: how much bigger than usual; its words never outgrow it. */
     @Composable
-    internal fun Key(d: Char, onTap: () -> Unit, onHold: () -> Unit) {
+    internal fun Key(d: Char, onTap: () -> Unit, grow: Float = 1f, onHold: () -> Unit) {
         val haptic = LocalHapticFeedback.current
-        Column(
-            Modifier.size(width = 84.dp, height = 60.dp)
-                .clip(RoundedCornerShape(50))
-                .combinedClickable(
-                    role = Role.Button,
-                    onClickLabel = d.toString(),
-                    onLongClick = {
-                        if (Phone.buzz) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onHold()
-                    },
-                ) {
-                    onTap()
-                }
-                .semantics { contentDescription = d.toString() },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+        Raised(
+            d.toString(),
+            if (Phone.light) K.Panel else K.Raised,
+            RoundedCornerShape(20.dp),
+            Modifier.size(width = 84.dp * grow.coerceAtMost(1.15f), height = 60.dp * grow),
+            onHold = {
+                if (Phone.buzz) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onHold()
+            },
+            onTap = onTap,
         ) {
-            Words(d.toString(), 24, K.Ink, bold = true)
-            val under =
-                Keys.LETTERS[d]
-                    ?: when (d) {
-                        '0' -> "+"
-                        '1' -> "voicemail"
-                        else -> null
-                    }
-            if (under != null) Words(under, 12, K.Soft)
+            val dens = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(dens.density, dens.fontScale.coerceAtMost(1.15f * grow))
+            ) {
+                Words(d.toString(), 24, K.Ink, bold = true)
+                val under =
+                    Keys.LETTERS[d]
+                        ?: when (d) {
+                            '0' -> "+"
+                            '1' -> "voicemail"
+                            else -> null
+                        }
+                if (under != null) Words(under, 12, K.Soft)
+            }
         }
     }
 

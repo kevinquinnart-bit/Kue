@@ -1,17 +1,26 @@
 // v2026.12.30
 package art.kquinn.kuephone
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -27,17 +36,24 @@ import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -47,6 +63,7 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
@@ -267,6 +284,62 @@ internal fun IconButton(
         contentAlignment = Alignment.Center,
     ) {
         KueSettings.Icon(icon, 22.dp, if (on) K.Accent else K.Ink)
+    }
+}
+
+/** How far a [Raised] key stands off the page. */
+private val FOOT = 3.dp
+
+/**
+ * A key that stands a little off the page, such as the keypad's: lit from above, a darker foot and a soft shadow under
+ * it, and pressed down onto that foot by the finger. [face] is its colour, [label] what is read out.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun Raised(
+    label: String,
+    face: Color,
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    onHold: (() -> Unit)? = null,
+    onTap: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val touch = remember { MutableInteractionSource() }
+    val down by touch.collectIsPressedAsState()
+    val sunk = animateDpAsState(if (down) FOOT else 0.dp, tween(if (down) 40 else 160), label = "sunk")
+    val pale = face.luminance() > 0.5f
+    Box(modifier) {
+        Box(
+            Modifier.matchParentSize()
+                .padding(top = FOOT)
+                .shadow(FOOT, shape)
+                .background(lerp(face, Color.Black, if (pale) 0.2f else 0.25f))
+        )
+        Column(
+            Modifier.fillMaxSize()
+                .offset { IntOffset(0, sunk.value.roundToPx()) }
+                .padding(bottom = FOOT)
+                .clip(shape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(lerp(face, Color.White, 0.14f), lerp(face, Color.Black, if (pale) 0.05f else 0.04f))
+                    )
+                )
+                .border(1.dp, KueSettings.hairline(K.look), shape)
+                .combinedClickable(
+                    touch,
+                    ripple(color = K.Ink),
+                    role = Role.Button,
+                    onClickLabel = label,
+                    onLongClick = onHold,
+                    onClick = onTap,
+                )
+                .semantics { contentDescription = label },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            content = content,
+        )
     }
 }
 
