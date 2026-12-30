@@ -1,0 +1,65 @@
+   56  Android 16
+   57  screen 1080 2400 WebView Current WebView Update Service state
+   57  draws with ['skiagl']
+   93  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   97  parts ['words', 'look']
+  120  contents ['Under a minute left in this chapter', '0%', '"Cover"', "Alice's Adventures in Wonderland", 'Close', 'Contents', 'Highlights', 'Bookmarks 1', 'Alice’s Adventures in Wonderland', 'THE MILLENNIUM FULCRUM EDITION 3.0', 'Contents', 'CHAPTER I. Down the Rabbit-Hole', 'CHAPTER II. The Pool of Tears', 'CHAPTER III. A Caucus-Race and a Long Tale']
+  130  ok   an old bookmark still leads to its page (5, 0.5385)
+  132  ok   a way back is there
+  137  back at (0, 0.0)
+  159  ok   a tap at the right edge goes on (3, 0.0) (3, 0.1)
+  161  ok   and at the left edge goes back (3, 0.0)
+  165  ok   a tap in the middle brings the bars
+  169  ok   and puts them away
+  174  ok   holding a word brings what can be done with it ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A', 'Close', 'Note', 'Read from here', 'Hear it']
+  178  ok   highlighted in green [{'at': 1798614377807, 'boxes': [], 'colour': 'green', 'from': {'at': 222, 'line': 1}, 'id': '38ca4362-7f98-4fc7-8d96-73789780bd60', 'name': 'CHAPTER II. The Pool of Tears', 'note': '', 'part': 3, 'text': 'she', 'to': {'at': 225, 'line': 1}}]
+  179  lit at (458, 919, 533, 978)
+  182  ok   a tap on it opens it again ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A', 'Close', 'Note']
+  200  ok   its note is kept [{'at': 1798614377807, 'boxes': [], 'colour': 'green', 'from': {'at': 222, 'line': 1}, 'id': '38ca4362-7f98-4fc7-8d96-73789780bd60', 'name': 'CHAPTER II. The Pool of Tears', 'note': 'Look at this again', 'part': 3, 'text': 'she', 'to': {'at': 225, 'line': 1}}]
+  208  ok   and shown when it is touched
+  211  ok   another colour
+  221  ok   underlined ['pink', 'line']
+  236  meaning ['CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'forgot', 'Close', 'Verb', '1. simple past of forget', '2. past participle of forget']
+  243  BAD  back closes a panel, not the book ['Books', 'Add books', '8 books', 'All', 'Reading', 'Ebooks']
+  263  NOT ON SCREEN: Bookmark this page | Books / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / By last read / Show covers / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · 100% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer / Pr David 
+  266  BAD  bookmarked [{'part': 5, 'frac': 0.5, 'name': 'An old bookmark', 'at': 1}]
+  286  NOT ON SCREEN: Remove the bookmark | Books / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / By last read / Show covers / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · 100% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer / Pr David 
+  286  ok   and not
+  306  NOT ON SCREEN: Bookmark this page | Books / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / By last read / Show covers / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · 100% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer / Pr David 
+  328  NOT ON SCREEN: Contents, highlights and bookmarks | Books / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / By last read / Show covers / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · 100% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer / Pr David 
+  336  NOT ON SCREEN: Highlights | Books / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / By last read / Show covers / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · 100% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer / Pr David 
+  347  NOT ON SCREEN: Bookmarks 2 | Books / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / By last read / Show covers / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · 100% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer / Pr David 
+  356  NOT ON SCREEN: Close | Books / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / By last read / Show covers / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · 100% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer / Pr David 
+  388  NOT ON SCREEN: Find in this book | Sign in - Google Accounts / Sign in with ease / We can search for accounts connected to this phone number by obtaining your number from your carrier and exchanging device info, such as your SIM card identifier (standard message and data rates may apply). / SKIP / NEXT
+  396  BAD  found []
+  404  ok   nothing fell over
+  482  ok   the chapter holds (5, 0.1538) (5, 0.0843)
+  482  looks <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="looks">{"awake":true,"edges":true,"leads":true,"letters":"literata","light":-1.0,"margin":1,"page":"sepia","pictures":"white","ruler":true,"size":220,"spacing":3,"straight":true,"volume":false,"whole":true}</string>
+</map>
+  523  ok   along the book by the line (5, 0.0667) (12, 0.6667)
+  529  ok   and back (5, 0.0667)
+  539  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  546  ok   nothing fell over
+  546  Native Heap    12938    12896        0        0    16720    27824    20691     1874
+         Native Heap:    12896                          16720
+            Graphics:        0                              0
+           TOTAL PSS:    31959            TOTAL RSS:   165172      TOTAL SWAP (KB):        0
+  549  page errors 12-30 07:05:10.635  4809  4809 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 07:05:12.130  5012  5066 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 07:05:12.130  5012  5066 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 07:07:19.366  4809  4809 E chromium: [ERROR:aw_browser_terminator.cc(165)] Renderer process (5012) crash detected (code -1).
+12-30 07:10:15.722  7609  7609 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 07:10:16.672  7693  7735 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 07:10:16.679  7693  7735 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+  553  words by sight 12-30 07:07:03.586  1612  6260 I GmsDebugLogger: [30] [MlkitOcrCommon.optional:252635100800],[VisionOcr.optional:252635100000],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 07:07:03.708  1612  6263 W ZappDownloader: No successful Zapp module downloads for requested modules [MlkitOcrCommon.optional:252635100800:permitMetered, Wasmlibs.optional:252635100800:permitMetered, MlkitBarcodeUi.optional:252635100800:permitMetered, VisionBarcode.optional:252635100800:permitMetered, VisionOcr.optional:252635100000:permitMetered, Appsearch.optional:252635100800:permitMetered, TfliteDynamiteDynamite.integ:264010405100800].
+12-30 07:07:03.708  1612  6263 I GmsDebugLogger: [30] [MlkitOcrCommon.optional:252635100800],[Wasmlibs.optional:252635100800],[MlkitBarcodeUi.optional:252635100800],[VisionBarcode.optional:252635100800],[VisionOcr.optional:252635100000],[Appsearch.optional:252635100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 07:09:14.980  1612  7119 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2526359260800+mlkit.ocr.common+vision.ocr,tflite_dynamite:2640104055100800+tflite_dynamite
+12-30 07:09:14.987  1612  7119 W ZappDownloader: No successful Zapp module downloads for requested modules [MlkitOcrCommon.optional:252635100800:permitMetered, VisionOcr.optional:252635100000:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered].
+12-30 07:09:14.988  1612  7119 I GmsDebugLogger: [30] [MlkitOcrCommon.optional:252635100800],[VisionOcr.optional:252635100000],[TfliteDynamiteDynamite.integ:264010405100800]
+  553  === BAD 3
+  553    - back closes a panel, not the book ['Books', 'Add books', '8 books', 'All', 'Reading', 'Ebooks']
+  553    - bookmarked [{'part': 5, 'frac': 0.5, 'name': 'An old bookmark', 'at': 1}]
+  553    - found []
