@@ -1,0 +1,52 @@
+   49  Android 12
+   49  screen 1080 2400 WebView Current WebView Update Service state
+   50  draws with ['skiagl']
+   73  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   75  parts ['words', 'look']
+   95  contents ['Under a minute left in this chapter', '0%', '"Cover"', "Alice's Adventures in Wonderland", 'Close', 'Contents', 'Highlights', 'Bookmarks 1', 'Alice’s Adventures in Wonderland', 'THE MILLENNIUM FULCRUM EDITION 3.0', 'Contents', 'CHAPTER I. Down the Rabbit-Hole', 'CHAPTER II. The Pool of Tears', 'CHAPTER III. A Caucus-Race and a Long Tale']
+  103  ok   an old bookmark still leads to its page (5, 0.5385)
+  105  ok   a way back is there
+  110  back at (0, 0.0)
+  130  ok   a tap at the right edge goes on (3, 0.0) (3, 0.1)
+  133  ok   and at the left edge goes back (3, 0.0)
+  136  ok   a tap in the middle brings the bars
+  139  ok   and puts them away
+  145  ok   holding a word brings what can be done with it ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A', 'Close', 'Note', 'Read from here', 'Hear it', 'Meaning', 'Translate']
+  148  ok   highlighted in green [{'at': 1798608873165, 'boxes': [], 'colour': 'green', 'from': {'at': 256, 'line': 1}, 'id': '2bc47442-fced-4de2-9d48-251e3203f25b', 'name': 'CHAPTER II. The Pool of Tears', 'note': '', 'part': 3, 'text': 'seemed', 'to': {'at': 262, 'line': 1}}]
+  148  lit at (281, 928, 448, 988)
+  151  ok   a tap on it opens it again ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A', 'Close', 'Note', 'Read from here', 'Hear it']
+  162  ok   its note is kept [{'at': 1798608873165, 'boxes': [], 'colour': 'green', 'from': {'at': 256, 'line': 1}, 'id': '2bc47442-fced-4de2-9d48-251e3203f25b', 'name': 'CHAPTER II. The Pool of Tears', 'note': 'Look at this again', 'part': 3, 'text': 'seemed', 'to': {'at': 262, 'line': 1}}]
+  168  ok   and shown when it is touched
+  171  ok   another colour
+  179  ok   underlined ['pink', 'line']
+  193  meaning ['CHAPTER II. The Pool of Tears', 'opening', 'Close', 'Verb', '1. present participle and gerund of open', 'Adjective', '1. Pertaining to the start or beginning of a series of events.', '2. Of the first period of play, usually up to the fall of the first wicket.']
+  199  ok   back closes a panel, not the book ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears']
+  209  ok   bookmarked [{'at': 1798608930208, 'frac': 0.0, 'name': 'CHAPTER II. The Pool of Tears, 8%', 'part': 3, 'spot': {'at': 0, 'line': 0}, 'words': 'CHAPTER II. The Pool of Tears'}]
+  215  ok   and not
+  255  ok   found ['Find in this book', '22 places']
+  261  ok   and lit on its page (2, 0.4545)
+  261  ok   nothing fell over
+  331  ok   the chapter holds (3, 0.2) (3, 0.1311)
+  331  looks <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="looks">{"awake":true,"edges":true,"leads":true,"letters":"literata","light":-1.0,"margin":1,"page":"sepia","pictures":"white","ruler":true,"size":220,"spacing":3,"straight":true,"volume":false,"whole":true}</string>
+</map>
+  365  ok   along the book by the line (3, 0.0909) (12, 0.6667)
+  371  ok   and back (3, 0.0909)
+  379  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  380  ok   nothing fell over
+  380  Native Heap    17880    17808        0        0    20752    26012    20256     1510
+         Native Heap:    17808                          20752
+            Graphics:        0                              0
+           TOTAL PSS:    36849            TOTAL RSS:   147732      TOTAL SWAP (KB):        0
+  380  page errors 12-30 05:33:30.628  6618  6618 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 05:33:30.923  6848  6899 E chromium: [ERROR:tile_manager.cc(811)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:33:30.923  6848  6899 E chromium: [ERROR:tile_manager.cc(811)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:36:35.945  8327  8327 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 05:36:36.282  8436  8483 E chromium: [ERROR:tile_manager.cc(811)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:36:36.282  8436  8483 E chromium: [ERROR:tile_manager.cc(811)] WARNING: tile memory limits exceeded, some content may not draw
+  380  words by sight 12-30 05:33:30.736  5508  6906 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[MlkitOcrCommon.optional:225014100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 05:33:31.007  5508  5558 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[MapsCoreDynamite.integ:264320701100800],[MlkitOcrCommon.optional:225014100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 05:34:15.051  5508  7233 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[MlkitOcrCommon.optional:225014100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 05:36:35.019  5508  8422 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[MlkitOcrCommon.optional:225014100800],[TfliteDynamiteDynamite.integ:264010405100800]
+  380  === BAD 0

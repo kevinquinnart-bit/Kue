@@ -1,0 +1,43 @@
+   54  Android 16
+   54  screen 1080 2400 WebView Current WebView Update Service state
+   55  draws with ['skiagl']
+   92  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   96  parts ['pdf', 'scan']
+  124  ok   pdf holding a word picks it out ['Page 1 of 6', '17%', 'Page 1', 'Start of the words', 'End of the words', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A']
+  133  ok   pdf highlighted [{'at': 1798608860627, 'boxes': [[0.48067227, 0.49168646, 0.71932775, 0.5071259], [0.10084034, 0.523753, 0.71932775, 0.54275537], [0.10084034, 0.55581945, 0.71932775, 0.5748218]], 'colour': 'yellow', 'from': {'at': 528, 'line': 0}, 'id': 'f2f84a4a-7403-4e04-8b78-f1b1ec132f73', 'name': 'Page 1', 'note': '', 'part': 0, 'text': 'their sides in line 12. The boats of page 1 lay down on their sides in line 13. The boats of page 1 lay down on their sides in line 14.', 'to': {'at': 665, 'line': 0}}]
+  138  ok   pdf a tap opens the highlight ['Page 1 of 6', '17%', 'Page 1', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange']
+  141  ok   pdf and it is taken off
+  164  ok   pdf words are found ['Find in this book', '84 places']
+  172  ok   pdf a place found is gone to (0, 0.0)
+  192  ok   pdf a word broken at the end of a row is one word ['Page 1 of 6', '17%', 'Page 1', 'Find in this book', 'Close', 'example']
+  218  ok   pdf read aloud ['Page 1 of 6', '17%', 'Back a sentence', 'Pause', 'On a sentence', '1×', 'Sleep timer', 'Choose a voice']
+  275  ok   pdf the page turns as it is read (0, 0.0) (2, 0.0)
+  317  ok   pdf brought near, a swipe moves the page about and turns nothing (2, 0.0) (2, 0.0)
+  320  ok   pdf back makes it whole again
+  323  ok   pdf and swipes turn it (3, 0.0)
+  337  ok   on its side words are picked out too ['Page 4 of 6', '67%', 'Page 4', 'Start of the words', 'End of the words', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue']
+  377  ok   scan holding a word picks it out ['Page 1 of 8', '13%', 'Page 1', 'Start of the words', 'End of the words', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A']
+  385  ok   scan highlighted [{'at': 1798609112920, 'boxes': [[0.4664706, 0.4966639, 0.7911765, 0.51834863], [0.10235294, 0.5321101, 0.79, 0.5533778], [0.10294118, 0.56880736, 0.7917647, 0.588407]], 'colour': 'yellow', 'from': {'at': 653, 'line': 0}, 'id': '059501cb-c392-4d89-9d0f-e9c805b186f8', 'name': 'Page 1', 'note': '', 'part': 0, 'text': 'lay down on their sides. Page 1, line 13. The boats lay down on their sides. Page 1, line 14. The boats lay down on their sides.', 'to': {'at': 783, 'line': 0}}]
+  391  ok   scan a tap opens the highlight ['Page 1 of 8', '13%', 'Page 1', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange']
+  394  ok   scan and it is taken off
+  433  ok   scan words are found ['Find in this book', '120 so far']
+  442  ok   scan a place found is gone to (0, 0.0)
+  462  ok   scan read aloud ['Page 1 of 8', '13%', 'Back a sentence', 'Pause', 'On a sentence', '1×', 'Sleep timer', 'Choose a voice']
+  519  ok   scan the page turns as it is read (0, 0.0) (1, 0.0)
+  561  ok   scan brought near, a swipe moves the page about and turns nothing (2, 0.0) (2, 0.0)
+  564  ok   scan back makes it whole again
+  567  ok   scan and swipes turn it (3, 0.0)
+  574  report 30 Dec 05:39:24  a page's words couldn't be read: androidx.compose.runtime.LeftCompositionCancellationException: The coroutine scope left the composition
+  583  ok   nothing fell over
+  583  Native Heap    13404    13356        0        0    17168    28160    21033     2017
+         Native Heap:    13356                          17168
+            Graphics:        0                              0
+           TOTAL PSS:    32784            TOTAL RSS:   164692      TOTAL SWAP (KB):        0
+  586  page errors 12-30 05:33:39.942  4803  4803 E chromium: [1230/053339.942180:ERROR:aw_component_update_service.cc(285)] No directory found for component llkgjffcdpffmhiakmfcdcblohccpfmo
+  589  words by sight 12-30 05:38:10.863  6718  6936 D nativeloader: Load /data/app/~~EhW9QWBT2BcxaaS5rbKKhw==/art.kquinn.kuebooks-2rIkEQzcjHJI0q1ERhu9dQ==/base.apk!/lib/x86_64/libmlkit_google_ocr_pipeline.so using class loader ns clns-9 (caller=/data/app/~~EhW9QWBT2BcxaaS5rbKKhw==/art.kquinn.kuebooks-2rIkEQzcjHJI0q1ERhu9dQ==/base.apk): ok
+12-30 05:38:10.886  6718  6949 I native  : I0000 00:00:1798609090.886257    6949 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/conv_model.fb
+12-30 05:38:10.886  6718  6949 I native  : I0000 00:00:1798609090.886596    6949 tflite_model_pooled_runner.cc:636] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/lstm_model.fb
+12-30 05:38:10.891  6718  6939 I native  : I0000 00:00:1798609090.891077    6939 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_splitting_custom_ops/model.tflite
+12-30 05:38:10.891  6718  6939 I native  : I0000 00:00:1798609090.891588    6939 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_clustering_custom_ops/model.tflite
+12-30 05:39:06.537  6718  6723 I kquinn.kuebooks: Compiler allocated 4456KB to compile int com.google.android.gms.internal.mlkit_vision_text_bundled_common.zbvp.zbc(java.lang.Object, byte[], int, int, int, com.google.android.gms.internal.mlkit_vision_text_bundled_common.zbsq)
+  589  === BAD 0

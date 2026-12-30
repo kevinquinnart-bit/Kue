@@ -1,0 +1,57 @@
+   52  Android 16
+   52  screen 1080 2400 WebView Current WebView Update Service state
+   53  draws with ['skiagl']
+   87  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   90  parts ['words', 'look']
+  112  contents ['Under a minute left in this chapter', '0%', '"Cover"', "Alice's Adventures in Wonderland", 'Close', 'Contents', 'Highlights', 'Bookmarks 1', 'Alice’s Adventures in Wonderland', 'THE MILLENNIUM FULCRUM EDITION 3.0', 'Contents', 'CHAPTER I. Down the Rabbit-Hole', 'CHAPTER II. The Pool of Tears', 'CHAPTER III. A Caucus-Race and a Long Tale']
+  121  ok   an old bookmark still leads to its page (5, 0.5385)
+  124  ok   a way back is there
+  129  back at (0, 0.0)
+  151  ok   a tap at the right edge goes on (3, 0.0) (3, 0.1)
+  153  ok   and at the left edge goes back (3, 0.0)
+  157  ok   a tap in the middle brings the bars
+  160  ok   and puts them away
+  166  ok   holding a word brings what can be done with it ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A', 'Close', 'Note', 'Read from here', 'Hear it']
+  170  ok   highlighted in green [{'at': 1798608909156, 'boxes': [], 'colour': 'green', 'from': {'at': 256, 'line': 1}, 'id': '736e81d1-86f0-4e85-8232-e2e0064eb0fb', 'name': 'CHAPTER II. The Pool of Tears', 'note': '', 'part': 3, 'text': 'seemed', 'to': {'at': 262, 'line': 1}}]
+  171  lit at (281, 930, 448, 990)
+  174  ok   a tap on it opens it again ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A', 'Close', 'Note']
+  195  ok   its note is kept [{'at': 1798608909156, 'boxes': [], 'colour': 'green', 'from': {'at': 256, 'line': 1}, 'id': '736e81d1-86f0-4e85-8232-e2e0064eb0fb', 'name': 'CHAPTER II. The Pool of Tears', 'note': 'Look at this again', 'part': 3, 'text': 'seemed', 'to': {'at': 262, 'line': 1}}]
+  203  ok   and shown when it is touched
+  206  ok   another colour
+  215  ok   underlined ['pink', 'line']
+  230  meaning ['CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'opening', 'Close', 'Verb', '1. present participle and gerund of open', 'Adjective']
+  237  BAD  back closes a panel, not the book ['Books', 'Carry on reading', "Alice's Adventures in Wonderland", 'Lewis Carroll', '100%', 'Add books']
+  249  ok   bookmarked [{'at': 1798608983928, 'frac': 0.0, 'name': 'CHAPTER II. The Pool of Tears, 8%', 'part': 3, 'spot': {'at': 0, 'line': 0}, 'words': 'CHAPTER II. The Pool of Tears'}]
+  256  ok   and not
+  305  ok   found ['Find in this book', '22 places']
+  312  ok   and lit on its page (2, 0.0)
+  316  ok   nothing fell over
+  395  ok   the chapter holds (3, 0.2) (3, 0.1186)
+  395  looks <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="looks">{"awake":true,"edges":true,"leads":true,"letters":"literata","light":-1.0,"margin":1,"page":"sepia","pictures":"white","ruler":true,"size":220,"spacing":3,"straight":true,"volume":false,"whole":true}</string>
+</map>
+  435  ok   along the book by the line (3, 0.0909) (12, 0.6667)
+  442  ok   and back (3, 0.0909)
+  452  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  457  ok   nothing fell over
+  457  Native Heap    14242    14200        0        0    18016    28360    21868     2036
+         Native Heap:    14200                          18016
+            Graphics:        0                              0
+           TOTAL PSS:    34435            TOTAL RSS:   167352      TOTAL SWAP (KB):        0
+  459  page errors 12-30 05:34:02.720  4945  4989 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:36:12.915  4845  4845 E chromium: [ERROR:aw_browser_terminator.cc(165)] Renderer process (4945) crash detected (code -1).
+12-30 05:36:21.375  4845  4845 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 05:36:21.959  6309  6338 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:36:21.968  6309  6338 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:37:47.839  6759  6759 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 05:37:48.625  6964  7006 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:37:48.627  6964  7006 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+  461  words by sight 12-30 05:35:41.065  1600  6014 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2526359260800+mlkit.ocr.common+vision.ocr,tflite_dynamite:2640104055100800+tflite_dynamite
+12-30 05:35:41.075  1600  6014 W ZappDownloader: No successful Zapp module downloads for requested modules [MlkitOcrCommon.optional:252635100800:permitMetered, VisionOcr.optional:252635100000:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered].
+12-30 05:35:41.075  1600  6014 I GmsDebugLogger: [30] [MlkitOcrCommon.optional:252635100800],[VisionOcr.optional:252635100000],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 05:37:38.904  1600  6789 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2526359260800+mlkit.ocr.common+vision.ocr,tflite_dynamite:2640104055100800+tflite_dynamite
+12-30 05:37:38.922  1600  6789 W ZappDownloader: No successful Zapp module downloads for requested modules [MlkitOcrCommon.optional:252635100800:permitMetered, VisionOcr.optional:252635100000:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered].
+12-30 05:37:38.922  1600  6789 I GmsDebugLogger: [30] [MlkitOcrCommon.optional:252635100800],[VisionOcr.optional:252635100000],[TfliteDynamiteDynamite.integ:264010405100800]
+  461  === BAD 1
+  461    - back closes a panel, not the book ['Books', 'Carry on reading', "Alice's Adventures in Wonderland", 'Lewis Carroll', '100%', 'Add books']

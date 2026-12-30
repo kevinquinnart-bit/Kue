@@ -1,0 +1,34 @@
+   50  Android 16
+   50  screen 1080 2400 WebView Current WebView Update Service state
+   51  draws with ['skiagl']
+   82  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   85  parts ['rest']
+  116  web view Current WebView package (name, version): (com.google.android.webview, 133.0.6943.137) (2, 0.1739)
+  121  ok   arabic words are picked out
+  125  ok   and highlighted [{'at': 1798608870941, 'boxes': [], 'colour': 'blue', 'from': {'at': 239, 'line': 43}, 'id': 'd9798068-8e1e-422d-9794-7f31f19f7111', 'name': 'Commencer la lecture', 'note': '', 'part': 2, 'text': 'لكي', 'to': {'at': 242, 'line': 43}}]
+  165  ok   manga: a tap on the left goes on (1, 0.0)
+  200  ok   back leaves the book
+  200  ok   and the voice stops
+  291  random touches 3 ## Network stats: elapsed time=72877ms (0ms mobile, 0ms wifi, 72877ms not connected) | // Monkey finished
+  389  random touches 8 ## Network stats: elapsed time=77931ms (0ms mobile, 0ms wifi, 77931ms not connected) | // Monkey finished
+  391  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  395  ok   nothing fell over
+  395  Native Heap    70033    69996        0        0    73740    85228    73028     7864
+         Native Heap:    69996                          73740
+            Graphics:        0                              0
+           TOTAL PSS:   135433            TOTAL RSS:   334988      TOTAL SWAP (KB):        0
+  397  page errors 12-30 05:37:52.034  6858  6858 E chromium: [ERROR:aw_browser_terminator.cc(165)] Renderer process (7043) crash detected (code -1).
+12-30 05:37:53.591  6858  6858 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 05:37:54.093  6858  6858 E chromium: [ERROR:aw_browser_terminator.cc(165)] Renderer process (7131) crash detected (code -1).
+12-30 05:37:55.416  6858  6858 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 05:37:55.626  6858  6858 E chromium: [ERROR:aw_browser_terminator.cc(165)] Renderer process (7152) crash detected (code -1).
+12-30 05:37:55.899  6858  6858 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 05:37:56.224  7172  7189 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:37:56.224  7172  7189 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+  399  words by sight 12-30 05:36:16.322  1813  6630 I GmsDebugLogger: [30] [MlkitOcrCommon.optional:252635100800],[VisionOcr.optional:252635100000],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 05:36:16.549  1595  1595 W MlKitModuleManager: MlKitModuleManager$1.onInstallStatusUpdated():112 Modules download failed. Error code: 8
+12-30 05:36:16.553  1595  1595 I MlKitModuleManager: MlKitModuleManager.tryToInstallModules():85 Modules install request has been initiated.
+12-30 05:37:00.741  1813  6702 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2526359260800+mlkit.ocr.common+vision.ocr,tflite_dynamite:2640104055100800+tflite_dynamite
+12-30 05:37:00.758  1813  6702 W ZappDownloader: No successful Zapp module downloads for requested modules [MlkitOcrCommon.optional:252635100800:permitMetered, VisionOcr.optional:252635100000:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered].
+12-30 05:37:00.758  1813  6702 I GmsDebugLogger: [30] [MlkitOcrCommon.optional:252635100800],[VisionOcr.optional:252635100000],[TfliteDynamiteDynamite.integ:264010405100800]
+  399  === BAD 0

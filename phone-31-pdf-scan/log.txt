@@ -1,0 +1,44 @@
+   50  Android 12
+   50  screen 1080 2400 WebView Current WebView Update Service state
+   51  draws with ['skiagl']
+   74  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   77  parts ['pdf', 'scan']
+  100  ok   pdf holding a word picks it out ['Page 1 of 6', '17%', 'Page 1', 'Start of the words', 'End of the words', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A']
+  107  ok   pdf highlighted [{'at': 1798608842465, 'boxes': [[0.4817647, 0.52307695, 0.7176471, 0.5401247], [0.10117647, 0.554262, 0.7182353, 0.57297295]], 'colour': 'yellow', 'from': {'at': 587, 'line': 0}, 'id': 'b2727db0-726e-4a13-8196-d984093d04d4', 'name': 'Page 1', 'note': '', 'part': 0, 'text': 'their sides in line 13. The boats of page l lay down on their sides in line 14.', 'to': {'at': 667, 'line': 0}}]
+  113  ok   pdf a tap opens the highlight ['Page 1 of 6', '17%', 'Page 1', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange']
+  116  ok   pdf and it is taken off
+  134  ok   pdf words are found ['Find in this book', '56 so far']
+  141  ok   pdf a place found is gone to (0, 0.0)
+  157  BAD  pdf a word broken at the end of a row is one word ['Page 1 of 6', '17%', 'Page 1', 'Find in this book', 'Close', 'example']
+  181  ok   pdf read aloud ['Page 1 of 6', '17%', 'Back a sentence', 'Pause', 'On a sentence', '1×', 'Sleep timer', 'Choose a voice']
+  237  ok   pdf the page turns as it is read (0, 0.0) (2, 0.0)
+  274  ok   pdf brought near, a swipe moves the page about and turns nothing (2, 0.0) (2, 0.0)
+  277  ok   pdf back makes it whole again
+  280  ok   pdf and swipes turn it (3, 0.0)
+  293  ok   on its side words are picked out too ['Page 4 of 6', '67%', 'Page 4', 'Start of the words', 'End of the words', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue']
+  330  ok   scan holding a word picks it out ['Page 1 of 8', '13%', 'Page 1', 'Start of the words', 'End of the words', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A']
+  337  ok   scan highlighted [{'at': 1798609072296, 'boxes': [[0.4664706, 0.5321101, 0.79, 0.5533778], [0.10294118, 0.56880736, 0.7917647, 0.588407], [0.10235294, 0.60383654, 0.79294115, 0.62260216]], 'colour': 'yellow', 'from': {'at': 706, 'line': 0}, 'id': '7633d93a-9acb-42c8-8ad1-bf379b0cc356', 'name': 'Page 1', 'note': '', 'part': 0, 'text': 'lay down on their sides. Page 1, line 14. The boats lay down on their sides. Page 1, line 15. The boats lay down on their sides.', 'to': {'at': 836, 'line': 0}}]
+  343  ok   scan a tap opens the highlight ['Page 1 of 8', '13%', 'Page 1', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange']
+  346  ok   scan and it is taken off
+  381  ok   scan words are found ['Find in this book', '192 places']
+  388  ok   scan a place found is gone to (0, 0.0)
+  408  ok   scan read aloud ['Page 1 of 8', '13%', 'Back a sentence', 'Pause', 'On a sentence', '1×', 'Sleep timer', 'Choose a voice']
+  463  ok   scan the page turns as it is read (0, 0.0) (1, 0.0)
+  501  ok   scan brought near, a swipe moves the page about and turns nothing (2, 0.0) (2, 0.0)
+  504  ok   scan back makes it whole again
+  507  ok   scan and swipes turn it (3, 0.0)
+  512  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  512  ok   nothing fell over
+  512  Native Heap    17799    17720        0        0    20676    25764    20231     1455
+         Native Heap:    17720                          20676
+            Graphics:        0                              0
+           TOTAL PSS:    36908            TOTAL RSS:   148280      TOTAL SWAP (KB):        0
+  513  page errors 
+  513  words by sight 12-30 05:37:31.001  8542  8687 I native  : I0000 00:00:1798609051.001394    8687 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/conv_model.fb
+12-30 05:37:31.001  8542  8676 I native  : I0000 00:00:1798609051.001453    8676 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_splitting_custom_ops/model.tflite
+12-30 05:37:31.001  8542  8687 I native  : I0000 00:00:1798609051.001682    8687 tflite_model_pooled_runner.cc:636] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/lstm_model.fb
+12-30 05:37:31.001  8542  8676 I native  : I0000 00:00:1798609051.001755    8676 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_clustering_custom_ops/model.tflite
+12-30 05:38:18.601  8542  8550 I kquinn.kuebook: Compiler allocated 4814KB to compile int com.google.android.gms.internal.mlkit_vision_text_bundled_common.zbvp.zbc(java.lang.Object, byte[], int, int, int, com.google.android.gms.internal.mlkit_vision_text_bundled_common.zbsq)
+12-30 05:39:01.537  5491  9125 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[MlkitOcrCommon.optional:225014100800],[TfliteDynamiteDynamite.integ:264010405100800]
+  513  === BAD 1
+  513    - pdf a word broken at the end of a row is one word ['Page 1 of 6', '17%', 'Page 1', 'Find in this book', 'Close', 'example']

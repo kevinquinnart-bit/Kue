@@ -1,0 +1,26 @@
+   51  Android 12
+   51  screen 1080 2400 WebView Current WebView Update Service state
+   52  draws with ['skiagl']
+   78  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   81  parts ['rest']
+  112  web view Current WebView package (name, version): (com.google.android.webview, 91.0.4472.114) (2, 0.1739)
+  118  BAD  arabic words are picked out
+  131  NOT ON SCREEN: Highlight, Blue | 20 min left in this chapter / 17% / السرطان من للوقاية الصحيح الغذائي النظام / الفصل الثاني / ما هو السرطان؟ / من أين تأتي الحياة؟ / أوّلًا، لنتخيّل أنّ كلّ أشكال الحياة وكلّ الموادّ الحيّة مؤلّفة من قطع صغيرة يمكنها أن تندمج وتتكاثر، وتُدعَى الخلايا. / سواء كانت نبتة أو حيوانًا أو كائنًا بشريًّا، تتألّف كلّ الموادّ الحيّة على كوكبنا الأرض من خلايا، باستثناء الفيروسات (سنعود إليها لاحقًا). الكائنا
+  132  BAD  and highlighted []
+  158  NOT ON SCREEN: Stop reading aloud | 19 min left in this chapter / 24% / Back a sentence / Pause / On a sentence / 1× / Sleep timer / Choose a voice / Stop reading aloud / السرطان من للوقاية الصحيح الغذائي النظام / الفصل الثاني / ما هو السرطان؟ / من أين تأتي الحياة؟ / أوّلًا، لنتخيّل أنّ كلّ أشكال الحياة وكلّ الموادّ الحيّة مؤلّفة من قطع صغيرة يمكنها أن تندمج وتتكاثر، وتُدعَى الخلايا. / سواء كانت نبتة أو حيوانًا أو كائنًا بشريًّا، تت
+  183  ok   manga: a tap on the left goes on (1, 0.0)
+  217  ok   back leaves the book
+  217  ok   and the voice stops
+  310  random touches 3 ## Network stats: elapsed time=75320ms (0ms mobile, 0ms wifi, 75320ms not connected) | // Monkey finished
+  365  random touches 8 
+  365  STOPPED                                                                                              ~~~^^^^^^^^^^^^^^^^^^^^^
+   File "/home/runner/work/Kue/Kue/check/books.py", line 16, in png
+    im = Image.open(f'/tmp/{n}.png').convert('RGB'); im.resize((im.width * 400 // im.width, im.height * 400 // im.width)).save(f'{OUT}/{n}.jpg', quality=72); return im
+         ~~~~~~~~~~^^^^^^^^^^^^^^^^^
+   File "/home/runner/.local/lib/python3.14/site-packages/PIL/Image.py", line 3730, in open
+    raise UnidentifiedImageError(msg)
+ PIL.UnidentifiedImageError: cannot identify image file '/tmp/90-random-8.png'
+
+  365  crashes ['adb: device offline']
+  365  adb: device offline
+  365  adb: device offline
