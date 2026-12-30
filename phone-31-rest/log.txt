@@ -1,0 +1,37 @@
+   53  Android 12
+   53  screen 1080 2400 WebView Current WebView Update Service state
+   53  draws with ['skiagl']
+   82  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   85  parts ['rest']
+  116  BAD  arabic words are picked out
+  127  NOT ON SCREEN: Highlight, Blue | 20 min left in this chapter / 17% / السرطان من للوقاية الصحيح الغذائي النظام / الفصل الثاني / ما هو السرطان؟ / من أين تأتي الحياة؟ / أوّلًا، لنتخيّل أنّ كلّ أشكال الحياة وكلّ الموادّ الحيّة مؤلّفة من قطع صغيرة يمكنها أن تندمج وتتكاثر، وتُدعَى الخلايا. / سواء كانت نبتة أو حيوانًا أو كائنًا بشريًّا، تتألّف كلّ الموادّ الحيّة على كوكبنا الأرض من خلايا، باستثناء الفيروسات (سنعود إليها لاحقًا). الكائنا
+  128  BAD  and highlighted []
+  165  NOT ON SCREEN: Stop reading aloud | 
+  190  ok   manga: a tap on the left goes on (1, 0.0)
+  224  ok   back leaves the book
+  224  ok   and the voice stops
+  318  random touches 3 ## Network stats: elapsed time=76444ms (0ms mobile, 0ms wifi, 76444ms not connected) | // Monkey finished
+  434  random touches 8 :Dropped: keys=0 pointers=41 trackballs=0 flips=0 rotations=0 | ## Network stats: elapsed time=95296ms (0ms mobile, 0ms wifi, 95296ms not connected)
+  436  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  441  ok   nothing fell over
+  441  Native Heap    78024    77952        0        0    80816   101696    85353     9826
+         Native Heap:    77952                          80816
+            Graphics:        0                              0
+           TOTAL PSS:   123990            TOTAL RSS:   246164      TOTAL SWAP (KB):        0
+  442  page errors 12-30 05:14:56.708  7623  7670 E chromium: [ERROR:tile_manager.cc(811)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:15:26.806  7808  7808 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 05:15:27.628  7903  7950 E chromium: [ERROR:tile_manager.cc(811)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:15:27.630  7903  7950 E chromium: [ERROR:tile_manager.cc(811)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:15:57.262  8106  8106 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 05:15:58.038  8207  8254 E chromium: [ERROR:tile_manager.cc(811)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:15:58.039  8207  8254 E chromium: [ERROR:tile_manager.cc(811)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:16:31.052  8106  8106 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+  443  words by sight 12-30 05:19:08.287  8779  8779 W Monkey  :   native: #01 pc 000000000086e029  /data/app/~~OYQ5I9W3H55xff13AWHn3A==/art.kquinn.kuebooks-qUM4uq9DOi4VRJN3CNtKRw==/base.apk!libmlkit_google_ocr_pipeline.so (offset 1e5c000) (???)
+12-30 05:19:08.287  8779  8779 W Monkey  :   native: #01 pc 000000000086e029  /data/app/~~OYQ5I9W3H55xff13AWHn3A==/art.kquinn.kuebooks-qUM4uq9DOi4VRJN3CNtKRw==/base.apk!libmlkit_google_ocr_pipeline.so (offset 1e5c000) (???)
+12-30 05:19:08.288  8779  8779 W Monkey  :   native: #01 pc 000000000086e029  /data/app/~~OYQ5I9W3H55xff13AWHn3A==/art.kquinn.kuebooks-qUM4uq9DOi4VRJN3CNtKRw==/base.apk!libmlkit_google_ocr_pipeline.so (offset 1e5c000) (???)
+12-30 05:19:08.288  8779  8779 W Monkey  :   native: #01 pc 000000000086e029  /data/app/~~OYQ5I9W3H55xff13AWHn3A==/art.kquinn.kuebooks-qUM4uq9DOi4VRJN3CNtKRw==/base.apk!libmlkit_google_ocr_pipeline.so (offset 1e5c000) (???)
+12-30 05:19:08.288  8779  8779 W Monkey  :   native: #01 pc 000000000086e029  /data/app/~~OYQ5I9W3H55xff13AWHn3A==/art.kquinn.kuebooks-qUM4uq9DOi4VRJN3CNtKRw==/base.apk!libmlkit_google_ocr_pipeline.so (offset 1e5c000) (???)
+12-30 05:19:08.288  8779  8779 W Monkey  :   native: #01 pc 000000000086e029  /data/app/~~OYQ5I9W3H55xff13AWHn3A==/art.kquinn.kuebooks-qUM4uq9DOi4VRJN3CNtKRw==/base.apk!libmlkit_google_ocr_pipeline.so (offset 1e5c000) (???)
+  443  === BAD 2
+  443    - arabic words are picked out
+  443    - and highlighted []

@@ -1,0 +1,55 @@
+   50  Android 16
+   50  screen 1080 2400 WebView Current WebView Update Service state
+   51  draws with ['skiagl']
+   79  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   82  parts ['pdf', 'scan']
+  106  ok   pdf holding a word picks it out ['Page 1 of 6', '17%', 'Page 1', 'Start of the words', 'End of the words', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A']
+  113  ok   pdf highlighted [{'at': 1798607604614, 'boxes': [[0.4605042, 0.49168646, 0.71932775, 0.5071259], [0.11764706, 0.523753, 0.71932775, 0.54275537], [0.11764706, 0.55581945, 0.71932775, 0.5748218]], 'colour': 'yellow', 'from': {'at': 520, 'line': 0}, 'id': 'a5e3a294-e9bf-431f-bfca-14906f816fd5', 'name': 'Page 1', 'note': '', 'part': 0, 'text': 'down on their sides in line 12. The boats of page 1 lay down on their sides in line 13. The boats of page 1 lay down on their sides in line', 'to': {'at': 661, 'line': 0}}]
+  119  ok   pdf a tap opens the highlight ['Page 1 of 6', '17%', 'Page 1', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange']
+  122  ok   pdf and it is taken off
+  141  ok   pdf words are found ['Find in this book', '84 places']
+  148  ok   pdf a place found is gone to (0, 0.0)
+  168  ok   pdf read aloud ['Page 1 of 6', '17%', 'Back a sentence', 'Pause', 'On a sentence', '1×', 'Sleep timer', 'Choose a voice']
+  225  ok   pdf the page turns as it is read (0, 0.0) (2, 0.0)
+  262  BAD  pdf brought near, a swipe moves the page about and turns nothing (2, 0.0) (3, 0.0)
+  266  BAD  pdf back makes it whole again
+  268  ok   pdf and swipes turn it (3, 0.0)
+  281  BAD  on its side words are picked out too ['3 min left in this chapter', '0%', 'Dracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897']
+  288  NOT ON SCREEN: Close | 3 min left in this chapter / 0% / Dracula - Bram Stoker - 1897 / Three in the morning, and the boats lay down on their sides.
+Dracula - Bram Stoker - 1897 / Three in the morning, and the boats lay down on their sides.
+Dracula - Bram Stoker - 1897 / Three in the morning, and the boats lay down on their sides.
+Dracula - Bram Stoker - 1897 / Three in the morning, and the boats lay down on their sides
+  324  ok   scan holding a word picks it out ['Page 1 of 8', '13%', 'Page 1', 'Start of the words', 'End of the words', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A']
+  331  ok   scan highlighted [{'at': 1798607822797, 'boxes': [[0.4664706, 0.4966639, 0.7911765, 0.51834863], [0.10235294, 0.5321101, 0.79, 0.5533778], [0.10294118, 0.56880736, 0.7917647, 0.588407]], 'colour': 'yellow', 'from': {'at': 653, 'line': 0}, 'id': '95615049-139b-40d8-a7b4-f64d83120193', 'name': 'Page 1', 'note': '', 'part': 0, 'text': 'lay down on their sides. Page 1, line 13. The boats lay down on their sides. Page 1, line 14. The boats lay down on their sides.', 'to': {'at': 783, 'line': 0}}]
+  337  ok   scan a tap opens the highlight ['Page 1 of 8', '13%', 'Page 1', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange']
+  340  ok   scan and it is taken off
+  376  ok   scan words are found ['Find in this book', '192 places']
+  384  ok   scan a place found is gone to (0, 0.0)
+  403  ok   scan read aloud ['Page 1 of 8', '13%', 'Back a sentence', 'Pause', 'On a sentence', '1×', 'Sleep timer', 'Choose a voice']
+  459  ok   scan the page turns as it is read (0, 0.0) (1, 0.0)
+  498  BAD  scan brought near, a swipe moves the page about and turns nothing (1, 0.0) (2, 0.0)
+  501  BAD  scan back makes it whole again
+  503  ok   scan and swipes turn it (2, 0.0)
+  510  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  512  ok   nothing fell over
+  512  Native Heap    13146    13104        0        0    16920    27392    20880     1857
+         Native Heap:    13104                          16920
+            Graphics:        0                              0
+           TOTAL PSS:    32192            TOTAL RSS:   164348      TOTAL SWAP (KB):        0
+  513  page errors 12-30 05:12:39.831  4793  4793 E chromium: [1230/051239.831193:ERROR:aw_component_update_service.cc(285)] No directory found for component llkgjffcdpffmhiakmfcdcblohccpfmo
+12-30 05:16:00.295  4929  4929 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 05:16:00.614  6295  6347 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:16:00.615  6295  6347 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:16:21.961  4929  4929 E chromium: [ERROR:aw_browser_terminator.cc(165)] Renderer process (6295) crash detected (code -1).
+  514  words by sight 12-30 05:16:41.283  6524  6668 D nativeloader: Load /data/app/~~l8orj-9g1JRQqPbbUWDNsw==/art.kquinn.kuebooks-cNFQrdsMWm_dz5cF45IU_Q==/base.apk!/lib/x86_64/libmlkit_google_ocr_pipeline.so using class loader ns clns-9 (caller=/data/app/~~l8orj-9g1JRQqPbbUWDNsw==/art.kquinn.kuebooks-cNFQrdsMWm_dz5cF45IU_Q==/base.apk): ok
+12-30 05:16:41.299  6524  6681 I native  : I0000 00:00:1798607801.299863    6681 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/conv_model.fb
+12-30 05:16:41.300  6524  6681 I native  : I0000 00:00:1798607801.300157    6681 tflite_model_pooled_runner.cc:636] Loading mlkit-google-ocr-models/gocr/gocr_models/line_recognition_legacy_mobile/Latn_ctc/optical/lstm_model.fb
+12-30 05:16:41.304  6524  6670 I native  : I0000 00:00:1798607801.304173    6670 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_splitting_custom_ops/model.tflite
+12-30 05:16:41.304  6524  6670 I native  : I0000 00:00:1798607801.304424    6670 tflite_model_pooled_runner.cc:625] Loading mlkit-google-ocr-models/gocr/layout/line_clustering_custom_ops/model.tflite
+12-30 05:17:30.363  6524  6528 I kquinn.kuebooks: Compiler allocated 4456KB to compile int com.google.android.gms.internal.mlkit_vision_text_bundled_common.zbvp.zbc(java.lang.Object, byte[], int, int, int, com.google.android.gms.internal.mlkit_vision_text_bundled_common.zbsq)
+  514  === BAD 5
+  514    - pdf brought near, a swipe moves the page about and turns nothing (2, 0.0) (3, 0.0)
+  514    - pdf back makes it whole again
+  514    - on its side words are picked out too ['3 min left in this chapter', '0%', 'Dracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897']
+  514    - scan brought near, a swipe moves the page about and turns nothing (1, 0.0) (2, 0.0)
+  514    - scan back makes it whole again

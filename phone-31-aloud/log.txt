@@ -1,0 +1,53 @@
+   52  Android 12
+   52  screen 1080 2400 WebView Current WebView Update Service state
+   52  draws with ['skiagl']
+   79  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   82  parts ['aloud']
+  131  ok   reading aloud ['7 min left in this chapter', '15%', 'Back a sentence', 'Pause', 'On a sentence', '1×', 'Sleep timer', 'Choose a voice', 'Stop reading aloud', 'CHAPTER III. A Caucus-Race and a Long Tale', '“Ugh!” said the Lory, with a shiver.', '“I beg your pardon!” said the Mouse, frowning, but very politely: “Did you speak?”', '“Not I!” said the Lory hastily.', '“Found what?” said the Duck.']
+  131  ok   the lit word moves [(159, 593, 886, 729), (159, 669, 784, 729), (58, 669, 784, 805)]
+  131  ok   a word is lit [1214, 979, 963, 809]
+  131  notice NotificationRecord(0x017f24cf: pkg=art.kquinn.kuebooks user=UserHandle{0} id=41 tag=null importance=2 key=0|art.kquinn.kuebooks|41|null|10145: Notification(channel=reading shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0x00000000 category=transport actions=4 vis=PUBLIC))
+            actions={
+                android.title=String (Alice's Adventures in Wonderland)
+                android.text=String (CHAPTER III. A Caucus-Race and a Long Tale)
+  131  session state=PlaybackState {state=3, position=-1, buffered position=0, speed=1.0, updated=163382, actions=567, custom actions=[], active item id=-1, error=null}
+      metadata: size=4, description=Alice's Adventures in Wonderland, Lewis Carroll, CHAPTER III. A Caucus-Race and a Long Tale
+  131  ok   the lock screen has it
+  144  BAD  the headphones button pauses it
+  157  BAD  and goes on
+  168  BAD  voices to choose from []
+  186  NO SLIDE Speed ['CHAPTER III. A Caucus-Race and a Long Tale', 'Reading voice', 'Close', 'Speed', 'Speed, 1×', '1×', 'Pitch', 'Pitch, 1×', 'Usual', 'Stop reading after', 'Never', '10 min', '20 min', '30 min', '45 min', '60 min', 'This chapter', 'Voice. Tap one to hear it.', "The phone's own", 'Get more voices']
+  187  BAD  speed at its most []
+  220  ok   the pages turn as it reads (4, 0.0909) (4, 0.1818)
+  315  ok   it read on with the screen off (4, 0.1818) (4, 0.3636)
+  360  ok   and in another app (4, 0.3636) (4, 0.4545)
+  372  BAD  still reading
+  594  BAD  on into the next chapter (4, 0.0) (4, 0.9091)
+  644  ok   stopped
+  644  ok   and nothing left on the lock screen state=PlaybackState {state=2, position=-1, buffered position=0, speed=1.0, updated=672072, actions=567, custom actions=[], active item id=-1, error=null}
+      metadata: size=4, description=Alice's Adventures in Wonderland, Lewis Carroll, CHAPTER IV. The Rabbit Sends in a Little Bill
+  644  ok   no service left running
+  669  BAD  read from a word
+  682  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  684  ok   nothing fell over
+  684  Native Heap    17908    17820        0        0    20752    25756    20282     1477
+         Native Heap:    17820                          20752
+            Graphics:        0                              0
+           TOTAL PSS:    37877            TOTAL RSS:   148664      TOTAL SWAP (KB):        0
+  684  page errors 12-30 05:13:16.911  6661  6661 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 05:13:17.381  6780  6843 E chromium: [ERROR:tile_manager.cc(811)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:13:17.382  6780  6843 E chromium: [ERROR:tile_manager.cc(811)] WARNING: tile memory limits exceeded, some content may not draw
+  685  words by sight 12-30 05:13:06.662  5693  6562 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[MlkitOcrCommon.optional:225014100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 05:13:42.141  5693  7132 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[MlkitOcrCommon.optional:225014100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 05:13:42.393  5693  5742 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[MlkitOcrCommon.optional:225014100800],[MapsCoreDynamite.integ:224312102100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 05:14:29.129  5693  7406 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[MlkitOcrCommon.optional:225014100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 05:16:56.363  5693  7651 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[MlkitOcrCommon.optional:225014100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 05:20:49.798  5693  8024 I GmsDebugLogger: [30] [VisionOcrDynamite.integ:231602402100000],[MlkitOcrCommon.optional:225014100800],[TfliteDynamiteDynamite.integ:264010405100800]
+  685  === BAD 7
+  685    - the headphones button pauses it
+  685    - and goes on
+  685    - voices to choose from []
+  685    - speed at its most []
+  685    - still reading
+  685    - on into the next chapter (4, 0.0) (4, 0.9091)
+  685    - read from a word

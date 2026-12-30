@@ -1,0 +1,59 @@
+   56  Android 16
+   56  screen 1080 2400 WebView Current WebView Update Service state
+   57  draws with ['skiagl']
+   93  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   97  parts ['words', 'look']
+  121  contents ['Under a minute left in this chapter', '0%', '"Cover"', "Alice's Adventures in Wonderland", 'Close', 'Contents', 'Highlights', 'Bookmarks 1', 'Alice’s Adventures in Wonderland', 'THE MILLENNIUM FULCRUM EDITION 3.0', 'Contents', 'CHAPTER I. Down the Rabbit-Hole', 'CHAPTER II. The Pool of Tears', 'CHAPTER III. A Caucus-Race and a Long Tale']
+  130  ok   an old bookmark still leads to its page (5, 0.5385)
+  132  ok   a way back is there
+  137  back at (0, 0.0)
+  159  ok   a tap at the right edge goes on (3, 0.0) (3, 0.1)
+  161  ok   and at the left edge goes back (3, 0.0)
+  165  ok   a tap in the middle brings the bars
+  168  ok   and puts them away
+  174  ok   holding a word brings what can be done with it ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A', 'Close', 'Note', 'Read from here', 'Hear it']
+  177  ok   highlighted in green [{'at': 1798607678052, 'boxes': [], 'colour': 'green', 'from': {'at': 222, 'line': 1}, 'id': '7b676e66-0466-4da9-8c1d-8675140fc24e', 'name': 'CHAPTER II. The Pool of Tears', 'note': '', 'part': 3, 'text': 'she', 'to': {'at': 225, 'line': 1}}]
+  178  lit at (458, 919, 533, 978)
+  181  ok   a tap on it opens it again ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A', 'Close', 'Note']
+  200  BAD  its note is kept [{'at': 1798607678052, 'boxes': [], 'colour': 'green', 'from': {'at': 222, 'line': 1}, 'id': '7b676e66-0466-4da9-8c1d-8675140fc24e', 'name': 'CHAPTER II. The Pool of Tears', 'note': 'Look at this aga', 'part': 3, 'text': 'she', 'to': {'at': 225, 'line': 1}}]
+  208  BAD  and shown when it is touched
+  211  ok   another colour
+  220  ok   underlined ['pink', 'line']
+  235  meaning ['CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'forgot', 'Close', 'Verb', '1. simple past of forget', '2. past participle of forget']
+  239  BAD  back closes a panel, not the book
+  252  ok   bookmarked [{'at': 1798607748095, 'frac': 0.0, 'name': 'CHAPTER II. The Pool of Tears, 8%', 'part': 3, 'spot': {'at': 0, 'line': 0}, 'words': 'CHAPTER II. The Pool of Tears'}]
+  258  ok   and not
+  310  ok   found ['Find in this book', '22 places']
+  317  ok   and lit on its page (2, 0.0)
+  325  ok   nothing fell over
+  402  ok   the chapter holds (3, 0.0) (3, 0.0)
+  402  looks <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="looks">{"awake":true,"edges":true,"leads":true,"letters":"literata","light":-1.0,"margin":1,"page":"sepia","pictures":"white","ruler":true,"size":220,"spacing":3,"straight":true,"volume":false,"whole":true}</string>
+</map>
+  441  ok   along the book by the line (3, 0.0) (12, 0.6667)
+  447  ok   and back (3, 0.0)
+  457  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  466  ok   nothing fell over
+  466  Native Heap    13200    13152        0        0    17012    27384    20915     1897
+         Native Heap:    13152                          17012
+            Graphics:        0                              0
+           TOTAL PSS:    32487            TOTAL RSS:   165912      TOTAL SWAP (KB):        0
+  469  page errors 12-30 05:13:33.972  5178  5220 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:15:38.924  5009  5009 E chromium: [ERROR:aw_browser_terminator.cc(165)] Renderer process (5178) crash detected (code -1).
+12-30 05:15:44.963  5009  5009 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 05:15:45.809  6506  6523 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:15:45.809  6506  6523 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:17:17.597  6963  6963 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 05:17:18.406  7056  7091 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:17:18.406  7056  7091 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+  472  words by sight 12-30 05:15:29.829  1556  6422 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2526359260800+mlkit.ocr.common+vision.ocr,tflite_dynamite:2640104055100800+tflite_dynamite
+12-30 05:15:29.837  1556  6422 W ZappDownloader: No successful Zapp module downloads for requested modules [MlkitOcrCommon.optional:252635100800:permitMetered, VisionOcr.optional:252635100000:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered].
+12-30 05:15:29.837  1556  6422 I GmsDebugLogger: [30] [MlkitOcrCommon.optional:252635100800],[VisionOcr.optional:252635100000],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 05:17:41.762  1556  7204 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2526359260800+mlkit.ocr.common+vision.ocr,tflite_dynamite:2640104055100800+tflite_dynamite
+12-30 05:17:41.804  1556  7204 W ZappDownloader: No successful Zapp module downloads for requested modules [MlkitOcrCommon.optional:252635100800:permitMetered, VisionOcr.optional:252635100000:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered].
+12-30 05:17:41.804  1556  7204 I GmsDebugLogger: [30] [MlkitOcrCommon.optional:252635100800],[VisionOcr.optional:252635100000],[TfliteDynamiteDynamite.integ:264010405100800]
+  472  === BAD 3
+  472    - its note is kept [{'at': 1798607678052, 'boxes': [], 'colour': 'green', 'from': {'at': 222, 'line': 1}, 'id': '7b676e66-0466-4da9-8c1d-8675140fc24e', 'name': 'CHAPTER II. The Pool of Tears', 'note': 'Look at this aga', 'part': 3, 'text': 'she', 'to': {'at': 225, 'line': 1}}]
+  472    - and shown when it is touched
+  472    - back closes a panel, not the book
