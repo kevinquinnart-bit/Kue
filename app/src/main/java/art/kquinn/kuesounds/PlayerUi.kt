@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuesounds
 
 import android.widget.Toast
@@ -1504,7 +1504,7 @@ fun Ui.PlayerKit(
 
 /** One of the kit's signs: the drawn sign, yellow when it is doing something, and its word on one line under it. */
 @Composable
-private fun Ui.KitSign(
+internal fun Ui.KitSign(
     icon: String?,
     word: String,
     label: String,

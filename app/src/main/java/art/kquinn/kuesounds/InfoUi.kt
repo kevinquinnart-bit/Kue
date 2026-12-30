@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -82,6 +82,30 @@ internal fun Ui.SongInfo(t: Track, open: Boolean, onOpen: (Boolean) -> Unit) =
         Story.of(t.title, t.artist)
     }
 
+/** An Audible book over its cover: its details, then what it is about, from the book catalogues. */
+@Composable
+internal fun Ui.BookInfo(b: Audible.Book, open: Boolean, onOpen: (Boolean) -> Unit) =
+    InfoOver(
+        "The book",
+        b.title,
+        b.key,
+        open,
+        onOpen,
+        13,
+        {
+            buildList {
+                if (b.author.isNotBlank()) add("Author" to b.author)
+                b.year?.takeIf { it.isNotBlank() }?.let { add("Year" to it) }
+                if (b.done) add("Heard" to "Finished")
+                else if (b.share > 0f) add("Heard" to (b.share * 100).toInt().toString() + "%")
+                add("From" to "Audible")
+            }
+        },
+    ) {
+        val about = Audible.details(b).about.orEmpty()
+        Story.Answer(if (about.isBlank()) null else Story.Told("The book", b.title, about, ""), false)
+    }
+
 /** An album over its cover: its details, then its story. */
 @Composable
 internal fun Ui.AlbumInfoOver(al: Album, open: Boolean, onOpen: (Boolean) -> Unit) =
@@ -131,7 +155,7 @@ private fun Ui.InfoOver(
     onOpen: (Boolean) -> Unit,
     size: Int,
     facts: @Composable () -> List<Pair<String, String>>,
-    story: () -> Story.Answer,
+    story: suspend () -> Story.Answer,
 ) {
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
@@ -172,7 +196,7 @@ private fun Ui.InfoOver(
                         told != null -> {
                             Spacer(Modifier.height(4.dp))
                             Words(told.text, size, Color.White.copy(alpha = 0.92f))
-                            ReadMore(told, Bright.Accent)
+                            if (told.url.isNotEmpty()) ReadMore(told, Bright.Accent)
                         }
                         answer?.lost == true ->
                             Words("Couldn't reach Wikipedia for its story.", 13, Color.White.copy(alpha = 0.7f))

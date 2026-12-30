@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuesounds
 
 import android.speech.RecognizerIntent
@@ -296,6 +296,10 @@ sealed class Screen {
 
     /** Audible's audiobooks, played by Audible and worked from here. */
     data object AudiblePage : Screen()
+
+    data object AudiblePlayer : Screen()
+
+    data object AudibleCar : Screen()
 
     /** An ebook open for reading; [aloud]: start reading it aloud. */
     data class Reader(val id: String, val aloud: Boolean = false) : Screen()
@@ -884,7 +888,9 @@ object Ui {
                     is Screen.YouTubePlayer -> OnlineUi.YouTubePlayer(s.url, back, s.tries, s.name)
                     Screen.Books -> BookUi.Home(back, go)
                     is Screen.BookPage -> BookUi.Page(s.id, back, go)
-                    Screen.AudiblePage -> AudibleUi.Page(back)
+                    Screen.AudiblePage -> AudibleUi.Page(back, go)
+                    Screen.AudiblePlayer -> AudiblePlayer.Page(back, go)
+                    Screen.AudibleCar -> AudiblePlayer.Car(back)
                     is Screen.Reader -> BookUi.Reader(s.id, s.aloud, back)
                     Screen.Stats -> StatsUi.Page(back, go)
                     Screen.Mood -> MoodUi.Page(back, go)

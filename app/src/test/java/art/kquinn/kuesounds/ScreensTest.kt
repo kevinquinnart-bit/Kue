@@ -434,6 +434,9 @@ class ScreensTest : Pictures() {
                     SystemClock.elapsedRealtime(),
                     playing = playing,
                     can = can,
+                    chapters = (1L..9L).map { Audible.Chapter(it, "Chapter $it") },
+                    chapterId = 4,
+                    extras = listOf(Audible.Extra("clip", "Clip")),
                 ),
             at,
         )
@@ -444,6 +447,63 @@ class ScreensTest : Pictures() {
     fun audiblePlaying() {
         audible(Audible.Door.OPEN, playing = false)
         tapped("126-audible", listOf(Screen.Home, Screen.Books, Screen.AudiblePage), settleMs = 500)
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun audiblePlayer() {
+        audible(Audible.Door.OPEN, playing = false)
+        tapped("131-audible-player", listOf(Screen.Home, Screen.AudiblePlayer), settleMs = 500)
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun audibleSleepBox() {
+        audible(Audible.Door.OPEN, playing = false)
+        tapped("132-audible-sleep", listOf(Screen.Home, Screen.AudiblePlayer), "Sleep timer", settleMs = 500)
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun audibleMore() {
+        audible(Audible.Door.OPEN, playing = false)
+        tapped("133-audible-more", listOf(Screen.Home, Screen.AudiblePlayer), "More", settleMs = 500)
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun audibleMarks() {
+        audible(Audible.Door.OPEN, playing = false)
+        Audible.addMark(Audible.markHere()!!.copy(note = "The bit about the boat"))
+        tapped("134-audible-marks", listOf(Screen.Home, Screen.AudiblePlayer), "Bookmarks · 1", settleMs = 500)
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun audibleChapters() {
+        audible(Audible.Door.OPEN, playing = false)
+        tapped("135-audible-chapters", listOf(Screen.Home, Screen.AudiblePlayer), "Chapters", settleMs = 500)
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun audibleDetails() {
+        audible(Audible.Door.OPEN, playing = false)
+        tapped("136-audible-details", listOf(Screen.Home, Screen.AudiblePlayer), "About the book", settleMs = 500)
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun audibleCar() {
+        audible(Audible.Door.OPEN, playing = false)
+        tapped("137-audible-car", listOf(Screen.Home, Screen.AudiblePlayer), "Car mode", settleMs = 500)
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun bigAudiblePlayer() {
+        audible(Audible.Door.OPEN, playing = false)
+        tapped("138-big-audible-player", listOf(Screen.Home, Screen.AudiblePlayer), settleMs = 500)
     }
 
     @Config(qualifiers = "w360dp-h806dp-xhdpi")

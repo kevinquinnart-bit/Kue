@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.30.3
 package art.kquinn.kuesounds
 
 import android.annotation.SuppressLint
@@ -237,8 +237,8 @@ object BookUi {
         ) {
             if (going.isEmpty() && Audible.current() == null) Ui.Words("Nothing started yet. Pick a book from Library or Browse.", 15, K.Soft)
             for (b in going) BookRow(b, go, showPlay = true)
-            Audible.current()?.let { b -> AudibleUi.BookRow(b) { go(Screen.AudiblePage) } }
-            val markCount = Books.books.sumOf { Books.marksOf(it.id).size }
+            Audible.current()?.takeIf { !it.done }?.let { b -> AudibleUi.BookRow(b) { go(Screen.AudiblePlayer) } }
+            val markCount = Books.books.sumOf { Books.marksOf(it.id).size } + Audible.marks.size
             Front.LinkRow(
                 MoreIcons.BOOKMARK,
                 "My bookmarks",
@@ -246,16 +246,24 @@ object BookUi {
             ) {
                 showMarks = !showMarks
             }
-            if (showMarks) for (b in Books.books) for (m in Books.marksOf(b.id)) MarkRow(b, m, go)
+            if (showMarks) {
+                for (b in Books.books) for (m in Books.marksOf(b.id)) MarkRow(b, m, go)
+                for (m in Audible.marks) AudiblePlayer.MarkRow(m, named = true) { go(Screen.AudiblePlayer) }
+            }
             val done = Books.finishedBooks()
+            val doneThere = Audible.books.filter { it.done }
             Front.LinkRow(
                 MoreIcons.HISTORY,
                 "Finished",
-                if (done.isEmpty()) "None yet" else String.format("%,d", done.size),
+                if (done.isEmpty() && doneThere.isEmpty()) "None yet"
+                else String.format("%,d", done.size + doneThere.size),
             ) {
                 showDone = !showDone
             }
-            if (showDone) for (b in done) BookRow(b, go)
+            if (showDone) {
+                for (b in done) BookRow(b, go)
+                for (b in doneThere) AudibleUi.BookRow(b) { go(Screen.AudiblePlayer) }
+            }
             AudibleUi.Way { go(Screen.AudiblePage) }
             PickFromPhone(go)
             if (!Books.looking)
@@ -304,7 +312,7 @@ object BookUi {
                     Box(glides()) {
                         when (b) {
                             is Books.Book -> BookRow(b, go)
-                            is Audible.Book -> AudibleUi.BookRow(b) { go(Screen.AudiblePage) }
+                            is Audible.Book -> AudibleUi.BookRow(b) { go(Screen.AudiblePlayer) }
                         }
                     }
                 }

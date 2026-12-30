@@ -1,10 +1,11 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuesounds
 
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.browse.MediaBrowser
 import android.media.session.MediaController
@@ -18,6 +19,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
+import android.view.KeyEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,6 +27,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.google.gson.Gson
 import java.io.File
 import java.net.URLDecoder
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -51,7 +54,8 @@ object Audible {
 
     /**
      * One of its books. [id]: what Audible knows it by, "" when it hasn't said; [own]: from Audible's own list; [link]:
-     * its page at Audible; [share]: how much of it is heard; [at]: when it was last played from here.
+     * its page at Audible; [share]: how much of it is heard; [at]: when it was last played from here; [done]: marked as
+     * finished here. [about] and [year] come from the book catalogues, once [looked].
      */
     data class Book(
         val title: String,
@@ -62,9 +66,41 @@ object Audible {
         val cover: String = "",
         val share: Float = 0f,
         val at: Long = 0L,
+        val done: Boolean = false,
+        val looked: Boolean = false,
+        // Not in what older versions kept, so they can come back as nothing.
+        val about: String? = null,
+        val year: String? = null,
     ) {
         val key: String
             get() = Catalogue.compact(title)
+    }
+
+    /** A bookmark: the book's [key] and name, its chapter, how far into what Audible was counting, and a note. */
+    data class Mark(
+        val key: String,
+        val title: String,
+        val chapter: String = "",
+        val ms: Long = 0L,
+        val note: String = "",
+        val at: Long = 0L,
+    )
+
+    /** A chapter as Audible lists them; [id] is what it goes to it by. */
+    data class Chapter(val id: Long, val name: String)
+
+    /** Something more Audible's player offers, by its own name. */
+    data class Extra(val action: String, val name: String) {
+        val back: Boolean
+            get() = BACK.containsMatchIn("$action $name")
+
+        val on: Boolean
+            get() = !back && ON.containsMatchIn("$action $name")
+
+        private companion object {
+            val BACK = Regex("(?i)back|rewind|replay")
+            val ON = Regex("(?i)forward|ahead|advance")
+        }
     }
 
     /** What Audible is playing, or was. [atMs] is where it was at [seen] on the phone's clock; [can]: what it takes. */
@@ -79,6 +115,9 @@ object Audible {
         val playing: Boolean = false,
         val waiting: Boolean = false,
         val can: Long = 0L,
+        val chapters: List<Chapter> = emptyList(),
+        val chapterId: Long = -1L,
+        val extras: List<Extra> = emptyList(),
     ) {
         fun positionMs(clock: Long = SystemClock.elapsedRealtime()): Long {
             val on = if (playing && seen > 0) ((clock - seen) * speed).toLong().coerceAtLeast(0L) else 0L
@@ -101,6 +140,21 @@ object Audible {
         private set
 
     var door by mutableStateOf(Door.UNTRIED)
+        private set
+
+    var marks by mutableStateOf<List<Mark>>(emptyList())
+        private set
+
+    /** The book just asked for, until Audible has it on. */
+    var asked by mutableStateOf<Book?>(null)
+        private set
+
+    /** The speed it plays at, as last heard or asked for. */
+    var speed by mutableStateOf(1f)
+        private set
+
+    /** Whether Audible lets its speed be set from here: not known until it has been tried. */
+    var speedHere by mutableStateOf<Boolean?>(null)
         private set
 
     /** The book Audible was asked to play and didn't. */
@@ -126,7 +180,7 @@ object Audible {
     private var toldAt = 0L
     private val after = ArrayList<() -> Unit>()
 
-    private class Saved(val books: List<Book> = emptyList())
+    private class Saved(val books: List<Book>? = null, val marks: List<Mark>? = null)
 
     private fun file() = File(app.filesDir, "audible.json")
 
@@ -137,7 +191,12 @@ object Audible {
     fun init(context: Context) {
         if (::app.isInitialized) return
         app = context.applicationContext
-        runCatching { books = gson.fromJson(file().readText(), Saved::class.java).books.orEmpty() }
+        runCatching {
+            val s = gson.fromJson(file().readText(), Saved::class.java)
+            // A chapter once taken for a book is let go.
+            books = s.books.orEmpty().filter { it.own || it.link.isNotEmpty() || !CHAPTER.matches(it.title) }
+            marks = s.marks.orEmpty()
+        }
     }
 
     /** Whether Audible has been opened here once, so Books asks it for its books by itself from then on. */
@@ -169,7 +228,11 @@ object Audible {
     private fun keep(list: List<Book>) {
         if (list == books) return
         books = list
-        runCatching { file().writeText(gson.toJson(Saved(list))) }
+        save()
+    }
+
+    private fun save() {
+        runCatching { file().writeText(gson.toJson(Saved(books, marks))) }
     }
 
     /** Whether two names are one book's: the same, or one of them with its subtitle left off. */
@@ -208,24 +271,38 @@ object Audible {
 
     fun takeOff(b: Book) = keep(books.filter { it.key != b.key })
 
-    /** Covers for those without one, from the book catalogues the rest of Books asks. */
-    private fun findCovers() {
-        val bare = books.filter { it.cover.isEmpty() && it.key !in asked }
-        if (bare.isEmpty()) return
-        asked += bare.map { it.key }
-        behind.launch {
-            for (b in bare) {
-                val asked = Books.Book("audible:" + b.key, b.title, b.author, "audio", "", from = "Audible")
-                val found = runCatching { Books.lookUp(asked) }.getOrNull()?.cover.orEmpty()
-                if (found.isNotEmpty()) withContext(Dispatchers.Main) { cover(b.key, found) }
-            }
+    /** Finished with, or not after all. Kept here alone: Audible has its own. */
+    fun finish(b: Book, done: Boolean) = keep(books.map { if (it.key == b.key) it.copy(done = done) else it })
+
+    /** What the book catalogues say of [b]: what it is about, its year, and a cover or author it lacked. */
+    suspend fun details(b: Book): Book {
+        val have = books.firstOrNull { it.key == b.key } ?: b
+        if (have.looked) return have
+        val ask = Books.Book("audible:" + b.key, b.title, b.author, "audio", "", from = "Audible")
+        val found = runCatching { Books.lookUp(ask) }.getOrNull() ?: return have
+        val more = { it: Book ->
+            it.copy(
+                author = it.author.ifBlank { found.author },
+                cover = it.cover.ifEmpty { found.cover },
+                about = found.about,
+                year = found.year,
+                // Nothing found may only be no internet, so that is asked again another time.
+                looked = found.about.isNotBlank(),
+            )
         }
+        withContext(Dispatchers.Main) { keep(books.map { if (it.key == b.key) more(it) else it }) }
+        return more(have)
     }
 
-    private val asked = HashSet<String>()
+    /** Covers for those without one, from the book catalogues the rest of Books asks. */
+    private fun findCovers() {
+        val bare = books.filter { it.cover.isEmpty() && it.key !in coversAsked }
+        if (bare.isEmpty()) return
+        coversAsked += bare.map { it.key }
+        behind.launch { for (b in bare) details(b) }
+    }
 
-    private fun cover(key: String, cover: String) =
-        keep(books.map { if (it.key == key && it.cover.isEmpty()) it.copy(cover = cover) else it })
+    private val coversAsked = HashSet<String>()
 
     // Asking Audible for its books
 
@@ -277,7 +354,10 @@ object Audible {
 
     /** A chapter's name, which is no book's. */
     internal val CHAPTER =
-        Regex("(?i)\\s*(?:(?:chapter|part|track|section|disc)\\s*[\\divxlc]+\\b.*|(?:opening|closing|end) credits)\\s*")
+        Regex(
+            "(?i)\\s*(?:(?:chapter|part|track|section|disc)\\s*[\\divxlc]+\\b.*|" +
+                "\\d{1,3}[.:]\\s.*|(?:opening|closing|end) credits)\\s*"
+        )
 
     /** What a line under a book's name says of its author; "" when it says something else, such as the time left. */
     internal fun authorIn(line: String): String {
@@ -446,7 +526,13 @@ object Audible {
         heard = true
         read()
         val can = c.playbackState?.actions ?: 0L
-        note("its player is here, takes " + java.lang.Long.toHexString(can))
+        val names = c.metadata?.keySet().orEmpty().map { it.substringAfterLast('.') }.sorted()
+        note(
+            "its player is here, takes " + java.lang.Long.toHexString(can) +
+                "; says " + names.joinToString() +
+                "; lists " + c.queue.orEmpty().size +
+                "; offers " + c.playbackState?.customActions.orEmpty().joinToString { it.name }
+        )
     }
 
     private val watch =
@@ -454,6 +540,8 @@ object Audible {
             override fun onMetadataChanged(metadata: MediaMetadata?) = read()
 
             override fun onPlaybackStateChanged(state: PlaybackState?) = read()
+
+            override fun onQueueChanged(queue: MutableList<MediaSession.QueueItem>?) = read()
 
             override fun onSessionDestroyed() {
                 controller?.unregisterCallback(this)
@@ -463,11 +551,23 @@ object Audible {
             }
         }
 
-    /** A book's name, its author and the chapter, from the names a player gives, whichever way round it has them. */
-    internal fun named(title: String, album: String, artist: String, below: String): Triple<String, String, String> {
+    /**
+     * A book's name, its author and the chapter, from the names a player gives, whichever way round it has them. One of
+     * them that is a [known] book settles which is which.
+     */
+    internal fun named(
+        title: String,
+        album: String,
+        artist: String,
+        below: String,
+        known: (String) -> Boolean = { false },
+    ): Triple<String, String, String> {
         val author = authorIn(artist)
         val chapterFirst = CHAPTER.matches(title)
+        val others = if (known(title)) emptyList() else listOf(album, below, artist)
+        val sure = others.firstOrNull { it.isNotBlank() && known(it) }
         return when {
+            sure != null -> Triple(sure.trim(), if (sure == artist) "" else author, title.trim())
             album.isNotBlank() && !same(album, title) -> Triple(album.trim(), author, title.trim())
             chapterFirst && below.isNotBlank() && !CHAPTER.matches(below) -> Triple(below.trim(), author, title.trim())
             chapterFirst -> Triple("", author, title.trim())
@@ -491,14 +591,20 @@ object Audible {
                     MediaMetadata.METADATA_KEY_ALBUM_ARTIST,
                 ),
                 words(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE),
-            )
+            ) { name ->
+                books.any { (it.own || it.link.isNotEmpty()) && same(it.title, name) }
+            }
         val state = s?.state ?: PlaybackState.STATE_NONE
         val playing = state == PlaybackState.STATE_PLAYING
         if (title.isEmpty() && chapter.isEmpty()) {
             now = null
             return
         }
-        now =
+        val listed = c.queue.orEmpty().map { Chapter(it.queueId, it.description.title?.toString().orEmpty().trim()) }
+        // A list of its books, and not of this one's chapters.
+        val ofBooks = listed.count { l -> books.any { same(it.title, l.name) } } * 2 > listed.size
+        if (playing && s != null && s.playbackSpeed > 0f) speed = s.playbackSpeed
+        val n =
             Now(
                 title.ifEmpty { chapter },
                 author,
@@ -510,8 +616,15 @@ object Audible {
                 playing,
                 state == PlaybackState.STATE_BUFFERING || state == PlaybackState.STATE_CONNECTING,
                 s?.actions ?: 0L,
+                if (ofBooks || listed.size < 2) emptyList() else listed.filter { it.name.isNotEmpty() },
+                s?.activeQueueItemId ?: -1L,
+                s?.customActions.orEmpty().map { Extra(it.action, it.name.toString()) },
             )
+        now = n
         if (playing) stuck = null
+        asked?.let { if (same(it.title, n.title)) asked = null }
+        arrive(n)
+        AudibleSleep.heard(app, n)
         if (title.isEmpty()) return
         val picture =
             m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
@@ -530,6 +643,9 @@ object Audible {
         return if (n != null) books.firstOrNull { same(it.title, n.title) }
         else books.filter { it.at > 0 }.maxByOrNull { it.at }
     }
+
+    /** The book the player is about: the one asked for, or the one on, by the name Audible gives it if need be. */
+    fun shownBook(): Book? = asked ?: current() ?: now?.let { Book(it.title, it.author) }
 
     fun can(action: Long): Boolean = (now?.can ?: 0L) and action != 0L
 
@@ -552,7 +668,8 @@ object Audible {
     /** Whether it can be moved about in: to a place, or by Audible's own steps. */
     val moves: Boolean
         get() =
-            can(PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_FAST_FORWARD or PlaybackState.ACTION_REWIND)
+            can(PlaybackState.ACTION_SEEK_TO or PlaybackState.ACTION_FAST_FORWARD or PlaybackState.ACTION_REWIND) ||
+                now?.extras.orEmpty().any { it.back || it.on }
 
     /** On by [ms], or back when it is less than nothing. */
     fun skip(context: Context, ms: Long) {
@@ -560,9 +677,121 @@ object Audible {
         act(context) {
             when {
                 can(PlaybackState.ACTION_SEEK_TO) -> it.seekTo((n.positionMs() + ms).coerceAtLeast(0L))
-                ms > 0 -> it.fastForward()
-                else -> it.rewind()
+                else -> {
+                    val its = n.extras.firstOrNull { x -> if (ms > 0) x.on else x.back }
+                    if (its != null) it.sendCustomAction(its.action, null)
+                    else if (ms > 0) it.fastForward() else it.rewind()
+                }
             }
+        }
+    }
+
+    fun seek(context: Context, ms: Long) = act(context) { it.seekTo(ms.coerceAtLeast(0L)) }
+
+    fun chapter(context: Context, c: Chapter) = act(context) { it.skipToQueueItem(c.id) }
+
+    fun extra(context: Context, x: Extra) = act(context) { it.sendCustomAction(x.action, null) }
+
+    /** Asks Audible for another speed, and looks a moment later whether it took it. */
+    fun setSpeed(context: Context, to: Float) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            speedHere = false
+            return
+        }
+        speed = to
+        act(context) { it.setPlaybackSpeed(to) }
+        main.postDelayed(
+            {
+                // Paused, it says nothing of its speed.
+                val its = controller?.playbackState?.takeIf { it.state == PlaybackState.STATE_PLAYING }?.playbackSpeed
+                if (its != null) {
+                    speedHere = abs(its - to) < 0.02f
+                    speed = its
+                    note("asked for speed $to, plays at $its")
+                }
+            },
+            TAKES,
+        )
+    }
+
+    /** Pauses it now, whatever KueSounds knows of it: by its player, or with the pause button of a headset. */
+    fun pause(context: Context) {
+        val c = controller
+        if (c != null) return c.transportControls.pause()
+        if (Playing.isPlaying) return
+        val sound = context.getSystemService(AudioManager::class.java) ?: return
+        for (way in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP))
+            sound.dispatchMediaKeyEvent(KeyEvent(way, KeyEvent.KEYCODE_MEDIA_PAUSE))
+    }
+
+    // Bookmarks
+
+    fun marksOf(b: Book): List<Mark> = marks.filter { it.key == b.key }.sortedByDescending { it.at }
+
+    /** A bookmark where it is now, to be kept with [addMark]. */
+    fun markHere(): Mark? {
+        val n = now ?: return null
+        val b = current()
+        return Mark(
+            b?.key ?: Catalogue.compact(n.title),
+            b?.title ?: n.title,
+            n.chapter,
+            n.positionMs(),
+            at = System.currentTimeMillis(),
+        )
+    }
+
+    fun addMark(m: Mark) {
+        marks = marks + m
+        save()
+    }
+
+    fun removeMark(m: Mark) {
+        marks = marks - m
+        save()
+    }
+
+    private var going: Mark? = null
+    private var went = false
+    private var goingAt = 0L
+
+    /** Goes to a bookmark, its book and chapter put on first; false when Audible won't go to the chapter from here. */
+    fun goTo(context: Context, m: Mark): Boolean {
+        going = m
+        went = false
+        goingAt = SystemClock.elapsedRealtime()
+        val n = now
+        if (n == null || Catalogue.compact(n.title) != m.key && current()?.key != m.key) {
+            play(context, books.firstOrNull { it.key == m.key } ?: Book(m.title))
+            return true
+        }
+        if (n.chapter == m.chapter) {
+            going = null
+            seek(context, m.ms)
+            if (!n.playing) toggle(context)
+            return true
+        }
+        val c = n.chapters.firstOrNull { it.name == m.chapter }
+        went = true
+        if (c != null) chapter(context, c) else going = null
+        return c != null
+    }
+
+    /** Carries on to the bookmark being gone to, once its book is on, and then its chapter. */
+    private fun arrive(n: Now) {
+        val m = going ?: return
+        if (SystemClock.elapsedRealtime() - goingAt > WAITS) {
+            going = null
+            return
+        }
+        if (Catalogue.compact(n.title) != m.key && current()?.key != m.key) return
+        if (n.chapter == m.chapter) {
+            going = null
+            if (can(PlaybackState.ACTION_SEEK_TO)) controller?.transportControls?.seekTo(m.ms)
+        } else if (!went) {
+            went = true
+            val c = n.chapters.firstOrNull { it.name == m.chapter } ?: return
+            controller?.transportControls?.skipToQueueItem(c.id)
         }
     }
 
@@ -572,22 +801,31 @@ object Audible {
      */
     fun play(context: Context, b: Book) {
         stuck = null
+        asked = b
         Playing.pause()
         join(context) {
             val c = controller
             val n = now
             val t = c?.transportControls
             when {
-                t == null -> open(context, b)
+                t == null -> {
+                    asked = null
+                    open(context, b)
+                }
                 n != null && same(n.title, b.title) -> t.play()
                 b.id.isNotEmpty() && door == Door.OPEN -> t.playFromMediaId(b.id, null)
                 can(PlaybackState.ACTION_PLAY_FROM_SEARCH) -> t.playFromSearch((b.title + " " + b.author).trim(), null)
-                else -> open(context, b)
+                else -> {
+                    asked = null
+                    open(context, b)
+                }
             }
-            keep(books.map { if (it.key == b.key) it.copy(at = System.currentTimeMillis()) else it })
+            val at = System.currentTimeMillis()
+            keep(books.map { if (it.key == b.key) it.copy(at = at, done = false) else it })
             if (t != null)
                 main.postDelayed(
                     {
+                        asked = null
                         if (now?.playing != true && now?.waiting != true) {
                             stuck = b
                             note("a book asked for didn't start; takes " + java.lang.Long.toHexString(now?.can ?: 0L))
@@ -610,7 +848,7 @@ object Audible {
 
     private var pages = 0
 
-    /** A page that works Audible is up, or gone. A while after the last has gone it isn't kept awake, unless it plays. */
+    /** A page that works Audible is up, or gone. Once the last has gone it is left to rest, unless it plays. */
     fun shown(up: Boolean) {
         pages += if (up) 1 else -1
         main.removeCallbacks(rest)
@@ -698,6 +936,8 @@ object Audible {
     private const val HOW_HEARD = "android.media.extra.PLAYBACK_STATUS"
     private const val ANSWER = 10_000L
     private const val STARTS = 8_000L
+    private const val TAKES = 2_500L
+    private const val WAITS = 20_000L
     private const val AGAIN = 120_000L
     private const val REST = 30_000L
     private const val MINUTE = 60_000L
@@ -710,6 +950,10 @@ object Audible {
         toldAt = 0L
         after.clear()
         books = list
+        marks = emptyList()
+        asked = null
+        stuck = null
+        speed = playing?.speed ?: 1f
         now = playing
         door = at
         heard = playing != null

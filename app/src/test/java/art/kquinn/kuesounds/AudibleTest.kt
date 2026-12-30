@@ -1,6 +1,7 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuesounds
 
+import android.app.AlarmManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -14,6 +15,7 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Bundle
 import android.os.Looper
+import android.os.SystemClock
 import android.service.media.MediaBrowserService
 import androidx.test.core.app.ApplicationProvider
 import java.util.concurrent.TimeUnit
@@ -138,6 +140,96 @@ class AudibleTest {
         assertEquals(14_000, n.positionMs(3_000))
         assertEquals(60_000, n.positionMs(900_000))
         assertEquals(10_000, n.copy(playing = false).positionMs(3_000))
+    }
+
+    @Test
+    fun aBookItHasSettlesWhichNameIsWhich() {
+        val has = { name: String -> name == "The Untethered Soul" }
+        val it = Triple("The Untethered Soul", "", "the voice inside your head")
+        assertEquals(it, Audible.named("the voice inside your head", "", "The Untethered Soul", "", has))
+        assertEquals(it, Audible.named("the voice inside your head", "", "", "The Untethered Soul", has))
+        // A chapter by number, as Audible shows them.
+        assertTrue(Audible.CHAPTER.matches("1. the voice inside your head"))
+        assertFalse(Audible.CHAPTER.matches("1984"))
+        assertFalse(Audible.CHAPTER.matches("2001: A Space Odyssey".replace(":", "")))
+    }
+
+    @Test
+    fun whatAnOlderVersionKeptIsRead() {
+        val old = """{"books":[{"title":"Rinsed","author":"Geoff White","id":"B1","own":true,"link":"","cover":"",
+            "share":0.4,"at":5}]}"""
+        val b = com.google.gson.Gson().fromJson(old, Kept::class.java).books.single()
+        assertEquals("Rinsed", b.title)
+        assertFalse(b.done || b.looked)
+        assertNull(b.about)
+        assertEquals(b, Audible.with(listOf(b), b).single())
+    }
+
+    private class Kept(val books: List<Audible.Book>)
+
+    private val one =
+        Audible.Now("Rinsed", chapter = "Chapter 4", lengthMs = 600_000, atMs = 500_000, seen = 1, speed = 2f)
+
+    @Test
+    fun sleepPausesAtItsTime() {
+        val alarms = shadowOf(c.getSystemService(AlarmManager::class.java))
+        AudibleSleep.after(c, 15)
+        assertTrue(AudibleSleep.on)
+        assertEquals("15 min", AudibleSleep.words)
+        assertEquals(AudibleSleep.at, alarms.scheduledAlarms.single().triggerAtTime)
+        AudibleSleep.after(c, 0)
+        assertFalse(AudibleSleep.on)
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
+
+    @Test
+    fun sleepAtTheChaptersEnd() {
+        val alarms = shadowOf(c.getSystemService(AlarmManager::class.java))
+        // 100 seconds left at twice the speed.
+        assertEquals(1_000L + 50_000 - 400, AudibleSleep.endsAt(one, 1_000L))
+        assertEquals(0L, AudibleSleep.endsAt(one.copy(lengthMs = 0), 1_000L))
+        Audible.forPictures(emptyList(), one, Audible.Door.OPEN)
+        AudibleSleep.atChapterEnd(c)
+        assertTrue(AudibleSleep.on)
+        // Paused, so nothing to wait for; playing on, so there is; in the next chapter, so it is over.
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+        AudibleSleep.heard(c, one.copy(playing = true, seen = SystemClock.elapsedRealtime()))
+        assertEquals(1, alarms.scheduledAlarms.size)
+        AudibleSleep.heard(c, one.copy(chapter = "Chapter 5", playing = true))
+        assertFalse(AudibleSleep.on)
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
+
+    @Test
+    fun bookmarksAreKeptWithTheirBook() {
+        val b = Audible.Book("Rinsed", id = "B1", own = true)
+        Audible.forPictures(listOf(b), one, Audible.Door.OPEN)
+        val m = Audible.markHere()!!.copy(note = "The bit about the bank")
+        assertEquals("Chapter 4" to 500_000L, m.chapter to m.ms)
+        Audible.addMark(m)
+        assertEquals(listOf(m), Audible.marksOf(b))
+        // Another chapter, and Audible hasn't said how to get there.
+        assertFalse(Audible.goTo(c, m.copy(chapter = "Chapter 9")))
+        Audible.removeMark(m)
+        assertTrue(Audible.marksOf(b).isEmpty())
+    }
+
+    @Test
+    fun finishedLeavesContinue() {
+        val b = Audible.Book("Rinsed", id = "B1", own = true, at = 5)
+        Audible.forPictures(listOf(b), null, Audible.Door.OPEN)
+        Audible.finish(b, true)
+        assertTrue(Audible.books.single().done)
+        Audible.finish(b, false)
+        assertFalse(Audible.books.single().done)
+    }
+
+    @Test
+    fun itsOwnStepsAreTold() {
+        assertTrue(Audible.Extra("JUMP_BACK_30", "Back 30 seconds").back)
+        assertTrue(Audible.Extra("x", "Jump forward").on)
+        val clip = Audible.Extra("ADD_CLIP", "Clip")
+        assertFalse(clip.back || clip.on)
     }
 
     // With a stand-in for the Audible app

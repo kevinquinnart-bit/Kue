@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2026.12.30
 package art.kquinn.kuesounds
 
 import android.content.ClipData
@@ -819,7 +819,7 @@ object PodUi {
     }
 
     /** Share: three rounds joined by lines, drawn. */
-    private const val SHARE =
+    internal const val SHARE =
         "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4"
 
     /** A globe, for a show's website, and two links joined, for its feed address: drawn. */

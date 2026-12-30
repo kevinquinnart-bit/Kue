@@ -1,7 +1,6 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuesounds
 
-import android.media.session.PlaybackState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,12 +17,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,22 +34,22 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import art.kquinn.kuesounds.KueMotion.glides
 import art.kquinn.kuesounds.KueSettings.surface
-import kotlinx.coroutines.delay
 
 /** Audible's audiobooks in Books: the list, and Audible's player worked from here. */
 object AudibleUi {
+    /**
+     * What every page that works Audible does: it is asked in again each time the page is come back to, from Android's
+     * page or from Audible itself, and left to rest once the page has gone. Answers whether Android allows it.
+     */
     @Composable
-    fun Page(back: () -> Unit) {
+    internal fun attend(): Boolean {
         val context = LocalContext.current
         var allowed by remember { mutableStateOf(Audible.allowed(context)) }
-        var here by remember { mutableStateOf(Audible.here(context)) }
-        // Asked again each time the page is come back to: from Android's page, or from Audible itself.
         val owner = LocalLifecycleOwner.current
         DisposableEffect(owner) {
             val watch = LifecycleEventObserver { _, e ->
                 if (e == Lifecycle.Event.ON_RESUME) {
                     allowed = Audible.allowed(context)
-                    here = Audible.here(context)
                     Audible.join(context)
                 }
             }
@@ -63,6 +60,14 @@ object AudibleUi {
                 Audible.shown(false)
             }
         }
+        return allowed
+    }
+
+    @Composable
+    fun Page(back: () -> Unit, go: (Screen) -> Unit) {
+        val context = LocalContext.current
+        val allowed = attend()
+        val here = Audible.here(context)
         val list = Audible.books.sortedBy { Library.sortName(it.title) }
         Column(Modifier.fillMaxSize()) {
             Ui.PageTop("Audible", if (list.isEmpty()) "" else count(list.size), back)
@@ -71,16 +76,10 @@ object AudibleUi {
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Audible.now?.let { n -> item(key = "now") { Player(n) } }
-                Audible.stuck?.let { b ->
-                    item(key = "stuck") {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Ui.Words("Audible didn't start " + b.title + ".", 15, K.Accent)
-                            Ui.Button("Start it in Audible", icon = MoreIcons.HEADPHONES) { Audible.open(context, b) }
-                        }
-                    }
-                }
-                if (here && Audible.door == Audible.Door.SHUT && !allowed) item(key = "allow") { Allow() }
+                Audible.now?.let { n -> item(key = "now") { Now(n) { go(Screen.AudiblePlayer) } } }
+                Audible.stuck?.let { b -> item(key = "stuck") { Stuck(b) } }
+                if (here && Audible.door == Audible.Door.SHUT && !allowed && !Audible.heard)
+                    item(key = "allow") { Allow() }
                 if (list.isEmpty())
                     item(key = "empty") {
                         Ui.Words(
@@ -96,7 +95,7 @@ object AudibleUi {
                             modifier = Modifier.padding(vertical = 8.dp),
                         )
                     }
-                items(list, key = { it.key }) { b -> Box(glides()) { BookRow(b) } }
+                items(list, key = { it.key }) { b -> Box(glides()) { BookRow(b) { go(Screen.AudiblePlayer) } } }
                 item(key = "open") {
                     Front.LinkRow(MoreIcons.HEADPHONES, if (here) "Open Audible" else "Get Audible on Google Play") {
                         Audible.open(context)
@@ -106,9 +105,19 @@ object AudibleUi {
         }
     }
 
+    /** A book Audible was asked for and didn't start, with the way to start it there. */
+    @Composable
+    internal fun Stuck(b: Audible.Book) {
+        val context = LocalContext.current
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Ui.Words("Audible didn't start " + b.title + ".", 15, K.Accent)
+            Ui.Button("Start it in Audible", icon = MoreIcons.HEADPHONES) { Audible.open(context, b) }
+        }
+    }
+
     /** The one switch Android wants before KueSounds may press Audible's buttons. */
     @Composable
-    private fun Allow() {
+    internal fun Allow() {
         val context = LocalContext.current
         Column(
             Modifier.fillMaxWidth().surface(Ui.look, fill = K.Raised).padding(16.dp),
@@ -125,74 +134,40 @@ object AudibleUi {
         }
     }
 
-    /** What Audible is playing: its cover, how far it has got, and its buttons. */
+    /** What Audible is playing, over its books: a tap opens the player. */
     @Composable
-    private fun Player(n: Audible.Now) {
+    private fun Now(n: Audible.Now, open: () -> Unit) {
         val context = LocalContext.current
-        val at by
-            produceState(n.positionMs(), n) {
-                while (n.playing) {
-                    value = n.positionMs()
-                    delay(500)
-                }
-                value = n.positionMs()
-            }
+        val at = AudiblePlayer.where(n)
         Column(
-            Modifier.fillMaxWidth().surface(Ui.look, fill = K.Raised).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth()
+                .surface(Ui.look, fill = K.Raised)
+                .clickable(onClickLabel = "Open the player", onClick = open)
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Cover(Audible.current(), 96.dp)
+                Cover(Audible.current(), 72.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Ui.Words(n.title, 17, bold = true)
-                    if (n.author.isNotEmpty()) Ui.Words(n.author, 13, K.Soft)
                     if (n.chapter.isNotEmpty()) Ui.Words(n.chapter, 13, K.KueBlue)
+                    else if (n.author.isNotEmpty()) Ui.Words(n.author, 13, K.Soft)
+                }
+                Box(
+                    Modifier.size(56.dp).clip(CircleShape).clickable(
+                        onClickLabel = if (n.playing) "Pause" else "Play"
+                    ) {
+                        Audible.toggle(context)
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Sign(if (n.playing) Glyph.PAUSE else Glyph.PLAY, 36.dp, K.Accent)
                 }
             }
-            if (n.lengthMs > 0) {
-                ProgressLine(at.toFloat() / n.lengthMs, track = K.Panel)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Ui.Words(Library.clock(at), 12, K.Soft)
-                    Ui.Words(Library.clock(n.lengthMs), 12, K.Soft)
-                }
-            }
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (Audible.can(PlaybackState.ACTION_SKIP_TO_PREVIOUS))
-                    Round("Previous chapter", 48.dp, { Audible.previous(context) }) {
-                        Sign(Glyph.PREVIOUS, 22.dp, K.Ink)
-                    }
-                if (Audible.moves)
-                    Round("Back 30 seconds", 56.dp, { Audible.skip(context, -30_000) }) {
-                        Ui.Words("−30", 17, bold = true)
-                    }
-                Round(if (n.playing) "Pause" else "Play", 72.dp, { Audible.toggle(context) }) {
-                    if (n.waiting)
-                        CircularProgressIndicator(color = K.Accent, strokeWidth = 3.dp, modifier = Modifier.size(34.dp))
-                    else Sign(if (n.playing) Glyph.PAUSE else Glyph.PLAY, 44.dp, K.Accent)
-                }
-                if (Audible.moves)
-                    Round("On 30 seconds", 56.dp, { Audible.skip(context, 30_000) }) {
-                        Ui.Words("+30", 17, bold = true)
-                    }
-                if (Audible.can(PlaybackState.ACTION_SKIP_TO_NEXT))
-                    Round("Next chapter", 48.dp, { Audible.next(context) }) { Sign(Glyph.NEXT, 22.dp, K.Ink) }
-            }
+            if (n.lengthMs > 0) ProgressLine(at.toFloat() / n.lengthMs, track = K.Panel)
         }
     }
-
-    @Composable
-    private fun Round(does: String, size: Dp, onClick: () -> Unit, sign: @Composable () -> Unit) =
-        Box(
-            Modifier.size(size).clip(CircleShape).clickable(onClickLabel = does, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            sign()
-        }
 
     @Composable
     private fun Cover(b: Audible.Book?, size: Dp) =
@@ -204,8 +179,9 @@ object AudibleUi {
         val context = LocalContext.current
         val mine = Audible.now?.let { Audible.same(it.title, b.title) } == true
         val playing = mine && Audible.now?.playing == true
+        // The one playing opens the player; its own sign pauses it.
         val tap = {
-            if (playing) Audible.toggle(context) else Audible.play(context, b)
+            if (!playing) Audible.play(context, b)
             onPlay()
         }
         val opens = Motion.SwipeAct("Open in Audible", MoreIcons.HEADPHONES, K.KueBlue) { Audible.open(context, b) }
@@ -217,7 +193,7 @@ object AudibleUi {
             Row(
                 Modifier.fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClickLabel = (if (playing) "Pause " else "Play ") + b.title, onClick = tap)
+                    .clickable(onClickLabel = (if (playing) "Open " else "Play ") + b.title, onClick = tap)
                     .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -226,11 +202,16 @@ object AudibleUi {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Ui.Words(b.title, 15, bold = true)
                     if (b.author.isNotEmpty()) Ui.Words(b.author, 12, K.Soft)
-                    Ui.Words("From Audible", 12, K.Soft)
-                    if (b.share > 0f) Front.Progress(b.share)
+                    Ui.Words(if (b.done) "Finished · From Audible" else "From Audible", 12, K.Soft)
+                    if (b.share > 0f && !b.done) Front.Progress(b.share)
                 }
                 Spacer(Modifier.width(8.dp))
-                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(44.dp).clip(CircleShape).clickable(onClickLabel = if (playing) "Pause" else "Play") {
+                        if (playing) Audible.toggle(context) else Audible.play(context, b)
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
                     Sign(if (playing) Glyph.PAUSE else Glyph.PLAY, 28.dp, if (mine) K.Accent else K.Ink)
                 }
             }
