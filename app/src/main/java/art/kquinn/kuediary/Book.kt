@@ -1,4 +1,4 @@
-// v2026.12.27.5
+// v2026.12.30
 package art.kquinn.kuediary
 
 import android.content.Context
@@ -19,7 +19,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
-/** The diary as a book: its leather, the hand it is written in, and whether it is shut. */
+/** The diary as a book: its leather, whose name is on it, the hand it is written in, and whether it is shut. */
 object Book {
     /**
      * A leather: the [dye] its grain is drawn in, the [lace] that ties it and the [thread] it is sewn with. [pale]: how
@@ -49,6 +49,17 @@ object Book {
         private set
 
     var leather by mutableIntStateOf(0)
+        private set
+
+    /** The person's name or initials, stamped on the cover; empty for none. */
+    var name by mutableStateOf("")
+        private set
+
+    /** The most letters there is room for in it. */
+    const val LONGEST = 40
+
+    /** Not asked for a name yet: the front page asks once. */
+    var askName by mutableStateOf(false)
         private set
 
     /** Which of [THEMES]. */
@@ -88,6 +99,8 @@ object Book {
         val p = prefs()
         covered = p.getBoolean("covered", true)
         leather = p.getInt("leather", 0).coerceIn(LEATHERS.indices)
+        name = p.getString("name", "").orEmpty()
+        askName = !p.contains("name")
         theme = p.getInt("theme", 0).coerceIn(THEMES.indices)
         hand = p.getBoolean("hand", false)
         opened = p.getInt("opened", 0)
@@ -104,6 +117,13 @@ object Book {
         prefs().edit().putInt("leather", leather).apply()
     }
 
+    /** The name for the cover; empty for none, and then it isn't asked for again. */
+    fun chooseName(to: String) {
+        name = to.take(LONGEST)
+        askName = false
+        prefs().edit().putString("name", name).apply()
+    }
+
     fun chooseTheme(to: Int) {
         theme = to.coerceIn(THEMES.indices)
         prefs().edit().putInt("theme", theme).apply()
@@ -114,8 +134,18 @@ object Book {
         prefs().edit().putBoolean("hand", on).apply()
     }
 
+    /** Shut from inside, so the cover is seen to turn back over and tie itself. */
+    var closing = false
+        private set
+
+    fun close() {
+        closing = true
+        shut = covered
+    }
+
     /** Opened from its cover. */
     fun open() {
+        closing = false
         shut = false
         if (opened < HINTS) {
             opened++
@@ -125,11 +155,13 @@ object Book {
 
     /** Opened from its icon or from KuePhone: always by its cover. */
     fun opening() {
+        closing = false
         shut = covered
     }
 
     /** Handed something to put in, such as an invite: straight to it. */
     fun straightIn() {
+        closing = false
         shut = false
         leftAt = 0L
     }

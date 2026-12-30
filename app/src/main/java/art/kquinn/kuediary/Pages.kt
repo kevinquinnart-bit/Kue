@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.30
 package art.kquinn.kuediary
 
 import android.app.DatePickerDialog
@@ -234,6 +234,8 @@ object DiaryPage {
                                 )
                             }
                         }
+                        // One thing at a time: the name is asked for once the others are done.
+                        if (allowed && events.isNotEmpty() && Book.covered && Book.askName) Cover.Whose()
                         Month(ym, day, events, onMonth = { Diary.month = it }, onPick = { Diary.picked = it })
                     }
                     // What is left of the screen, and never less than two entries' worth: then the page itself scrolls.

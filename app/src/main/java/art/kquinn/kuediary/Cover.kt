@@ -1,4 +1,4 @@
-// v2026.12.27.5
+// v2026.12.30
 package art.kquinn.kuediary
 
 import android.app.Activity
@@ -19,10 +19,18 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +51,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -58,6 +67,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
@@ -71,19 +82,25 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import art.kquinn.kuediary.KueSettings.field
 import java.time.LocalDate
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /**
- * The front of the diary: grained leather, sewn round its edge, stamped in gold and tied with a lace. A tap, or a pull
- * on the lace, unties it, and the cover turns over to the left with the pages under it.
+ * The front of the diary: grained leather, sewn round its edge, stamped in gold with whose it is, and tied with a lace.
+ * A tap, or a swipe any way, unties it, and the cover turns over to the left with the pages under it.
  */
 object Cover {
     private val GOLD = listOf(Color(0xFFF7E3A1), Color(0xFFD9A93F), Color(0xFFFBEFC0), Color(0xFFB9862B))
@@ -104,16 +121,20 @@ object Cover {
         val feel = LocalHapticFeedback.current
         val activity = LocalContext.current as? Activity
         // How far open: the lace first, then the cover.
-        val at = remember { Animatable(0f) }
+        val at = remember { Animatable(if (Book.closing) 1f else 0f) }
         val open: () -> Unit = {
             scope.launch {
                 at.animateTo(1f, Motion.opening(at.value))
                 Book.open()
             }
         }
+        val tie: () -> Unit = { scope.launch { at.animateTo(0f, Motion.opening(at.value)) } }
+        val band = with(LocalDensity.current) { BAND.toPx() }
+        LaunchedEffect(Unit) { if (at.value > 0f) at.animateTo(0f, Motion.opening(0f)) }
         // The knot is felt as it gives.
         LaunchedEffect(Unit) {
             snapshotFlow { at.value > Motion.LACE * 0.6f }
+                .drop(1)
                 .collect { if (it) feel.performHapticFeedback(HapticFeedbackType.LongPress) }
         }
         BackHandler { activity?.moveTaskToBack(true) }
@@ -129,20 +150,29 @@ object Cover {
                 }
                 .pointerInput(Unit) { detectTapGestures { open() } }
                 .pointerInput(Unit) {
-                    var gone = 0f
+                    var from = 0f
+                    var moved = Offset.Zero
+                    var most = 0f
                     detectDragGestures(
-                        onDragStart = { gone = at.value * size.width },
-                        onDragEnd = {
-                            if (at.value > 0.16f) open()
-                            else scope.launch { at.animateTo(0f, Motion.opening(at.value)) }
+                        onDragStart = {
+                            from = at.value
+                            moved = Offset.Zero
+                            most = 0f
                         },
-                        onDragCancel = { scope.launch { at.animateTo(0f, Motion.opening(at.value)) } },
+                        // Any way will do, however short; one brought back again wasn't meant.
+                        onDragEnd = { if (moved.getDistance() * 2f >= most) open() else tie() },
+                        onDragCancel = tie,
                     ) { change, by ->
                         change.consume()
-                        // Down or to the left: the way a lace is pulled, and the way a cover turns.
-                        gone += by.y - by.x
-                        scope.launch { at.snapTo((gone / (size.width * 1.4f)).coerceIn(0f, 0.98f)) }
+                        moved += by
+                        val far = moved.getDistance()
+                        most = maxOf(most, far)
+                        scope.launch { at.snapTo((from + far / (size.width * 1.4f)).coerceIn(0f, 0.98f)) }
                     }
+                }
+                // From the very edge a swipe is Android's Back. About the lace, where a thumb is, it opens the diary.
+                .systemGestureExclusion {
+                    Rect(Offset(0f, it.size.height * KNOT - band / 2f), Size(it.size.width.toFloat(), band))
                 }
         ) {
             // The page lies in the cover's shadow until it is out of the way.
@@ -202,30 +232,33 @@ object Cover {
 
     private val EDGE = 6.dp
 
+    /** How much of the screen's edge Android lets an app have for its own swipes. */
+    private val BAND = 200.dp
+
     @Composable
     private fun Board(untied: () -> Float) {
         val leather = Book.LEATHERS[Book.leather]
         val grain = ImageBitmap.imageResource(R.drawable.leather)
-        val mark = painterResource(R.drawable.kue_foil)
         val word = painterResource(R.drawable.kue_word)
         val measure = rememberTextMeasurer()
-        val year =
-            remember(measure) {
-                measure.measure(
-                    LocalDate.now().year.toString(),
-                    TextStyle(fontFamily = K.Poppins, fontWeight = FontWeight.Bold, fontSize = 24.sp),
-                )
+        val year = remember(measure) { measure.measure(LocalDate.now().year.toString(), gilt(24)) }
+        val name = Book.name.trim()
+        // On one line, and on two for when one is too long.
+        val whose =
+            remember(measure, name) {
+                val size = gilt(if (initials(name)) 72 else 40)
+                listOfNotNull(name.ifEmpty { null }, halves(name)).map { measure.measure(it, size) }
             }
         // The leather stays still while the lace moves, so it is drawn once.
         Canvas(Modifier.fillMaxSize().graphicsLayer {}) {
             val board = Size(size.width - EDGE.toPx(), size.height - EDGE.toPx())
             hide(board, grain, leather)
-            title(board, mark, word, year)
+            title(board, whose, word, year)
         }
         Canvas(Modifier.fillMaxSize().clipToBounds()) { lace(untied(), leather.lace) }
         if (Book.opened < Book.HINTS && LocalConfiguration.current.screenHeightDp > 480)
             Box(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = 34.dp), Alignment.BottomCenter) {
-                Words("Pull the lace", 17, leather.thread)
+                Words("Tap or swipe to open", 17, leather.thread)
             }
     }
 
@@ -334,29 +367,61 @@ object Cover {
     /** How far down the cover the lace is tied. */
     private const val KNOT = 0.66f
 
-    /** The K, the word and the year, stamped in gold. */
-    private fun DrawScope.title(board: Size, mark: Painter, word: Painter, year: TextLayoutResult) {
+    /** Lettering stamped in gold. */
+    private fun gilt(size: Int) =
+        TextStyle(
+            fontFamily = K.Poppins,
+            fontWeight = FontWeight.Bold,
+            fontSize = size.sp,
+            lineHeight = (size * 1.15f).sp,
+            textAlign = TextAlign.Center,
+        )
+
+    /** Whether [name] is only initials, which are stamped larger: "KQ", "K.Q." or "K & Q". */
+    internal fun initials(name: String): Boolean = name.count { it.isLetterOrDigit() } <= 3
+
+    /** [name] on two lines, as near the same length as its words allow; null when it is one word. */
+    internal fun halves(name: String): String? =
+        name.indices
+            .filter { name[it] == ' ' }
+            .minByOrNull { abs(it * 2 - name.length) }
+            ?.let { name.take(it).trim() + "\n" + name.drop(it).trim() }
+
+    /** Whose it is, the word and the year, stamped in gold one under another. */
+    private fun DrawScope.title(board: Size, whose: List<TextLayoutResult>, word: Painter, year: TextLayoutResult) {
         val middle = SPINE.toPx() + (board.width - SPINE.toPx()) / 2f
+        // The name goes between the stitches: on one line if it is nearly small enough, or on two, and then to fit.
+        val across = board.width - SPINE.toPx() - 72.dp.toPx()
+        val name = whose.firstOrNull { it.size.width * 0.8f <= across } ?: whose.lastOrNull()
+        val small = if (name == null) 1f else (across / name.size.width).coerceAtMost(1f)
+        // From the tops of its capitals to the foot of its last line.
+        val head = if (name == null) 0f else name.firstBaseline - CAPITAL * name.layoutInput.style.fontSize.toPx()
+        val above = if (name == null) 0f else (name.lastBaseline - head) * small + 16.dp.toPx()
+        val w = Size(56.dp.toPx() * 1.95f, 56.dp.toPx())
+        val whole = above + w.height + 2.dp.toPx() + year.size.height
         // Above the bow, and smaller where there is little room, as on a phone on its side.
         val least = 32.dp.toPx()
         val room = size.height * KNOT - 98.dp.toPx() - least
-        val whole = 78.dp.toPx() + 12.dp.toPx() + 56.dp.toPx() + 2.dp.toPx() + year.size.height
         val fit = (room / whole).coerceIn(0.4f, 1f)
-        val top = (least + room - whole * fit).coerceIn(least, maxOf(least, board.height * 0.2f))
-        translate(middle, top) { scale(fit, Offset.Zero) { letters(mark, word, year) } }
+        val top = (board.height * 0.3f - whole * fit / 2f).coerceIn(least, maxOf(least, least + room - whole * fit))
+        translate(middle, top) {
+            scale(fit, Offset.Zero) {
+                if (name != null)
+                    scale(small, Offset.Zero) {
+                        val n = Size(name.size.width.toFloat(), name.size.height.toFloat())
+                        stamp(Rect(Offset(-n.width / 2f, -head), n)) { drawText(name, it) }
+                    }
+                stamp(Rect(Offset(-w.width / 2f, above), w)) {
+                    with(word) { draw(w, colorFilter = ColorFilter.tint(it)) }
+                }
+                val y = Size(year.size.width.toFloat(), year.size.height.toFloat())
+                stamp(Rect(Offset(-y.width / 2f, above + w.height + 2.dp.toPx()), y)) { drawText(year, it) }
+            }
+        }
     }
 
-    /** The lettering, one under another about the middle, from the top. */
-    private fun DrawScope.letters(mark: Painter, word: Painter, year: TextLayoutResult) {
-        val k = Size(78.dp.toPx(), 78.dp.toPx())
-        stamp(Rect(Offset(-k.width / 2f, 0f), k)) { with(mark) { draw(k, colorFilter = ColorFilter.tint(it)) } }
-        val w = Size(56.dp.toPx() * 1.95f, 56.dp.toPx())
-        stamp(Rect(Offset(-w.width / 2f, k.height + 12.dp.toPx()), w)) {
-            with(word) { draw(w, colorFilter = ColorFilter.tint(it)) }
-        }
-        val y = Size(year.size.width.toFloat(), year.size.height.toFloat())
-        stamp(Rect(Offset(-y.width / 2f, k.height + w.height + 14.dp.toPx()), y)) { drawText(year, it) }
-    }
+    /** How tall a capital is in the lettering, of its size. */
+    private const val CAPITAL = 0.705f
 
     /** Pressed in and gilded: the far side of the dent dark, the near side light, gold in between. */
     private fun DrawScope.stamp(at: Rect, draw: DrawScope.(Color) -> Unit) {
@@ -422,6 +487,52 @@ object Cover {
                     }
                 }
             }
+        }
+    }
+
+    /** Where the name for the cover is typed. */
+    @Composable
+    fun Name(value: String, onDone: () -> Unit = {}, onChange: (String) -> Unit) {
+        val focus = LocalFocusManager.current
+        Row(Modifier.field(K.look, KueSettings.FIELD_ROW), verticalAlignment = Alignment.CenterVertically) {
+            BasicTextField(
+                value = value,
+                onValueChange = { onChange(it.take(Book.LONGEST)) },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                textStyle = TextStyle(color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins),
+                cursorBrush = SolidColor(K.Accent),
+                keyboardOptions =
+                    KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                keyboardActions =
+                    KeyboardActions {
+                        focus.clearFocus()
+                        onDone()
+                    },
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) Words("Name or initials", 15, K.Soft)
+                        inner()
+                    }
+                },
+            )
+            if (value.isNotEmpty()) KueSettings.Clear(K.look) { onChange("") }
+        }
+    }
+
+    /** Asked once, on the front page: whose diary it is. Given, the book shuts to show it. */
+    @Composable
+    fun Whose() {
+        var typed by rememberSaveable { mutableStateOf("") }
+        KueUpdate.Typing(typed)
+        val done = {
+            Book.chooseName(typed.trim())
+            if (Book.name.isNotEmpty()) Book.close()
+        }
+        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Words("Put your name on the cover.", 13, K.Soft)
+            Name(typed, { if (typed.isNotBlank()) done() }) { typed = it }
+            if (typed.isBlank()) Button("Not now", onClick = done) else Button("Done", main = true, onClick = done)
         }
     }
 

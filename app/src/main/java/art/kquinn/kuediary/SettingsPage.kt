@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.30
 package art.kquinn.kuediary
 
 import android.Manifest
@@ -48,6 +48,7 @@ object SettingsPage {
             KueSettings.Place("look", "Look and feel", null, "Text size"),
             KueSettings.Place("look", "Look and feel", null, "Leather cover"),
             KueSettings.Place("look", "Look and feel", null, "Cover colour"),
+            KueSettings.Place("look", "Look and feel", null, "Name on the cover"),
             KueSettings.Place("look", "Look and feel", null, "Theme"),
             KueSettings.Place("look", "Look and feel", null, "Handwriting"),
             KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
@@ -239,7 +240,13 @@ object SettingsPage {
                     KueSettings.Toggle("Leather cover", "Opens like a book.", Book.covered, look) {
                         Book.chooseCovered(it)
                     }
-                    if (Book.covered) Cover.Colours()
+                    if (Book.covered) {
+                        Cover.Colours()
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Words("Name on the cover", 15)
+                            Cover.Name(Book.name) { Book.chooseName(it) }
+                        }
+                    }
                     KueSettings.Toggle("Handwriting", "For what you write.", Book.hand, look) { Book.chooseHand(it) }
                     KueSettings.Scale("Text size", 5, KueSettings.textStep, look) { KueSettings.chooseTextStep(it) }
                     KueSettings.Toggle(
