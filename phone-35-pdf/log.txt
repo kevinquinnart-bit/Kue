@@ -1,0 +1,21 @@
+   50  (a box of the phone's own put away: ["Pixel Launcher isn't responding"] )
+   58  Android 15
+   58  screen 1080 2400 WebView Current WebView Update Service state
+   58  draws with ['skiagl']
+   87  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   90  parts ['pdf']
+  113  pdf nothing picked out ['Page 1 of 6', '17%', 'Page 1']
+  138  BAD  pdf holding a word picks it out ['Page 1 of 6', '17%', 'Page 1']
+  138  cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  144  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  145  ok   nothing fell over
+  145  Native Heap    13392    13336        0        0    17464    27648    21352     2017
+         Native Heap:    13336                          17464
+            Graphics:        0                              0
+           TOTAL PSS:    32472            TOTAL RSS:   160156      TOTAL SWAP (KB):        0
+  145  page errors 
+  145  words by sight 12-30 04:41:40.863  1433  5015 W ZappDownloader: No successful Zapp module downloads for requested modules [VisionBarcode.optional:242335100800:permitMetered, VisionOcr.optional:242335100000:permitMetered, MapsCoreDynamite.integ:264320701100800, MlkitOcrCommon.optional:242335100800:permitMetered, TfliteDynamiteDynamite.integ:264010405100800, MlkitBarcodeUi.optional:242335100800:permitMetered].
+12-30 04:41:40.863  1433  5015 I GmsDebugLogger: [30] [VisionBarcode.optional:242335100800],[VisionOcr.optional:242335100000],[MapsCoreDynamite.integ:264320701100800],[MlkitOcrCommon.optional:242335100800],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitBarcodeUi.optional:242335100800]
+Segmentation fault
+  145  === BAD 1
+  145    - pdf holding a word picks it out ['Page 1 of 6', '17%', 'Page 1']

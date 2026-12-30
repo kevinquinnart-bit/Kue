@@ -1,0 +1,26 @@
+   50  Android 15
+   51  screen 1080 2400 WebView Current WebView Update Service state
+   51  draws with ['skiagl']
+   82  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   86  parts ['scan']
+  119  scan nothing picked out ['Page 1 of 8', '13%', 'Page 1']
+  162  scan nothing picked out ['Page 1 of 8', '13%', 'Page 1']
+  205  scan nothing picked out ['Page 1 of 8', '13%', 'Page 1']
+  230  BAD  scan holding a word picks it out ['Page 1 of 8', '13%', 'Page 1']
+  230  cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  236  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  238  ok   nothing fell over
+  238  Native Heap    13331    13276        0        0    17384    27648    21356     1924
+         Native Heap:    13276                          17384
+            Graphics:        0                              0
+           TOTAL PSS:    32834            TOTAL RSS:   161268      TOTAL SWAP (KB):        0
+  238  page errors Segmentation fault
+  239  words by sight 12-30 04:40:50.362  1479  4619 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2423359190800+mlkit.ocr.common+vision.ocr,tflite_dynamite:2640104055100800+tflite_dynamite
+12-30 04:40:50.375  1479  4619 W ZappDownloader: No successful Zapp module downloads for requested modules [VisionOcr.optional:242335100000:permitMetered, MlkitOcrCommon.optional:242335100800:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered].
+12-30 04:40:50.375  1479  4619 I GmsDebugLogger: [30] [VisionOcr.optional:242335100000],[MlkitOcrCommon.optional:242335100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 04:41:25.431  1479  4661 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2423359190800+mlkit.ocr.common+vision.ocr,tflite_dynamite:2640104055100800+tflite_dynamite
+12-30 04:41:25.438  1479  4661 W ZappDownloader: No successful Zapp module downloads for requested modules [VisionOcr.optional:242335100000:permitMetered, MlkitOcrCommon.optional:242335100800:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered].
+12-30 04:41:25.438  1479  4661 I GmsDebugLogger: [30] [VisionOcr.optional:242335100000],[MlkitOcrCommon.optional:242335100800],[TfliteDynamiteDynamite.integ:264010405100800]
+Segmentation fault
+  239  === BAD 1
+  239    - scan holding a word picks it out ['Page 1 of 8', '13%', 'Page 1']

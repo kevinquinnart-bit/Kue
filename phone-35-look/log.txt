@@ -1,0 +1,22 @@
+   50  (a box of the phone's own put away: ["Pixel Launcher isn't responding"] )
+   55  Android 15
+   55  screen 1080 2400 WebView Current WebView Update Service state
+   55  draws with ['skiagl']
+   81  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   84  parts ['look']
+  154  ok   the chapter holds (3, 0.2) (3, 0.1061)
+  154  looks <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="looks">{"awake":true,"edges":true,"leads":true,"letters":"literata","light":-1.0,"margin":1,"page":"sepia","pictures":"white","ruler":true,"size":220,"spacing":3,"straight":true,"volume":false,"whole":true}</string>
+</map>
+  190  ok   along the book by the line (3, 0.0833) (12, 0.6667)
+  196  ok   and back (3, 0.0833)
+  204  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  205  ok   nothing fell over
+  205  Native Heap    13325    13276        0        0    17356    26872    21361     1646
+         Native Heap:    13276                          17356
+            Graphics:        0                              0
+           TOTAL PSS:    32482            TOTAL RSS:   160328      TOTAL SWAP (KB):        0
+  205  page errors Segmentation fault
+  205  words by sight Segmentation fault
+  205  === BAD 0

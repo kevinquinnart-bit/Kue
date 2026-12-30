@@ -1,0 +1,50 @@
+   50  Android 15
+   50  screen 1080 2400 WebView Current WebView Update Service state
+   51  draws with ['skiagl']
+   81  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   84  parts ['words']
+  106  contents ['Under a minute left in this chapter', '0%', '"Cover"', "Alice's Adventures in Wonderland", 'Close', 'Contents', 'Highlights', 'Bookmarks 1', 'Alice’s Adventures in Wonderland', 'THE MILLENNIUM FULCRUM EDITION 3.0', 'Contents', 'CHAPTER I. Down the Rabbit-Hole', 'CHAPTER II. The Pool of Tears', 'CHAPTER III. A Caucus-Race and a Long Tale']
+  115  ok   an old bookmark still leads to its page (5, 0.5385)
+  117  ok   a way back is there
+  122  back at (0, 0.0)
+  143  ok   a tap at the right edge goes on (3, 0.0) (3, 0.1)
+  146  ok   and at the left edge goes back (3, 0.0)
+  149  ok   a tap in the middle brings the bars
+  153  ok   and puts them away
+  158  ok   holding a word brings what can be done with it ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A', 'Close', 'Note', 'Read from here', 'Hear it']
+  162  ok   highlighted in green [{'at': 1798605734953, 'boxes': [], 'colour': 'green', 'from': {'at': 222, 'line': 1}, 'id': '75bc5609-5e99-4165-800d-9e814ebeec39', 'name': 'CHAPTER II. The Pool of Tears', 'note': '', 'part': 3, 'text': 'she', 'to': {'at': 225, 'line': 1}}]
+  162  lit at (458, 919, 533, 978)
+  166  ok   a tap on it opens it again ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A', 'Close', 'Note']
+  185  ok   its note is kept [{'at': 1798605734953, 'boxes': [], 'colour': 'green', 'from': {'at': 222, 'line': 1}, 'id': '75bc5609-5e99-4165-800d-9e814ebeec39', 'name': 'CHAPTER II. The Pool of Tears', 'note': 'Look at this again', 'part': 3, 'text': 'she', 'to': {'at': 225, 'line': 1}}]
+  191  ok   and shown when it is touched
+  194  ok   another colour
+  204  ok   underlined ['pink', 'line']
+  218  meaning ['CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'forgot', 'Close', 'Verb', '1. simple past of forget', '2. past participle of forget']
+  222  ok   back closes a panel, not the book
+  242  NOT ON SCREEN: Bookmark this page | 6 min left in this chapter / 8% / CHAPTER II. The Pool of Tears / CHAPTER II. The Pool of Tears / “Curiouser and curiouser!” cried Alice (she was so much surprised, that for the moment she quite forgot how to speak good English); “now I’m opening out like the largest telescope that ever was! Good-bye, feet!” (for when she looked down at her feet, they seemed to be almost out of sight, they were ge
+  246  BAD  bookmarked [{'part': 5, 'frac': 0.5, 'name': 'An old bookmark', 'at': 1}]
+  265  NOT ON SCREEN: Remove the bookmark | 6 min left in this chapter / 8% / CHAPTER II. The Pool of Tears / CHAPTER II. The Pool of Tears / “Curiouser and curiouser!” cried Alice (she was so much surprised, that for the moment she quite forgot how to speak good English); “now I’m opening out like the largest telescope that ever was! Good-bye, feet!” (for when she looked down at her feet, they seemed to be almost out of sight, they were ge
+  265  ok   and not
+  285  NOT ON SCREEN: Bookmark this page | 6 min left in this chapter / 8% / CHAPTER II. The Pool of Tears / CHAPTER II. The Pool of Tears / “Curiouser and curiouser!” cried Alice (she was so much surprised, that for the moment she quite forgot how to speak good English); “now I’m opening out like the largest telescope that ever was! Good-bye, feet!” (for when she looked down at her feet, they seemed to be almost out of sight, they were ge
+  307  NOT ON SCREEN: Contents, highlights and bookmarks | 6 min left in this chapter / 8% / CHAPTER II. The Pool of Tears / CHAPTER II. The Pool of Tears / “Curiouser and curiouser!” cried Alice (she was so much surprised, that for the moment she quite forgot how to speak good English); “now I’m opening out like the largest telescope that ever was! Good-bye, feet!” (for when she looked down at her feet, they seemed to be almost out of sight, they were ge
+  314  NOT ON SCREEN: Highlights | 6 min left in this chapter / 8% / CHAPTER II. The Pool of Tears / CHAPTER II. The Pool of Tears / “Curiouser and curiouser!” cried Alice (she was so much surprised, that for the moment she quite forgot how to speak good English); “now I’m opening out like the largest telescope that ever was! Good-bye, feet!” (for when she looked down at her feet, they seemed to be almost out of sight, they were ge
+  325  NOT ON SCREEN: Bookmarks 2 | 6 min left in this chapter / 8% / CHAPTER II. The Pool of Tears / CHAPTER II. The Pool of Tears / “Curiouser and curiouser!” cried Alice (she was so much surprised, that for the moment she quite forgot how to speak good English); “now I’m opening out like the largest telescope that ever was! Good-bye, feet!” (for when she looked down at her feet, they seemed to be almost out of sight, they were ge
+  355  NOT ON SCREEN: Find in this book | 6 min left in this chapter / 8% / CHAPTER II. The Pool of Tears / CHAPTER II. The Pool of Tears / “Curiouser and curiouser!” cried Alice (she was so much surprised, that for the moment she quite forgot how to speak good English); “now I’m opening out like the largest telescope that ever was! Good-bye, feet!” (for when she looked down at her feet, they seemed to be almost out of sight, they were ge
+  364  BAD  found []
+  367  ok   nothing fell over
+  373  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  375  ok   nothing fell over
+  375  Native Heap    13412    13364        0        0    17432    27384    21401     1662
+         Native Heap:    13364                          17432
+            Graphics:        0                              0
+           TOTAL PSS:    32491            TOTAL RSS:   161564      TOTAL SWAP (KB):        0
+  375  page errors Segmentation fault
+  376  words by sight 12-30 04:42:24.847  1414  1414 W MlKitModuleManager: MlKitModuleManager.lambda$onCreate$0():52 MlKit modules are not available.
+12-30 04:42:25.162  1478  5378 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2423359190800+mlkit.ocr.common+vision.ocr,tflite_dynamite:2640104055100800+tflite_dynamite
+12-30 04:42:25.180  1478  5378 W ZappDownloader: No successful Zapp module downloads for requested modules [VisionOcr.optional:242335100000:permitMetered, MlkitOcrCommon.optional:242335100800:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered].
+12-30 04:42:25.183  1478  5378 I GmsDebugLogger: [30] [VisionOcr.optional:242335100000],[MlkitOcrCommon.optional:242335100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 04:42:26.240  1414  1414 W MlKitModuleManager: MlKitModuleManager$1.onInstallStatusUpdated():112 Modules download failed. Error code: 8
+12-30 04:42:26.315  1414  1414 I MlKitModuleManager: MlKitModuleManager.lambda$tryToInstallModules$2():85 Modules install request has been initiated.
+  376  === BAD 2
+  376    - bookmarked [{'part': 5, 'frac': 0.5, 'name': 'An old bookmark', 'at': 1}]
+  376    - found []

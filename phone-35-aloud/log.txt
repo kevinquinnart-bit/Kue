@@ -1,0 +1,51 @@
+   50  (a box of the phone's own put away: ["Pixel Launcher isn't responding"] )
+   57  Android 15
+   57  screen 1080 2400 WebView Current WebView Update Service state
+   58  draws with ['skiagl']
+   90  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   93  parts ['aloud']
+  140  ok   reading aloud ['7 min left in this chapter', '15%', 'Back a sentence', 'Pause', 'On a sentence', '1×', 'Sleep timer', 'Choose a voice', 'Stop reading aloud', 'CHAPTER III. A Caucus-Race and a Long Tale', 'CHAPTER III. A Caucus-Race and a Long Tale', '“Ugh!” said the Lory, with a shiver.', '“I beg your pardon!” said the Mouse, frowning, but very politely: “Did you speak?”', '“Not I!” said the Lory hastily.']
+  140  ok   the lit word moves [(556, 735, 911, 795), (276, 735, 911, 871), (276, 812, 766, 871)]
+  140  ok   a word is lit [962, 484, 763, 698]
+  140  notice NotificationRecord(0x0214a1f2: pkg=art.kquinn.kuebooks user=UserHandle{0} id=41 tag=null importance=2 key=0|art.kquinn.kuebooks|41|null|10209: Notification(channel=reading shortcut=null contentView=null vibrate=null sound=null defaults=0 flags=ONLY_ALERT_ONCE|NO_CLEAR|FOREGROUND_SERVICE color=0x00000000 category=transport actions=4 vis=PUBLIC))
+            actions={
+                android.title=String (Alice's Adventures in Wonderland)
+                android.text=String (CHAPTER III. A Caucus-Race and a Long Tale)
+  140  session state=PlaybackState {state=PLAYING(3), position=-1, buffered position=0, speed=1.0, updated=171559, actions=567, custom actions=[], active item id=-1, error=null}
+      metadata: size=4, description=Alice's Adventures in Wonderland, Lewis Carroll, CHAPTER III. A Caucus-Race and a Long Tale
+  140  ok   the lock screen has it
+  143  ok   the headphones button pauses it
+  147  ok   and goes on
+  155  ok   voices to choose from ['American 1', 'American 1', 'American 2', 'American 2', 'American 3']
+  160  voice ['en-us-x-iol-local']
+  165  ok   speed at its most ['3.5']
+  194  ok   the pages turn as it reads (4, 0.0909) (4, 0.1818)
+  290  ok   it read on with the screen off (4, 0.1818) (4, 0.8182)
+  336  ok   and in another app (4, 0.8182) (5, 0.0667)
+  341  ok   still reading
+  342  ok   on into the next chapter (4, 0.0) (5, 0.1333)
+  371  ok   stopped
+  371  ok   and nothing left on the lock screen 
+  371  ok   no service left running
+  388  ok   read from a word
+  396  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  398  ok   nothing fell over
+  398  Native Heap    13405    13356        0        0    17460    27640    21385     1979
+         Native Heap:    13356                          17460
+            Graphics:        0                              0
+           TOTAL PSS:    32765            TOTAL RSS:   160672      TOTAL SWAP (KB):        0
+  399  page errors 12-30 04:41:18.152  4784  4881 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/art.kquinn.kuebooks/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-30 04:41:18.152  4784  4881 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-30 04:41:18.155  4784  4888 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/art.kquinn.kuebooks/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-30 04:41:18.155  4784  4888 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-30 04:41:18.466  4784  4784 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 04:41:19.307  4887  4924 E chromium: [ERROR:tile_manager.cc(982)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 04:41:19.309  4887  4924 E chromium: [ERROR:tile_manager.cc(982)] WARNING: tile memory limits exceeded, some content may not draw
+  400  words by sight 12-30 04:40:56.003  1574  4390 W ZappDownloader: No successful Zapp module downloads for requested modules [VisionBarcode.optional:242335100800:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered, MlkitBarcodeUi.optional:242335100800:permitMetered].
+12-30 04:40:56.003  1574  4390 I GmsDebugLogger: [30] [VisionBarcode.optional:242335100800],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitBarcodeUi.optional:242335100800]
+12-30 04:40:56.005  1574  4390 I GmsDebugLogger: [83] 1 [mlkit.barcode.ui]
+12-30 04:41:06.166  1574  4766 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2423359190800+mlkit.ocr.common+vision.ocr,tflite_dynamite:2640104055100800+tflite_dynamite
+12-30 04:41:06.177  1574  4766 W ZappDownloader: No successful Zapp module downloads for requested modules [VisionOcr.optional:242335100000:permitMetered, MlkitOcrCommon.optional:242335100800:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered].
+12-30 04:41:06.178  1574  4766 I GmsDebugLogger: [30] [VisionOcr.optional:242335100000],[MlkitOcrCommon.optional:242335100800],[TfliteDynamiteDynamite.integ:264010405100800]
+Segmentation fault
+  400  === BAD 0
