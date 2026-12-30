@@ -1,0 +1,17 @@
+   54  Android 16
+   54  screen 1080 2400 WebView Current WebView Update Service state
+   56  draws with ['skiagl']
+   93  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   97  parts ['free'] ['arabic.epub', 'comic.cbz', 'g11.epub', 'g98.epub', 'manga.epub', 'pdf.pdf', 'words-pdf.pdf', 'words.txt']
+  125  ok   the most read are listed ['Free books', 'Title or author', 'The most read at Project Gutenberg', 'Pride and Prejudice', 'Jane Austen', 'Get', "Alice's Adventures in Wonderland", 'Lewis Carroll', 'Get', 'Moby Dick; Or, The Whale', 'Herman Melville', 'Get', 'Frankenstein; or, The modern Prometheus', 'Mary Wollstonecraft Shelley']
+  138  ok   fetched and on the shelf [{'account': '', 'added': 1798615615579, 'author': 'Jane Austen', 'id': 'f:pg1342', 'kind': 'epub', 'named': False, 'size': 583157, 'title': 'Pride and Prejudice', 'uri': 'file:///data/user/0/art.kquinn.kuebooks/files/mine/f_pg1342.epub'}]
+  150  ok   and read {'at': 1798615629093, 'done': False, 'far': 0.0, 'frac': 0.0, 'part': 0, 'parts': 8}
+  186  ok   found by name ['Free books', 'treasure island', 'Title or author', 'At Project Gutenberg', 'Treasure Island', 'Robert Louis Stevenson', 'Get', 'The Country of the Blind, and Other Stories', 'H. G. Wells', 'Get']
+  213  ok   the list goes on past its first page ['Marguerite Aspinwall', 'Get', 'Merirosvon Testamentti (Finnish)', 'Robert Louis Stevenson', 'Get', 'Aarnihauta ja muita juttuja (Finnish)', 'H. G. Wells', 'Get']
+  242  ok   with no internet it says so ['Free books', 'x', 'Title or author', 'At Project Gutenberg', "Project Gutenberg couldn't be reached.", 'Try again']
+  299  ok   a picture held is shown large ['Picture', 'Close']
+  304  ok   and put away
+  357  random touches ## Network stats: elapsed time=45418ms (0ms mobile, 0ms wifi, 45418ms not connected) | // Monkey finished
+  358  report 30 Dec 07:28:42  free books couldn't be listed: java.net.UnknownHostException: Unable to resolve host "www.gutenberg.org": No address associated with hostname
+  365  ok   nothing fell over
+  365  === BAD 0
