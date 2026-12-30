@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuemoney
 
 import android.content.Context
@@ -219,16 +219,17 @@ object Books {
 
     /** Whether an app's notifications are read: a listed bank's are unless it is left out, another's once chosen. */
     fun reads(app: String): Boolean =
-        app !in choices.ignoreApps && (app in choices.useApps || Banks.forApp(app, area) != null)
+        app !in choices.ignoreApps && (Banks.forApp(app, area) != null || app in choices.useApps)
 
     /**
      * A notification from [from], which the phone calls [label], put up at [at] (ms). A payment in it goes in the
-     * spending. One worded so that it isn't plain which way the money went waits to be asked about, and so do one only
-     * told in another country's money and the first from an app that isn't a listed bank's.
+     * spending. One worded so that it isn't plain which way the money went waits to be asked about, and so does one
+     * only told in another country's money. Only bank apps are heard, and any app chosen by the person; a text only
+     * when a bank sent it.
      */
     fun hear(from: String, label: String, at: Long, title: String, body: String) {
-        if (from in choices.ignoreApps) return
-        val bank = Banks.forApp(from, area)
+        if (!reads(from)) return
+        val bank = Banks.forApp(from, area) ?: if (Talk.isTexts(app, from)) sender(title) ?: return else null
         val day = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
         val answers = choices.wordings.filterKeys { it.startsWith("$from|") }.mapKeys { it.key.substringAfter('|') }
         val got = Notices.read(title, body, area, bank, answers)
@@ -239,11 +240,32 @@ object Books {
         val account = (if (got.card.isEmpty()) null else Banks.named(got.card, area)?.name) ?: bank?.name ?: label
         val t = Txn("", day.toString(), got.pence, got.text, "", "notice", account, got.raw, at, from)
         when {
-            got.other.isNotEmpty() -> if (reads(from)) wait(t, label, "", got.other)
-            reads(from) && got.sure -> addNotice(t)
-            reads(from) -> wait(t, label, got.wording)
-            got.sure -> wait(t, label, "")
+            got.other.isNotEmpty() -> wait(t, label, "", got.other)
+            got.sure -> addNotice(t)
+            else -> wait(t, label, got.wording)
         }
+    }
+
+    /** The bank a text is from: its sender is the bank's name and nothing else ("Barclaycard", "NatWest Bank"). */
+    private fun sender(title: String): Bank? =
+        Banks.named(title, area)?.takeIf { bank ->
+            val low = title.lowercase(Locale.UK).removeSuffix(" bank").trim()
+            low == bank.name.lowercase(Locale.UK).removeSuffix(" bank")
+        }
+
+    /**
+     * Takes out what was read from mail, chats, browsers and the like, which are prices and headlines and not payments,
+     * and stops listening to any of them.
+     */
+    private fun dropTalk() {
+        val chosen = choices.useApps.filter { Talk.isTalk(app, it) }
+        if (chosen.isNotEmpty()) choose { it.copy(useApps = it.useApps - chosen.toSet()) }
+        val old = txns.size
+        if (txns.removeAll { Talk.wrote(app, it) }) {
+            saveTxns()
+            Report.note("not payments, taken out: " + (old - txns.size))
+        }
+        if (waiting.removeAll { !reads(it.pkg) }) saveWaiting()
     }
 
     /**
@@ -423,6 +445,7 @@ object Books {
                 w.copy(raw = r ?: "", wording = s ?: "", other = o ?: "")
             },
         )
+        dropTalk()
         hearAgain(false)
     }
 

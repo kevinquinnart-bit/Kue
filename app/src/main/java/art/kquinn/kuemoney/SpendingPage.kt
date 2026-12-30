@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuemoney
 
 import androidx.compose.foundation.layout.Arrangement
@@ -106,7 +106,6 @@ object SpendingPage {
 
             Asked()
             Abroad(onOpen)
-            Waiting()
 
             KueSettings.GroupLabel("Bring in", look, Modifier.padding(top = 16.dp, bottom = 4.dp))
             YourBanks(here) { onOpen(Screen.Banks) }
@@ -205,39 +204,6 @@ object SpendingPage {
             onOpen(Screen.TxnEdit(w.key))
         }
         Button(if (list.size == 1) "Leave it out" else "Leave these out") { Books.drop(list) }
-    }
-
-    /** Money notices from apps not chosen yet: use them, or ignore that app from now on. */
-    @Composable
-    private fun Waiting() {
-        val groups = Books.waiting.filter { it.wording.isEmpty() && it.other.isEmpty() }.groupBy { it.pkg }
-        if (groups.isEmpty()) return
-        KueSettings.GroupLabel("Found in notifications", K.look, Modifier.padding(top = 16.dp, bottom = 4.dp))
-        for ((pkg, list) in groups) {
-            val app = list.first().app
-            Column(Modifier.padding(vertical = 6.dp)) {
-                Words(
-                    app + ": " + list.size + (if (list.size == 1) " money notice" else " money notices"),
-                    15,
-                    bold = true,
-                )
-                Words(
-                    list.takeLast(3).joinToString(" · ") { Sums.money(abs(it.pence)) + " " + it.text },
-                    12,
-                    K.Soft,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Button("Use this app", main = true, icon = MoneyIcons.TICK) {
-                        Books.useApp(pkg)
-                        Money.told = app + " added to your spending."
-                    }
-                    Button("Ignore it") {
-                        Books.ignoreApp(pkg)
-                        Money.told = app + " ignored."
-                    }
-                }
-            }
-        }
     }
 }
 

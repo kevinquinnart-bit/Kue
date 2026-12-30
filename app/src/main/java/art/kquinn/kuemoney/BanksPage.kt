@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuemoney
 
 import android.content.Context
@@ -369,7 +369,7 @@ object AppsPage {
         val context = LocalContext.current
         val apps by
             produceState(emptyList<Pair<String, String>>()) {
-                value = withContext(Dispatchers.IO) { Banks.apps(context) }
+                value = withContext(Dispatchers.IO) { Banks.apps(context).filter { !Talk.isTalk(context, it.first) } }
             }
         var typed by rememberSaveable { mutableStateOf("") }
         val shown = apps.filter { typed.isBlank() || it.second.contains(typed.trim(), ignoreCase = true) }
