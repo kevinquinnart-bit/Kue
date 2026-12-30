@@ -1,0 +1,51 @@
+   54  Android 16
+   54  screen 1080 2400 WebView Current WebView Update Service state
+   55  draws with ['skiagl']
+  101  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+  105  parts ['words']
+  128  contents ['Under a minute left in this chapter', '0%', '"Cover"', "Alice's Adventures in Wonderland", 'Close', 'Contents', 'Highlights', 'Bookmarks 1', 'Alice’s Adventures in Wonderland', 'THE MILLENNIUM FULCRUM EDITION 3.0', 'Contents', 'CHAPTER I. Down the Rabbit-Hole', 'CHAPTER II. The Pool of Tears', 'CHAPTER III. A Caucus-Race and a Long Tale']
+  137  ok   an old bookmark still leads to its page (5, 0.5385)
+  139  ok   a way back is there
+  144  back at (0, 0.0)
+  167  ok   a tap at the right edge goes on (3, 0.0) (3, 0.1)
+  169  ok   and at the left edge goes back (3, 0.0)
+  173  ok   a tap in the middle brings the bars
+  176  ok   and puts them away
+  182  ok   holding a word brings what can be done with it ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A', 'Close', 'Note', 'Read from here', 'Hear it']
+  185  ok   highlighted in green [{'at': 1798615579260, 'boxes': [], 'colour': 'green', 'from': {'at': 222, 'line': 1}, 'id': 'efc0c874-1324-481e-80e2-d4c4d62abab9', 'name': 'CHAPTER II. The Pool of Tears', 'note': '', 'part': 3, 'text': 'she', 'to': {'at': 225, 'line': 1}}]
+  186  lit at (458, 919, 533, 978)
+  190  ok   a tap on it opens it again ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A', 'Close', 'Note']
+  210  ok   its note is kept [{'at': 1798615579260, 'boxes': [], 'colour': 'green', 'from': {'at': 222, 'line': 1}, 'id': 'efc0c874-1324-481e-80e2-d4c4d62abab9', 'name': 'CHAPTER II. The Pool of Tears', 'note': 'Look at this again', 'part': 3, 'text': 'she', 'to': {'at': 225, 'line': 1}}]
+  218  ok   and shown when it is touched
+  221  ok   another colour
+  231  ok   underlined ['pink', 'line']
+  246  meaning ['CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'forgot', 'Close', 'Verb', '1. simple past of forget', '2. past participle of forget']
+  252  ok   back closes a panel, not the book ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”']
+  252  the word still picked out False
+  254  ok   and then lets go of the word
+  265  ok   bookmarked [{'at': 1798615654223, 'frac': 0.0, 'name': 'CHAPTER II. The Pool of Tears, 8%', 'part': 3, 'spot': {'at': 0, 'line': 0}, 'words': 'CHAPTER II. The Pool of Tears'}]
+  272  ok   and not
+  320  ok   found ['Find in this book', '22 places']
+  327  ok   and lit on its page (2, 0.0)
+  331  ok   nothing fell over
+  338  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  342  ok   nothing fell over
+  343  Native Heap    12864    12820        0        0    16632    27056    20558     1845
+         Native Heap:    12820                          16632
+            Graphics:        0                              0
+           TOTAL PSS:    32397            TOTAL RSS:   165952      TOTAL SWAP (KB):        0
+  345  page errors 12-30 07:24:38.368  4251  4428 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.google.android.googlequicksearchbox/cache/webview_assistant/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-30 07:24:38.368  4251  4428 E chromium: [ERROR:simple_index_file.cc(613)] Could not reconstruct index from disk
+12-30 07:24:38.368  4251  4428 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.google.android.googlequicksearchbox/cache/webview_assistant/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-30 07:24:38.368  4251  4428 E chromium: [ERROR:simple_index_file.cc(613)] Could not reconstruct index from disk
+12-30 07:24:44.402  4574  4574 E chromium: [1230/072444.402802:ERROR:aw_component_update_service.cc(285)] No directory found for component llkgjffcdpffmhiakmfcdcblohccpfmo
+12-30 07:25:12.670  4928  4928 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 07:25:14.430  5090  5132 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 07:25:14.435  5090  5132 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+  347  words by sight 12-30 07:26:52.876  1871  6067 I GmsDebugLogger: [30] [MlkitOcrCommon.optional:252635100800],[VisionOcr.optional:252635100000],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 07:26:53.119  1871  6019 W ZappDownloader: No successful Zapp module downloads for requested modules [MlkitOcrCommon.optional:252635100800:permitMetered, Wasmlibs.optional:252635100800:permitMetered, MlkitBarcodeUi.optional:252635100800:permitMetered, VisionBarcode.optional:252635100800:permitMetered, VisionOcr.optional:252635100000:permitMetered, Appsearch.optional:252635100800:permitMetered, TfliteDynamiteDynamite.integ:264010405100800].
+12-30 07:26:53.119  1871  6019 I GmsDebugLogger: [30] [MlkitOcrCommon.optional:252635100800],[Wasmlibs.optional:252635100800],[MlkitBarcodeUi.optional:252635100800],[VisionBarcode.optional:252635100800],[VisionOcr.optional:252635100000],[Appsearch.optional:252635100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 07:28:53.056  1871  6957 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2526359260800+mlkit.ocr.common+vision.ocr,tflite_dynamite:2640104055100800+tflite_dynamite
+12-30 07:28:53.065  1871  6957 W ZappDownloader: No successful Zapp module downloads for requested modules [MlkitOcrCommon.optional:252635100800:permitMetered, VisionOcr.optional:252635100000:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered].
+12-30 07:28:53.065  1871  6957 I GmsDebugLogger: [30] [MlkitOcrCommon.optional:252635100800],[VisionOcr.optional:252635100000],[TfliteDynamiteDynamite.integ:264010405100800]
+  347  === BAD 0
