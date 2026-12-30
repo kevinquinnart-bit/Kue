@@ -24,7 +24,7 @@ Went through its pages. Builds for a real iPhone.
 
 Went through its pages. Builds for a real iPhone.
 
-<img src="kuephotos/light.png" width="24%" alt="KuePhotos"> <img src="kuephotos/1-start.png" width="24%" alt="KuePhotos"> <img src="kuephotos/1-3-albums.png" width="24%" alt="KuePhotos"> <img src="kuephotos/1-4-favourites.png" width="24%" alt="KuePhotos">
+<img src="kuephotos/light.png" width="24%" alt="KuePhotos"> <img src="kuephotos/1-start.png" width="24%" alt="KuePhotos"> <img src="kuephotos/1-2-settings.png" width="24%" alt="KuePhotos"> <img src="kuephotos/1-3-albums.png" width="24%" alt="KuePhotos">
 
 ## [KueVault](kuevault)
 
