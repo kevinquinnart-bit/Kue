@@ -1,4 +1,3 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:138: error: -[Checks.Checks testPages] : Failed to get matching snapshot: Application art.kquinn.kuemoney is not running
-Test Case '-[Checks.Checks testPages]' failed (153.887 seconds).
-** TEST EXECUTE FAILED **
+Test Case '-[Checks.Checks testPages]' passed (273.687 seconds).
+** TEST EXECUTE SUCCEEDED **

@@ -52,9 +52,9 @@ Went through its pages. Builds for a real iPhone.
 
 ## [KueMoney](kuemoney)
 
-Stopped part way through its pages. Builds for a real iPhone.
+Went through its pages. Builds for a real iPhone.
 
-<img src="kuemoney/1-start.png" width="24%" alt="KueMoney">
+<img src="kuemoney/light.png" width="24%" alt="KueMoney"> <img src="kuemoney/1-start.png" width="24%" alt="KueMoney"> <img src="kuemoney/1-2-settings.png" width="24%" alt="KueMoney"> <img src="kuemoney/1-3-money-in.png" width="24%" alt="KueMoney">
 
 ## [KueHealth](kuehealth)
 

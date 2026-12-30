@@ -1,0 +1,32 @@
+  KueMoney
+  Settings
+* KueMoney, 0 payments
+  KueMoney
+  0 payments
+* Look and feel, Text size 3 of 5
+  Look and feel
+  Text size 3 of 5
+* Theme, Theme, Same as the phone
+  Theme
+  Same as the phone
+  Text size
+  Aa
+  Aa
+  Stronger contrast, Stronger contrast, Fainter words made stronger.
+  Stronger contrast
+  Fainter words made stronger.
+* Notifications, Notices: on
+  Notifications
+  Notices: on
+* Backup and sync, A locked backup file
+  Backup and sync
+  A locked backup file
+* Privacy and storage, Locked on this phone
+  Privacy and storage
+  Locked on this phone
+* Your Kue apps, 0 of 12 on this phone
+  Your Kue apps
+  0 of 12 on this phone
+* Help and about, Version 1.0.0
+  Help and about
+  Version 1.0.0
