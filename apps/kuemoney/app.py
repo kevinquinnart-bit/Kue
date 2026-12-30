@@ -48,7 +48,7 @@ edits = {
         ('var others by rememberSaveable { mutableStateOf(false) }', 'var others by rememberSaveable { mutableStateOf(true) }'),
         ('"Other banks in " + place(Books.area)', '"Banks in " + place(Books.area)'),
         ('"Not on this phone. A statement from any of them can still be brought in."', '"A statement from any of them can be brought in."'),
-        (cut('                    Button("Check Android lets its notifications through"', '                }\n                if (bank?.isWallet'), ''),
+        (cut('                    Button("Check Android lets its notifications through"', '                }\n                val file = steps'), ''),
         without('Known'),
         ('"It is read each time you open KueMoney, and when Starling notifies you of a payment."', '"It is read each time you open KueMoney."'),
         ('Banks.icon(context, a)?.toBitmap(144, 144)?.asImageBitmap()', 'null as ImageBitmap?'),

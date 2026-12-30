@@ -42,6 +42,7 @@ edits = {
         ('var on by mutableStateOf(true)', 'var on by mutableStateOf(false)'),
         ('on = prefs().getBoolean("on", true)', 'on = false'),
         ('pm.resolveContentProvider(SHARED, 0)?.packageName == SOUNDS', 'false'),
+        ('resolver.acquireUnstableContentProviderClient(SHARED)', 'null as java.io.Closeable?'),
     ],
     'SettingsPage.kt': [
         ('            KueSettings.Place("app", "KueBooks", "Where books come from", "Audiobooks from KueSounds"),\n', ''),

@@ -3,7 +3,8 @@
 v2026.12.30
 
 The Kue apps' own code, built for the iPhone as well. Each app keeps one set of code: this branch takes it from the app's
-own branch as it is built, so a change to the app reaches both phones.
+own branch as it is built. `apps/at.json` says which version of each, so that an app that has moved on still builds here;
+a newer one is named there once it has been tried.
 
 - `base/`: what the apps call on that only Android has (its screens, settings, notices, files, clocks and web calls),
   written for the iPhone.

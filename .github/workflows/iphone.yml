@@ -24,6 +24,7 @@ jobs:
       mac: ${{ steps.list.outputs.mac }}
       device: ${{ steps.list.outputs.device }}
       pages: ${{ steps.list.outputs.pages }}
+      at: ${{ steps.list.outputs.at }}
     steps:
       - uses: actions/checkout@v4
       - id: list
@@ -35,6 +36,7 @@ jobs:
             echo "mac=$(jq -r .mac run.json)"
             echo "device=$(jq -r .device run.json)"
             echo "pages=$(jq -r '.pages != false' run.json)"
+            echo "at=$(jq -c . apps/at.json)"
           } >> "$GITHUB_OUTPUT"
 
   app:
@@ -53,7 +55,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.app == 'kuetv' && 'main' || matrix.app }}
+          ref: ${{ fromJSON(needs.which.outputs.at)[matrix.app] }}
           path: source
       - uses: actions/setup-java@v4
         with:

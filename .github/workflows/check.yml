@@ -5,7 +5,7 @@ name: Check the code for iPhone
 on:
   push:
     branches: [ios]
-    paths: ['**.kt', '**.kts', '**.py', 'gradle.properties', 'apps/ready.txt', '.github/workflows/check.yml']
+    paths: ['**.kt', '**.kts', '**.py', 'gradle.properties', 'apps/ready.txt', 'apps/at.json', '.github/workflows/check.yml']
 
 permissions:
   contents: read
@@ -19,11 +19,13 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       apps: ${{ steps.list.outputs.apps }}
+      at: ${{ steps.list.outputs.at }}
     steps:
       - uses: actions/checkout@v4
       - id: list
         run: |
           echo "apps=$(echo $(cat apps/ready.txt) | jq -Rc 'split(" ")')" >> "$GITHUB_OUTPUT"
+          echo "at=$(jq -c . apps/at.json)" >> "$GITHUB_OUTPUT"
 
   check:
     needs: which
@@ -37,7 +39,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.app == 'kuetv' && 'main' || matrix.app }}
+          ref: ${{ fromJSON(needs.which.outputs.at)[matrix.app] }}
           path: source
       - uses: actions/setup-java@v4
         with:
