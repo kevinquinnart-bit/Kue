@@ -1,0 +1,31 @@
+name: Look at free book lists
+on:
+  push:
+    branches: [ claude/kuebooks-probe-1230b ]
+permissions:
+  contents: write
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          mkdir r; cd r; UA="KueBooks/0.1 (Android)"
+          g() { curl -sL -m 40 -A "$UA" -o "$1" -w "$1 %{http_code} %{size_download} %{time_total} %{content_type}\n" "$2" >> list.txt || echo "$1 failed $?" >> list.txt; }
+          g gut-search.xml "https://www.gutenberg.org/ebooks/search.opds/?query=alice+wonderland"
+          g gut-top.xml "https://www.gutenberg.org/ebooks/search.opds/?sort_order=downloads"
+          g gut-top2.xml "https://www.gutenberg.org/ebooks/search.opds/?sort_order=downloads&start_index=26"
+          g gut-11.xml "https://www.gutenberg.org/ebooks/11.opds"
+          g gut-11.epub "https://www.gutenberg.org/ebooks/11.epub3.images"
+          g gut-11.jpg "https://www.gutenberg.org/cache/epub/11/pg11.cover.medium.jpg"
+          g gut-11.kf8 "https://www.gutenberg.org/ebooks/11.kf8.images"
+          g gut-11.mobi "https://www.gutenberg.org/ebooks/11.kindle.images"
+          g gut-1342.kf8 "https://www.gutenberg.org/ebooks/1342.kf8.images"
+          g gutendex.json "https://gutendex.com/books?search=alice%20wonderland"
+          g se-new.xml "https://standardebooks.org/feeds/opds/new-releases"
+          g se-all.xml "https://standardebooks.org/feeds/opds"
+          g se-search.html "https://standardebooks.org/ebooks?query=austen"
+          g robots.txt "https://www.gutenberg.org/robots.txt"
+          true; ls -l >> list.txt
+          git init -q; git checkout -q -b p; git add -A; git -c user.name=Kue -c user.email=kue@kue.invalid commit -qm "look"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" p:refs/heads/claude/kuebooks-probe-1230b-out
