@@ -1,6 +1,6 @@
   KueMoney
-* KueMoney
-  KueMoney
+* Money
+  Money
 * Settings
   Left each month
   £0.00
