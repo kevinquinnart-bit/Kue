@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2026.12.30
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -39,6 +39,14 @@ class BookShelfTest {
                 { "id": "d:5", "title": "Documents", "author": "KueVault", "kind": "audio",
                   "parts": [{ "src": "drive:5" }] },
                 { "id": "d:6", "title": "KueVault", "kind": "audio", "parts": [{ "src": "drive:6" }] },
+                { "id": "d:7", "title": "eBooks", "author": "Somebody", "kind": "audio", "from": "Drive",
+                  "parts": [{ "src": "drive:7" }, { "src": "drive:8" }] },
+                { "id": "d:8", "title": "Horses", "author": "Maeve Example", "kind": "audio", "from": "Drive",
+                  "parts": [{ "src": "drive:9" }] },
+                { "id": "d:9", "title": "Horses", "author": "Maeve Example", "kind": "audio", "from": "Drive", "sound": true,
+                  "parts": [{ "src": "drive:10" }] },
+                { "id": "d:10", "title": "Rinsed", "kind": "audio", "from": "Drive", "parts": [{ "src": "drive:11" }] },
+                { "id": "e:4", "title": "Horses", "author": "Maeve Example", "kind": "pdf", "src": "drive:12" },
                 { "id": "e:3", "title": "Read, not heard", "kind": "epub", "src": "drive:4" },
                 { "id": "d:4", "title": "Nothing in it", "kind": "audio" }
             ] }"""
@@ -51,13 +59,18 @@ class BookShelfTest {
 
         val told = ArrayList<List<String>>()
         app.contentResolver.query(shelf, null, null, null, null)!!.use { c ->
-            assertEquals(listOf("id", "title", "author", "cover", "heard", "at", "done"), c.columnNames.toList())
+            assertEquals(
+                listOf("id", "title", "author", "cover", "heard", "at", "done", "sound"),
+                c.columnNames.toList(),
+            )
             while (c.moveToNext()) told += (0 until c.columnCount).map { c.getString(it) }
         }
-        assertEquals(listOf("d:1/a", "d:2"), told.map { it[0] })
+        // One of papers and pictures, kept from before that was looked at, is not among them.
+        assertEquals(listOf("d:1/a", "d:2", "d:9", "d:10"), told.map { it[0] })
+        assertEquals(listOf("1", "1", "1", "0"), told.map { it[7] })
         assertEquals("Emma", told[0][1])
         assertTrue(told[0][3], told[0][3].startsWith("here emma.jpg "))
-        assertEquals(listOf("0.5", "20", "0"), told[0].drop(4))
+        assertEquals(listOf("0.5", "20", "0", "1"), told[0].drop(4))
         assertEquals("https://example.com/p.jpg", told[1][3])
 
         val bytes = app.contentResolver.openInputStream(cover("d:1/a").build())!!.use { it.readBytes() }

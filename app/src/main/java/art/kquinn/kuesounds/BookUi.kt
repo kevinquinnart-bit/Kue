@@ -1,4 +1,4 @@
-// v2026.12.30.4
+// v2026.12.30.5
 package art.kquinn.kuesounds
 
 import android.annotation.SuppressLint
@@ -309,9 +309,7 @@ object BookUi {
                         )
                     }
                 if (Books.books.isNotEmpty()) item(key = "playlists") { ExtrasUi.KindPlaylists("books", go) }
-                itemsIndexed(list, key = { _, (_, b) -> keyOf(b) }) {
-                    _,
-                    (_, b) ->
+                itemsIndexed(list, key = { _, (_, b) -> keyOf(b) }) { _, (_, b) ->
                     Box(glides()) {
                         when (b) {
                             is Books.Book -> BookRow(b, go)
@@ -347,6 +345,18 @@ object BookUi {
                     item {
                         Front.LinkRow(MoreIcons.HISTORY, "Put back what I took off") {
                             Books.putBack()
+                            again()
+                        }
+                    }
+                if (Books.unlikely > 0 && !Books.looking)
+                    item {
+                        val shown = Books.showsUnlikely()
+                        Front.LinkRow(
+                            MoreIcons.HEADPHONES,
+                            if (shown) "Leave off what may not be a book" else "Show ${Books.unlikely} left off",
+                            "Sound that is very short or has no name",
+                        ) {
+                            Books.showUnlikely(!shown)
                             again()
                         }
                     }

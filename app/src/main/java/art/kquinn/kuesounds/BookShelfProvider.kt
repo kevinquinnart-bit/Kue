@@ -1,8 +1,9 @@
-// v2026.12.29
+// v2026.12.30
 package art.kquinn.kuesounds
 
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.Context
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.database.MatrixCursor
@@ -13,14 +14,21 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.Process
+import android.os.SystemClock
 import java.io.File
 import java.io.FileNotFoundException
 import java.security.MessageDigest
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * The audiobooks, for KueBooks to show on its shelf: `audiobooks` lists them and `cover/<id>` is the cover of one.
+ * `sound` is 1 for one whose files were looked at and are sound. Being asked, they are looked for again when it is time
+ * to, so that the shelf is right however long this app has been shut; KueBooks is told when that changed the list.
  * Nothing can be changed through it, and they are played here ([LISTEN]). Answers only the Kue apps: signed with this
  * app's key, or with the one KueBooks is signed with ([KUE_KEY]).
  */
@@ -68,11 +76,43 @@ class BookShelfProvider : ContentProvider() {
                     is String -> c
                     else -> ""
                 }
+            val sure = b.from != "Drive" || b.sound == true
             out.addRow(
-                arrayOf<Any>(b.id, b.title, b.author, cover, Books.progress(b), left.at, if (left.done) 1 else 0)
+                arrayOf<Any>(
+                    b.id,
+                    b.title,
+                    b.author,
+                    cover,
+                    Books.progress(b),
+                    left.at,
+                    if (left.done) 1 else 0,
+                    if (sure) 1 else 0,
+                )
             )
         }
+        freshen()
         return out
+    }
+
+    /** Looks for the books again when it is due, at most once every ten minutes. */
+    private fun freshen() {
+        val app = requireNotNull(context).applicationContext
+        val now = SystemClock.elapsedRealtime()
+        if (!Books.isDue() || !Net.online(app) || (asked > 0 && now - asked < AGAIN)) return
+        asked = now
+        away.launch {
+            runCatching {
+                Google.init(app)
+                Dav.init(app)
+                Dbx.init(app)
+                Odr.init(app)
+                Sources.init(app)
+                PlayPrefs.init(app)
+                if (Scanner.data.tracks.isEmpty()) Scanner.init(app)
+                Books.lookIfDue()
+            }
+                .onFailure { Scanner.note("books: the look for KueBooks stopped: " + it.message) }
+        }
     }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
@@ -118,7 +158,15 @@ class BookShelfProvider : ContentProvider() {
 
         private const val LIST = "audiobooks"
         private const val COVER = "cover"
-        private val COLUMNS = arrayOf("id", "title", "author", "cover", "heard", "at", "done")
+        private val COLUMNS = arrayOf("id", "title", "author", "cover", "heard", "at", "done", "sound")
+        private const val AGAIN = 10 * 60_000L
+
+        @Volatile private var asked = 0L
+        private val away = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        /** The address of the list. */
+        fun shelf(c: Context): Uri = Uri.parse("content://" + c.packageName + ".books/" + LIST)
+
         private const val WAIT = 10L
 
         /** The SHA-256 of the certificate KueBooks and most Kue apps are signed with. */

@@ -1,4 +1,4 @@
-// v2026.12.30.3
+// v2026.12.30.4
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -61,6 +61,8 @@ object Books {
         val narrator: String? = null,
         // How thoroughly the chapters inside a one-file book have been looked for (2: every kind KueSounds knows).
         val chapterLook: Int? = null,
+        // Made of files that were each looked at and are sound. Missing in audiobooks kept from before they were.
+        val sound: Boolean? = null,
     ) {
         val audio: Boolean
             get() = kind == "audio"
@@ -130,6 +132,12 @@ object Books {
             save()
         }
         letNamelessGo()
+        // Those that may be made of papers and pictures. A real one is found again at the next look, with its place.
+        val all = books
+        if (all.any { BookRules.doubtful(it, all) }) {
+            books = all.filterNot { BookRules.doubtful(it, all) }
+            save()
+        }
     }
 
     /**
@@ -139,7 +147,7 @@ object Books {
     private fun letNamelessGo() {
         if (lookPrefs().getBoolean("nameless", false)) return
         lookPrefs().edit().putBoolean("nameless", true).apply()
-        for (b in books.filter { it.audio && it.from == "Drive" && generic(it.title) }) takeOff(b.id)
+        for (b in books.filter { it.audio && it.from == "Drive" && BookRules.generic(it.title) }) takeOff(b.id)
     }
 
     private fun isVaults(b: Book): Boolean = b.audio && b.id.startsWith("d:") && VAULT in setOf(b.title, b.author)
@@ -170,6 +178,15 @@ object Books {
 
     /** All of them can be found again. */
     fun putBack() = lookPrefs().edit().remove("off").apply()
+
+    /** How much sound the last look found that is too short for a book or has no name of its own. */
+    var unlikely by mutableStateOf(0)
+        private set
+
+    /** Whether that is listed too. */
+    fun showsUnlikely(): Boolean = ::app.isInitialized && lookPrefs().getBoolean("unlikely", false)
+
+    fun showUnlikely(yes: Boolean) = lookPrefs().edit().putBoolean("unlikely", yes).apply()
 
     fun remove(id: String) {
         books
@@ -300,33 +317,8 @@ object Books {
 
     // Books in your Drive
 
-    /** Folder names that hold books: Audiobooks, Audio Books, Books, Ebooks, Kindle, Audible, LibriVox, Spoken word. */
-    fun isBookFolderName(name: String): Boolean {
-        val n = name.trim().lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
-        return n in
-            setOf(
-                "audiobooks",
-                "audiobook",
-                "audio books",
-                "audio book",
-                "books",
-                "book",
-                "ebooks",
-                "ebook",
-                "e books",
-                "e book",
-                "kindle",
-                "audible",
-                "librivox",
-                "spoken word",
-                "my books",
-                "my audiobooks",
-                "talking books",
-            )
-    }
-
     /** The ids of the Drive's book folders and every folder inside them. */
-    fun bookFolders(d: LibraryData): Set<String> = foldersIn(d.folders, ::isBookFolderName)
+    fun bookFolders(d: LibraryData): Set<String> = foldersIn(d.folders, BookRules::isBookFolderName)
 
     /** The folder KueVault keeps its papers and recordings in. */
     private const val VAULT = "KueVault"
@@ -369,112 +361,6 @@ object Books {
 
     private val partFolder = Regex("^(cd|disc|disk|part|vol|volume)\\s*\\d+.*$", RegexOption.IGNORE_CASE)
 
-    /** "Author - Title" in a name: both, else the whole name as the title. */
-    fun split(name: String): Pair<String, String> {
-        val stem = name.substringBeforeLast('.').ifEmpty { name }.replace('_', ' ').trim()
-        val i = stem.indexOf(" - ")
-        val (a, t) = if (i > 0) stem.substring(0, i).trim() to stem.substring(i + 3).trim() else "" to stem
-        // "2024 - Rinsed" read as author "2024": the year was in front, so the rest is the title.
-        if (Regex("^(19|20)\\d{2}$").matches(a)) return "" to clean(t)
-        return a to clean(t)
-    }
-
-    /**
-     * The author and title in the name of the [folder] a book's [files] are in. Names are written both ways round, so
-     * the side that the files are named after is the title.
-     */
-    fun inFolder(folder: String, files: List<String>): Pair<String, String> {
-        val (author, title) = split(folder)
-        val named = Catalogue.compact(sharedName(files))
-        if (author.isEmpty() || named.length < 3) return author to title
-        fun fits(side: String) = Catalogue.compact(side).let { it.length > 2 && (it in named || named in it) }
-        return if (fits(author) && !fits(title)) title to clean(author) else author to title
-    }
-
-    /**
-     * A book's name without what folder names often carry besides it: a year in front, and a kind or "Unabridged" in
-     * brackets at the end. Brackets with a number in, such as "(Book 2)", stay, as they tell the series.
-     */
-    fun clean(title: String): String {
-        var t = title.trim()
-        t = t.replace(Regex("^(19|20)\\d{2}\\s*[-–.:]\\s*"), "")
-        t = t.replace(Regex("\\s*[(\\[]\\s*[^()\\[\\]\\d]{2,30}[)\\]]\\s*$"), "")
-        return t.trim().ifEmpty { title.trim() }
-    }
-
-    /** Words that aren't a book's name: a book tagged or named only this is named from its files instead. */
-    private val GENERIC =
-        setOf(
-            "audiobook",
-            "audio book",
-            "audiobooks",
-            "book",
-            "unknown",
-            "unknown album",
-            "untitled",
-            "audio",
-            "mp3",
-            "cd",
-            "disc",
-        )
-
-    /** Whether [name] is no book's name: one of those words, or a name for a folder of books. */
-    fun generic(name: String): Boolean = name.trim().lowercase() in GENERIC || isBookFolderName(name)
-
-    /** Endings of files that go by "audio" but hold none KueSounds can play: lists, tunes, Audible's locked ones. */
-    private val NOT_SOUND = setOf("m3u", "m3u8", "pls", "cue", "lrc", "mid", "midi", "aa", "aax", "aaxc")
-
-    /**
-     * Whether a file is sound for an audiobook. A search of a Drive by name brings back folders, papers and pictures
-     * too, so each file found is looked at by its own kind and ending.
-     */
-    fun isSound(name: String, mime: String): Boolean =
-        !mime.startsWith("application/vnd.google-apps") &&
-            Library.ending(name) !in NOT_SOUND &&
-            Library.isMusic(name, mime)
-
-    /**
-     * Whether the [files] of a [folder] are each a book of their own: they lie loose in one only named for books, and
-     * neither their names nor the [albums] they are tagged with say they belong together.
-     */
-    fun eachABook(folder: String, files: List<String>, albums: List<String> = emptyList()): Boolean =
-        files.size > 1 &&
-            generic(folder) &&
-            sharedName(files).isEmpty() &&
-            albums.map { clean(it) }.filterNot { it.isBlank() || generic(it) }.distinct().size != 1
-
-    /**
-     * The name the files of a book share ("Flyte 01", "Flyte 02" → "Flyte"), with part, disc and track words and
-     * numbers taken off the end; "" when they share fewer than three letters.
-     */
-    fun sharedName(names: List<String>): String {
-        val list = names.map { it.substringBeforeLast('.').trim() }.filter { it.isNotEmpty() }
-        if (list.isEmpty()) return ""
-        var p = list.first()
-        for (n in list.drop(1)) {
-            var i = 0
-            while (i < p.length && i < n.length && p[i].lowercase() == n[i].lowercase()) i++
-            p = p.take(i)
-        }
-        if (list.size == 1) p = p.replace(Regex("[\\s_-]*\\d+$"), "")
-        var t = p
-        repeat(3) {
-            t =
-                t.replace(
-                        Regex(
-                            "(?i)(?:(?:^|[\\s_\\-–.:(\\[]+)(?:part|disc|disk|cd|track|chapter|ch|pt))?[\\s_.]*\\d*[\\s_\\-–.:(\\[]*$"
-                        ),
-                        "",
-                    )
-                    .trim()
-        }
-        return if (t.count { it.isLetter() } >= 3) t else ""
-    }
-
-    /** The year at the front of a folder's name ("2024 - Rinsed"), or "". */
-    fun yearIn(name: String): String =
-        Regex("^((19|20)\\d{2})\\s*[-–.:]").find(name.trim())?.groupValues?.get(1).orEmpty()
-
     /**
      * Finds the books in your Drive: audiobooks among the files the music scan found (in a book folder, an .m4b, or
      * marked Audiobook), and EPUB, PDF, text and comic files (PDF and text only inside a book folder).
@@ -488,6 +374,7 @@ object Books {
             val unread = Scanner.missedFrom + Google.booksSignedOut().map { "Google: $it" }
             val lost = unread.toHashSet()
             if (Scanner.data.tracks.isEmpty()) lost += Sources.mainName()
+            val odd = HashSet<Book>()
             try {
                 val d = Scanner.data
                 val inBooks = bookFolders(d)
@@ -500,45 +387,53 @@ object Books {
                 // Audiobooks: one book per .m4b file, else one per folder (CD 1, CD 2... folders join their parent's
                 // book).
                 val vault = vaultFolders(d.folders)
-                val audio = d.tracks.filter {
-                    isBookTrack(it, inBooks) && it.folderId !in vault && isSound(it.fileName, it.mime)
-                }
+                val audio =
+                    d.tracks.filter {
+                        isBookTrack(it, inBooks) && it.folderId !in vault && BookRules.isSound(it.fileName, it.mime)
+                    }
                 for (t in audio) sounds[t.id] = SoundFile(t.fileName, t.mime, t.size)
                 val loose =
                     audio
                         .groupBy { it.folderId }
                         .filter { (id, files) ->
-                            eachABook(byId[id]?.name.orEmpty(), files.map { it.fileName }, files.map { it.album })
+                            BookRules.eachABook(
+                                byId[id]?.name.orEmpty(),
+                                files.map { it.fileName },
+                                files.map { it.album },
+                            )
                         }
                         .keys
                 val (single, inFolders) =
                     audio.partition {
                         it.folderId in loose ||
                             it.fileName.lowercase().endsWith(".m4b") &&
-                            audio.count { o -> o.folderId == it.folderId } == 1 ||
+                                audio.count { o -> o.folderId == it.folderId } == 1 ||
                             it.fileName.lowercase().endsWith(".m4b") && it.durationMs > 3 * 3_600_000L
                     }
                 for (t in single) {
-                    val (a, ti) = split(t.fileName)
-                    val singleTitle =
-                        t.album.takeUnless { it.isBlank() || generic(it) }
-                            ?: t.title.takeUnless { it.isBlank() || generic(it) }
-                            ?: ti.ifBlank { t.album.ifBlank { "Audiobook" } }
+                    val (a, ti) = BookRules.split(t.fileName)
+                    val named =
+                        listOf(t.album, t.title, ti, byId[t.folderId]?.name.orEmpty()).firstOrNull {
+                            it.isNotBlank() && !BookRules.generic(it)
+                        }
+                    val singleTitle = named ?: "Audiobook"
                     val singleSeries = seriesFrom(singleTitle, "", "", "")
                     found +=
                         Book(
-                            series = singleSeries?.first,
-                            seriesNo = singleSeries?.second,
-                            narrator = t.composer?.trim()?.ifEmpty { null },
-                            id = "f:" + t.id,
-                            title = singleTitle,
-                            author = t.albumArtist.ifBlank { t.artist }.ifBlank { a },
-                            kind = "audio",
-                            parts = listOf(Part(t.title.ifBlank { ti }, "drive:" + t.id, t.durationMs)),
-                            from = "Drive",
-                            cover = Scanner.artForTrack(t)?.path.orEmpty(),
-                            year = if (t.year > 0) t.year.toString() else "",
-                        )
+                                series = singleSeries?.first,
+                                seriesNo = singleSeries?.second,
+                                narrator = t.composer?.trim()?.ifEmpty { null },
+                                id = "f:" + t.id,
+                                title = singleTitle,
+                                author = t.albumArtist.ifBlank { t.artist }.ifBlank { a },
+                                kind = "audio",
+                                parts = listOf(Part(t.title.ifBlank { ti }, "drive:" + t.id, t.durationMs)),
+                                from = "Drive",
+                                sound = true,
+                                cover = Scanner.artForTrack(t)?.path.orEmpty(),
+                                year = if (t.year > 0) t.year.toString() else "",
+                            )
+                            .also { if (named == null) odd += it }
                 }
                 val groups = inFolders.groupBy { t ->
                     val f = t.folderId?.let { byId[it] }
@@ -574,22 +469,20 @@ object Books {
                             .maxByOrNull { it.value }
                             ?.key
                             .orEmpty()
-                    val (fa, ft) = inFolder(f?.name.orEmpty(), files.map { it.fileName })
+                    val (fa, ft) = BookRules.inFolder(f?.name.orEmpty(), files.map { it.fileName })
                     val parentName = f?.parent?.let { byId[it] }?.name.orEmpty()
                     val author =
                         artistTag
                             .ifEmpty { fa }
                             .ifEmpty {
-                                if (parentName.isNotEmpty() && !isBookFolderName(parentName)) parentName else ""
+                                if (parentName.isNotEmpty() && !BookRules.isBookFolderName(parentName)) parentName
+                                else ""
                             }
                     val bookTitle =
-                        clean(albumTag)
-                            .takeUnless { generic(it) }
-                            .orEmpty()
-                            .ifEmpty { ft.takeUnless { generic(it) }.orEmpty() }
-                            .ifEmpty { sharedName(files.map { it.title.ifBlank { it.fileName } }) }
-                            .ifEmpty { sharedName(files.map { it.fileName }) }
-                            .ifEmpty { split(sorted.first().fileName).second }
+                        BookRules.titleOf(ft, files.map { it.fileName }, albumTag)
+                            .ifEmpty { BookRules.sharedName(files.map { it.title.ifBlank { it.fileName } }) }
+                            .ifEmpty { BookRules.sharedName(files.map { it.fileName }) }
+                            .ifEmpty { BookRules.split(sorted.first().fileName).second }
                             .ifEmpty { "Audiobook" }
                     val ser = seriesFrom(bookTitle, f?.name.orEmpty(), parentName, author)
                     // Audiobooks usually carry the reader's name as the composer.
@@ -602,31 +495,35 @@ object Books {
                             ?.key
                     found +=
                         Book(
-                            series = ser?.first,
-                            seriesNo = ser?.second?.ifEmpty { null },
-                            narrator = reader,
-                            id = "d:$folderId",
-                            title = bookTitle,
-                            author = author,
-                            kind = "audio",
-                            parts =
-                                sorted.mapIndexed { i, t ->
-                                    Part(
-                                        t.title.ifBlank { split(t.fileName).second }.ifBlank { "Part " + (i + 1) },
-                                        "drive:" + t.id,
-                                        t.durationMs,
-                                    )
-                                },
-                            from = "Drive",
-                            cover = sorted.firstNotNullOfOrNull { Scanner.artForTrack(it)?.path }.orEmpty(),
-                            year =
-                                files
-                                    .firstOrNull { it.year > 0 }
-                                    ?.year
-                                    ?.toString()
-                                    .orEmpty()
-                                    .ifEmpty { yearIn(f?.name.orEmpty()) },
-                        )
+                                series = ser?.first,
+                                seriesNo = ser?.second?.ifEmpty { null },
+                                narrator = reader,
+                                id = "d:$folderId",
+                                title = bookTitle,
+                                author = author,
+                                kind = "audio",
+                                parts =
+                                    sorted.mapIndexed { i, t ->
+                                        Part(
+                                            t.title
+                                                .ifBlank { BookRules.split(t.fileName).second }
+                                                .ifBlank { "Part " + (i + 1) },
+                                            "drive:" + t.id,
+                                            t.durationMs,
+                                        )
+                                    },
+                                from = "Drive",
+                                sound = true,
+                                cover = sorted.firstNotNullOfOrNull { Scanner.artForTrack(it)?.path }.orEmpty(),
+                                year =
+                                    files
+                                        .firstOrNull { it.year > 0 }
+                                        ?.year
+                                        ?.toString()
+                                        .orEmpty()
+                                        .ifEmpty { BookRules.yearIn(f?.name.orEmpty()) },
+                            )
+                            .also { if (BookRules.nameless(bookTitle)) odd += it }
                 }
                 // Ebooks.
                 lookingWords = "Looking for ebooks in your Drive"
@@ -650,7 +547,7 @@ object Books {
                         }
                     if ((kind == "pdf" || kind == "txt") && (fi.parent == null || fi.parent !in inBooks)) continue
                     fi.parent?.let { parentOf[fi.id] = it }
-                    val (a, ti) = split(fi.name)
+                    val (a, ti) = BookRules.split(fi.name)
                     val ebookSeries = seriesFrom(ti, "", byId[fi.parent ?: ""]?.name.orEmpty(), a)
                     found +=
                         Book(
@@ -671,7 +568,7 @@ object Books {
                 for (who in Google.accountsFor("books")) {
                     lookingWords = "Looking for books in $who"
                     runCatching {
-                        booksIn(who).also { b ->
+                        booksIn(who, odd).also { b ->
                             found += b
                             Sources.record("Google: $who", "books", b.size)
                             runCatching { extras += folderExtras(b.mapNotNull { folderOf(it) }.distinct(), who) }
@@ -686,7 +583,7 @@ object Books {
                 for (a in Odr.accountsFor("books")) {
                     lookingWords = "Looking for books in OneDrive"
                     runCatching {
-                        withContext(Dispatchers.IO) { booksInList(Odr.listAll(a, "books"), "OneDrive " + a.label) }
+                        withContext(Dispatchers.IO) { booksInList(Odr.listAll(a, "books"), "OneDrive " + a.label, odd) }
                             .also {
                                 found += it
                                 Sources.record("OneDrive: " + a.label, "books", it.size)
@@ -706,7 +603,9 @@ object Books {
                 for (a in Dbx.accountsFor("books")) {
                     lookingWords = "Looking for books in Dropbox"
                     runCatching {
-                        withContext(Dispatchers.IO) { booksInDbx(a) }
+                        withContext(Dispatchers.IO) {
+                                booksInList(Dbx.listAll(a, "books"), "Dropbox " + a.label, odd)
+                            }
                             .also {
                                 found += it
                                 Sources.record("Dropbox: " + a.label, "books", it.size)
@@ -726,7 +625,7 @@ object Books {
                 for (a in Dav.accountsFor("books")) {
                     lookingWords = "Looking for books in " + a.label
                     runCatching {
-                        withContext(Dispatchers.IO) { booksInDav(a) }
+                        withContext(Dispatchers.IO) { booksInList(Dav.listAll(a, "books"), a.label, odd) }
                             .also {
                                 found += it
                                 Sources.record(a.label, "books", it.size)
@@ -743,7 +642,14 @@ object Books {
                 // A picture in a book's folder is its cover, and a text file beside it its details; such a text file
                 // isn't a book.
                 lookingWords = "Reading covers and details in the book folders"
-                val unique = once(found)
+                val once = once(found)
+                unlikely = once.count { it in odd }
+                if (unlikely > 0)
+                    Scanner.note(
+                        "books: too short or with no name: " +
+                            once.filter { it in odd }.take(6).joinToString { it.title + " · " + madeOf(it) }
+                    )
+                val unique = if (showsUnlikely()) once else once.filter { it !in odd }
                 val filled = runCatching {
                     fromFolders(unique)
                 }
@@ -756,33 +662,37 @@ object Books {
                 // Keep what was found before (looked-up covers and details), drop Drive books no longer there.
                 val before = books.associateBy { it.id }
                 val off = takenOff()
-                val merged = found.filter { it.id !in off }.map { n ->
-                    val o = before[n.id] ?: return@map n.copy(added = System.currentTimeMillis())
-                    // What a look-up made of a folder's name ("eBooks") was some other book.
-                    if (generic(o.title)) return@map n.copy(added = o.added)
-                    // The name as read now, with what a look-up found kept. A look-up that found nothing is tried again
-                    // with the cleaner
-                    // name. Chapters found inside a one-file book are kept, as the scan only sees the one file.
-                    val keptParts =
-                        if (n.parts.size == 1 && o.parts.size > 1 && o.parts.all { it.src == n.parts[0].src }) o.parts
-                        else n.parts
-                    val found = o.looked && (o.cover.isNotEmpty() || o.about.isNotEmpty())
-                    n.copy(
-                        author = n.author.ifBlank { o.author },
-                        cover = o.cover.ifEmpty { n.cover },
-                        about = o.about.ifEmpty { n.about },
-                        year = o.year.ifEmpty { n.year },
-                        looked = found,
-                        added = o.added,
-                        parts = keptParts,
-                        chapterLook = if (keptParts === o.parts) o.chapterLook else null,
-                    )
-                }
+                val merged =
+                    found
+                        .filter { it.id !in off }
+                        .map { n ->
+                            val o = before[n.id] ?: return@map n.copy(added = System.currentTimeMillis())
+                            // What a look-up made of a folder's name ("eBooks") was some other book.
+                            if (BookRules.generic(o.title)) return@map n.copy(added = o.added)
+                            // The name as read now, with what a look-up found kept. A look-up that found nothing is
+                            // tried again with the cleaner name. Chapters found inside a one-file book are kept, as the
+                            // scan only sees the one file.
+                            val keptParts =
+                                if (n.parts.size == 1 && o.parts.size > 1 && o.parts.all { it.src == n.parts[0].src })
+                                    o.parts
+                                else n.parts
+                            val found = o.looked && (o.cover.isNotEmpty() || o.about.isNotEmpty())
+                            n.copy(
+                                author = n.author.ifBlank { o.author },
+                                cover = o.cover.ifEmpty { n.cover },
+                                about = o.about.ifEmpty { n.about },
+                                year = o.year.ifEmpty { n.year },
+                                looked = found,
+                                added = o.added,
+                                parts = keptParts,
+                                chapterLook = if (keptParts === o.parts) o.chapterLook else null,
+                            )
+                        }
                 val had = books.size
                 books = after(books, merged) { Sources.whereFrom(it) in lost }
                 save()
-                if (lost.isNotEmpty())
-                    Scanner.note("books: not looked in: " + lost.joinToString())
+                told()
+                if (lost.isNotEmpty()) Scanner.note("books: not looked in: " + lost.joinToString())
                 Scanner.note("books: $had before the look, " + books.size + " after")
                 if (lost.isEmpty())
                     lookPrefs().edit().putLong("at", System.currentTimeMillis()).putInt("by", BUILD).apply()
@@ -799,7 +709,9 @@ object Books {
                 )
                 // Covers and details for new ones, a few at a time.
                 lookingWords = "Finding covers and details"
-                for (b in books.filter { !it.looked }.take(40)) lookUp(b)
+                val more = books.filter { !it.looked }.take(40)
+                for (b in more) lookUp(b)
+                if (more.isNotEmpty()) told()
             } finally {
                 looking = false
                 lookingWords = ""
@@ -811,21 +723,16 @@ object Books {
      * joining their parent's), a lone .m4b file a book of its own, and every ebook. Read from the file names, as these
      * files aren't in the music scan; lengths come when each is played. Each file is remembered with its account.
      */
-    private suspend fun booksIn(who: String): List<Book> {
+    private suspend fun booksIn(who: String, odd: MutableSet<Book>): List<Book> {
         val folders = Drive.listAll("trashed = false and mimeType = 'application/vnd.google-apps.folder'", who)
         val audio = Drive.listAll("trashed = false and (mimeType contains 'audio/' or name contains '.m4b')", who)
         val ebooks = Drive.listAll(EBOOK_QUERY, who)
         Google.remember(who, audio.map { it.id } + ebooks.map { it.id }, "books")
-        return booksFrom(folders, audio, ebooks).also { Scanner.note("books: " + it.size + " found in " + who) }
+        return booksFrom(folders, audio, ebooks, odd).also { Scanner.note("books: " + it.size + " found in " + who) }
     }
 
-    /** The books in a Dropbox account given Books, found the same way. */
-    private fun booksInDbx(a: Dbx.Account): List<Book> = booksInList(Dbx.listAll(a, "books"), "Dropbox " + a.label)
-
-    /** The books in a WebDAV account given Books, found the same way. */
-    private fun booksInDav(a: Dav.Account): List<Book> = booksInList(Dav.listAll(a, "books"), a.label)
-
-    private fun booksInList(all: List<Drive.FileInfo>, label: String): List<Book> {
+    /** The books in a OneDrive, Dropbox or WebDAV account given Books, found the same way. */
+    private fun booksInList(all: List<Drive.FileInfo>, label: String, odd: MutableSet<Book>): List<Book> {
         synchronized(extras) {
             extras +=
                 all.filter {
@@ -836,7 +743,7 @@ object Books {
         val folders = all.filter { it.mime == "application/vnd.google-apps.folder" }
         val audio = all.filter { it.mime.startsWith("audio/") || it.name.lowercase().endsWith(".m4b") }
         val ebooks = all.filter { n -> listOf(".epub", ".pdf", ".cbz", ".txt").any { n.name.lowercase().endsWith(it) } }
-        return booksFrom(folders, audio, ebooks).also { Scanner.note("books: " + it.size + " found in " + label) }
+        return booksFrom(folders, audio, ebooks, odd).also { Scanner.note("books: " + it.size + " found in " + label) }
     }
 
     /**
@@ -861,6 +768,9 @@ object Books {
             before.filter { it.from == "Drive" && it.id !in ids && unread(it) }
     }
 
+    /** Tells KueBooks that the list has changed. */
+    private fun told() = runCatching { app.contentResolver.notifyChange(BookShelfProvider.shelf(app), null) }
+
     private fun lookPrefs() = app.getSharedPreferences("book-looks", Context.MODE_PRIVATE)
 
     private const val BUILD = BuildConfig.VERSION_CODE
@@ -871,9 +781,13 @@ object Books {
 
     /** Looks for the books again when it is due, so that ones gone from the Drive leave the list. */
     suspend fun lookIfDue() {
-        if (!::app.isInitialized) return
+        if (isDue()) findInDrive()
+    }
+
+    fun isDue(): Boolean {
+        if (!::app.isInitialized) return false
         val p = lookPrefs()
-        if (due(p.getLong("at", 0), p.getInt("by", 0), System.currentTimeMillis())) findInDrive()
+        return due(p.getLong("at", 0), p.getInt("by", 0), System.currentTimeMillis())
     }
 
     /** A sound file as its Drive tells of it, for the report. */
@@ -984,15 +898,21 @@ object Books {
     private fun hashOf(text: String): String =
         MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
 
-    private fun booksFrom(
+    /** The books made of these [folders] and files. Those that may be no book go in [odd] as well. */
+    fun booksFrom(
         folders: List<Drive.FileInfo>,
         allAudio: List<Drive.FileInfo>,
         ebooks: List<Drive.FileInfo>,
+        odd: MutableSet<Book>,
     ): List<Book> {
         val byId = folders.associateBy { it.id }
-        val vault = vaultFolders(folders.map { Folder(it.id, it.name, it.parent) })
-        val (audio, others) =
-            allAudio.filter { it.parent !in vault }.partition { isSound(it.name, it.mime) }
+        val tree = folders.map { Folder(it.id, it.name, it.parent) }
+        val vault = vaultFolders(tree)
+        val inBooks = foldersIn(tree, BookRules::isBookFolderName)
+        fun little(files: List<Drive.FileInfo>) =
+            files.none { it.parent in inBooks || it.name.lowercase().endsWith(".m4b") } &&
+                BookRules.tooLittle(files.map { it.size })
+        val (audio, others) = allAudio.filter { it.parent !in vault }.partition { BookRules.isSound(it.name, it.mime) }
         if (others.isNotEmpty())
             Scanner.note(
                 "books: " +
@@ -1006,7 +926,7 @@ object Books {
         val loose =
             audio
                 .groupBy { it.parent }
-                .filter { (id, files) -> eachABook(byId[id]?.name.orEmpty(), files.map { it.name }) }
+                .filter { (id, files) -> BookRules.eachABook(byId[id]?.name.orEmpty(), files.map { it.name }) }
                 .keys
         val (single, rest) =
             audio.partition {
@@ -1014,21 +934,26 @@ object Books {
                     it.name.lowercase().endsWith(".m4b") && audio.count { o -> o.parent == it.parent } == 1
             }
         for (f in single) {
-            val (a, ti) = split(f.name)
+            val (a, name) = BookRules.split(f.name)
             val parentName = f.parent?.let { byId[it] }?.name.orEmpty()
+            val ti = listOf(name, parentName).firstOrNull { it.isNotBlank() && !BookRules.generic(it) } ?: "Audiobook"
             val ser = seriesFrom(ti, "", parentName, a)
             out +=
                 Book(
-                    id = "f:" + f.id,
-                    title = ti,
-                    author =
-                        a.ifEmpty { if (parentName.isNotEmpty() && !isBookFolderName(parentName)) parentName else "" },
-                    kind = "audio",
-                    parts = listOf(Part(ti, "drive:" + f.id, 0)),
-                    from = "Drive",
-                    series = ser?.first,
-                    seriesNo = ser?.second?.ifEmpty { null },
-                )
+                        id = "f:" + f.id,
+                        title = ti,
+                        author =
+                            a.ifEmpty {
+                                parentName.takeUnless { it == ti || BookRules.isBookFolderName(it) }.orEmpty()
+                            },
+                        kind = "audio",
+                        parts = listOf(Part(ti, "drive:" + f.id, 0)),
+                        from = "Drive",
+                        sound = true,
+                        series = ser?.first,
+                        seriesNo = ser?.second?.ifEmpty { null },
+                    )
+                    .also { if (BookRules.generic(ti) || little(listOf(f))) odd += it }
         }
         val groups = rest.groupBy { f ->
             val p = f.parent?.let { byId[it] }
@@ -1043,30 +968,34 @@ object Books {
                         { natural(it.name) },
                     )
                 )
-            val (fa, ft) = inFolder(fo?.name.orEmpty(), files.map { it.name })
+            val (fa, ft) = BookRules.inFolder(fo?.name.orEmpty(), files.map { it.name })
             val parentName = fo?.parent?.let { byId[it] }?.name.orEmpty()
-            val author = fa.ifEmpty { if (parentName.isNotEmpty() && !isBookFolderName(parentName)) parentName else "" }
+            val author = fa.ifEmpty {
+                if (parentName.isNotEmpty() && !BookRules.isBookFolderName(parentName)) parentName else ""
+            }
             val title =
-                ft.takeUnless { generic(it) }
+                ft.takeUnless { BookRules.generic(it) }
                     .orEmpty()
-                    .ifEmpty { sharedName(files.map { it.name }) }
-                    .ifEmpty { split(sorted.first().name).second }
+                    .ifEmpty { BookRules.sharedName(files.map { it.name }) }
+                    .ifEmpty { BookRules.split(sorted.first().name).second }
                     .ifEmpty { "Audiobook" }
             val ser = seriesFrom(title, fo?.name.orEmpty(), parentName, author)
             out +=
                 Book(
-                    id = "d:$folderId",
-                    title = title,
-                    author = author,
-                    kind = "audio",
-                    parts =
-                        sorted.mapIndexed { i, f ->
-                            Part(split(f.name).second.ifBlank { "Part " + (i + 1) }, "drive:" + f.id, 0)
-                        },
-                    from = "Drive",
-                    series = ser?.first,
-                    seriesNo = ser?.second?.ifEmpty { null },
-                )
+                        id = "d:$folderId",
+                        title = title,
+                        author = author,
+                        kind = "audio",
+                        parts =
+                            sorted.mapIndexed { i, f ->
+                                Part(BookRules.split(f.name).second.ifBlank { "Part " + (i + 1) }, "drive:" + f.id, 0)
+                            },
+                        from = "Drive",
+                        sound = true,
+                        series = ser?.first,
+                        seriesNo = ser?.second?.ifEmpty { null },
+                    )
+                    .also { if (BookRules.nameless(title) || little(files)) odd += it }
         }
         for (fi in ebooks) {
             val lower = fi.name.lowercase()
@@ -1078,7 +1007,7 @@ object Books {
                     lower.endsWith(".txt") -> "txt"
                     else -> continue
                 }
-            val (a, ti) = split(fi.name)
+            val (a, ti) = BookRules.split(fi.name)
             val ser = seriesFrom(ti, "", fi.parent?.let { byId[it] }?.name.orEmpty(), a)
             out +=
                 Book(
@@ -1111,7 +1040,11 @@ object Books {
             return m.groupValues[1].trim() to m.groupValues[2].trimStart('0').ifEmpty { "0" }
         }
         val parent = parentName.trim()
-        if (parent.isEmpty() || isBookFolderName(parent) || Catalogue.compact(parent) == Catalogue.compact(author))
+        if (
+            parent.isEmpty() ||
+                BookRules.isBookFolderName(parent) ||
+                Catalogue.compact(parent) == Catalogue.compact(author)
+        )
             return null
         val no =
             Regex("^(?:book\\s*)?(\\d{1,3})\\b", RegexOption.IGNORE_CASE)
@@ -1245,7 +1178,8 @@ object Books {
     suspend fun lookUp(b: Book): Book =
         withContext(Dispatchers.IO) {
             // A name that is no book's finds some other book.
-            if (generic(b.title)) return@withContext b.copy(looked = true).also { if (get(b.id) != null) put(it) }
+            if (BookRules.generic(b.title))
+                return@withContext b.copy(looked = true).also { if (get(b.id) != null) put(it) }
             val title = b.title.replace(Regex("\\s*[(\\[].*?[)\\]]"), "").trim()
             var cover = ""
             var about = ""
@@ -1353,7 +1287,7 @@ object Books {
                     type.startsWith("audio/") -> "audio"
                 else -> return null
             }
-        val (a, t) = split(name.ifEmpty { "Book" })
+        val (a, t) = BookRules.split(name.ifEmpty { "Book" })
         val id = "p:" + Integer.toHexString((uri.toString() + size).hashCode())
         val b =
             Book(

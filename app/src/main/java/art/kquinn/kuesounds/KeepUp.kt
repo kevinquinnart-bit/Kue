@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.30
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -102,6 +102,10 @@ object KeepUp {
     suspend fun run(c: Context) {
         val app = c.applicationContext
         Google.init(app)
+        Dav.init(app)
+        Dbx.init(app)
+        Odr.init(app)
+        Sources.init(app)
         KueSettings.init(app)
         PlayPrefs.init(app)
         Scanner.init(app)
@@ -115,6 +119,8 @@ object KeepUp {
         runCatching { Backup.ifDue() }
         // New podcast episodes are looked for here too, so per-show downloads and notices happen with the app shut.
         runCatching { if (Podcasts.refreshIfStale()) Podcasts.refresh() }
+        if (Net.online(app))
+            runCatching { Books.lookIfDue() }.onFailure { Scanner.note("books: the look stopped: " + it.message) }
         if (!mayDownload(app)) return
         // Songs, then episodes, then audiobooks, within Android's ten minutes for a run.
         val until = System.currentTimeMillis() + 9 * 60_000L
