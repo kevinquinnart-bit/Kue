@@ -1,0 +1,132 @@
+   50  Android 15
+   50  screen 1080 2400 WebView Current WebView Update Service state
+   51  draws with ['skiagl']
+   80  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+  104  contents ['Under a minute left in this chapter', '0%', '"Cover"', "Alice's Adventures in Wonderland", 'Close', 'Contents', 'Highlights', 'Bookmarks 1', 'Alice’s Adventures in Wonderland', 'THE MILLENNIUM FULCRUM EDITION 3.0', 'Contents', 'CHAPTER I. Down the Rabbit-Hole', 'CHAPTER II. The Pool of Tears', 'CHAPTER III. A Caucus-Race and a Long Tale']
+  113  ok   an old bookmark still leads to its page (5, 0.5385)
+  116  ok   a way back is there
+  120  back at (0, 0.0)
+  141  ok   a tap at the right edge goes on (3, 0.0) (3, 0.1)
+  144  ok   and at the left edge goes back (3, 0.0)
+  147  ok   a tap in the middle brings the bars
+  151  ok   and puts them away
+  156  BAD  holding a word brings what can be done with it ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”']
+  169  NOT ON SCREEN: Highlight, Green | 6 min left in this chapter / 8% / CHAPTER II. The Pool of Tears / CHAPTER II. The Pool of Tears / “Curiouser and curiouser!” cried Alice (she was so much surprised, that for the moment she quite forgot how to speak good English); “now I’m opening out like the largest telescope that ever was! Good-bye, feet!” (for when she looked down at her feet, they seemed to be almost out of sight, they were ge
+  170  BAD  highlighted in green []
+  171  lit at None
+  180  ok   underlined ['line']
+  194  meaning ['CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'forgot', 'Close', 'Verb', '1. simple past of forget', '2. past participle of forget']
+  198  ok   back closes a panel, not the book
+  210  ok   bookmarked [{'at': 1798594778621, 'frac': 0.0, 'name': 'CHAPTER II. The Pool of Tears, 8%', 'part': 3, 'spot': {'at': 0, 'line': 0}, 'words': 'CHAPTER II. The Pool of Tears'}]
+  216  ok   and not
+  267  ok   found ['Find in this book', '22 places']
+  274  BAD  and lit on its page (2, 0.0)
+  298  NOT ON SCREEN: How the page looks | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  303  NO SLIDE Size ['6 min left in this chapter', '1%', 'CHAPTER I. Down the Rabbit-Hole', 'CHAPTER I. Down the Rabbit-Hole', '“What a curious feeling!” said Alice; “I must be shutting up like a telescope.”', 'So she set to work, and very soon finished off the cake.']
+  317  NOT ON SCREEN: Sepia | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  329  NOT ON SCREEN: Dyslexia | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  344  NOT ON SCREEN: Literata | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  352  NOT ON SCREEN: Wide | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  369  NOT ON SCREEN: Straight edges | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  381  NOT ON SCREEN: Bold starts | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  394  NOT ON SCREEN: Reading ruler | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  403  NOT ON SCREEN: Close | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  406  ok   the chapter holds (2, 0.0) (2, 0.0)
+  406  looks cat: /data/data/art.kquinn.kuebooks/shared_prefs/reader.xml: No such file or directory
+  429  NOT ON SCREEN: How the page looks | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  433  NO SLIDE Size ['6 min left in this chapter', '1%', 'CHAPTER I. Down the Rabbit-Hole', 'CHAPTER I. Down the Rabbit-Hole', '“What a curious feeling!” said Alice; “I must be shutting up like a telescope.”', 'So she set to work, and very soon finished off the cake.']
+  445  NOT ON SCREEN: Night | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  458  NOT ON SCREEN: Book | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  472  NOT ON SCREEN: Straight edges | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  485  NOT ON SCREEN: Bold starts | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  497  NOT ON SCREEN: Reading ruler | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  505  NOT ON SCREEN: Close | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  515  NO SLIDE Place in the book ['6 min left in this chapter', '1%', 'CHAPTER I. Down the Rabbit-Hole', 'CHAPTER I. Down the Rabbit-Hole', '“What a curious feeling!” said Alice; “I must be shutting up like a telescope.”', 'So she set to work, and very soon finished off the cake.']
+  519  BAD  along the book by the line (2, 0.0) (2, 0.0)
+  532  NOT ON SCREEN: Back to where I was | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  536  ok   and back (2, 0.0)
+  560  NOT ON SCREEN: Contents, highlights and bookmarks | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  567  NOT ON SCREEN: CHAPTER III. | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  595  NOT ON SCREEN: Read aloud | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  606  BAD  reading aloud ['6 min left in this chapter', '1%', 'CHAPTER I. Down the Rabbit-Hole', 'CHAPTER I. Down the Rabbit-Hole', '“What a curious feeling!” said Alice; “I must be shutting up like a telescope.”', 'So she set to work, and very soon finished off the cake.']
+  606  BAD  the lit word moves [None, None, None]
+  606  BAD  a word is lit [0, 0, 0, 0]
+  606  notice 
+  606  session 
+  606  BAD  the lock screen has it
+  609  BAD  the headphones button pauses it
+  613  BAD  and goes on
+  625  NOT ON SCREEN: Choose a voice | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  630  BAD  voices to choose from []
+  634  NO SLIDE Speed ['6 min left in this chapter', '1%', 'CHAPTER I. Down the Rabbit-Hole', 'CHAPTER I. Down the Rabbit-Hole', '“What a curious feeling!” said Alice; “I must be shutting up like a telescope.”', 'So she set to work, and very soon finished off the cake.']
+  635  BAD  speed at its most []
+  643  NOT ON SCREEN: Close | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+  665  BAD  the pages turn as it reads (2, 0.0) (2, 0.0)
+  759  BAD  it read on with the screen off (2, 0.0) (2, 0.0)
+  805  ok   and in another app (2, 0.0) (2, 0.0)
+  807  BAD  still reading
+ 1029  BAD  on into the next chapter (2, 0.0) (2, 0.0)
+ 1045  NOT ON SCREEN: Choose a voice | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+ 1051  NO SLIDE Speed ['6 min left in this chapter', '1%', 'CHAPTER I. Down the Rabbit-Hole', 'CHAPTER I. Down the Rabbit-Hole', '“What a curious feeling!” said Alice; “I must be shutting up like a telescope.”', 'So she set to work, and very soon finished off the cake.']
+ 1064  NOT ON SCREEN: This chapter | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+ 1072  NOT ON SCREEN: Close | 6 min left in this chapter / 1% / CHAPTER I. Down the Rabbit-Hole / CHAPTER I. Down the Rabbit-Hole / Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversatio
+ 1083  NOT ON SCREEN: Stop reading aloud | Books / Carry on reading / Alice's Adventures in Wonderland / Lewis Carroll / 100% / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · 100% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on thi
+ 1087  ok   stopped
+ 1087  ok   and nothing left on the lock screen 
+ 1087  ok   no service left running
+ 1102  NOT ON SCREEN: Hear it | Books / Carry on reading / Alice's Adventures in Wonderland / Lewis Carroll / 100% / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · 100% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on thi
+ 1117  NOT ON SCREEN: Read from here | Books / Carry on reading / Alice's Adventures in Wonderland / Lewis Carroll / 100% / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · 100% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on thi
+ 1123  BAD  read from a word
+ 1136  NOT ON SCREEN: Stop reading aloud | Books / Carry on reading / Alice's Adventures in Wonderland / Lewis Carroll / 100% / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · 100% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on thi
+ 1160  pdf nothing picked out ['Page 1 of 6', '17%', 'Page 1']
+ 1185  BAD  pdf holding a word picks it out ['Page 1 of 6', '17%', 'Page 1']
+ 1185  cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+ 1218  scan nothing picked out ['Page 1 of 8', '13%', 'Page 1']
+ 1261  scan nothing picked out ['Page 1 of 8', '13%', 'Page 1']
+ 1304  scan nothing picked out ['Page 1 of 8', '13%', 'Page 1']
+ 1329  BAD  scan holding a word picks it out ['Page 1 of 8', '13%', 'Page 1']
+ 1329  cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+ 1353  BAD  arabic words are picked out
+ 1365  NOT ON SCREEN: Highlight, Blue | Under a minute left in this chapter / 0% / السرطان من للوقاية الصحيح الغذائي النظام / cover
+ 1367  BAD  and highlighted []
+ 1406  ok   manga: a tap on the left goes on (1, 0.0)
+ 1440  ok   back leaves the book
+ 1440  ok   and the voice stops
+ 1537  random touches 3 ## Network stats: elapsed time=78022ms (0ms mobile, 0ms wifi, 78022ms not connected) | // Monkey finished
+ 1635  random touches 8 ## Network stats: elapsed time=82150ms (0ms mobile, 0ms wifi, 82150ms not connected) | // Monkey finished
+ 1638  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+ 1643  BAD  nothing fell over FATAL EXCEPTION: UiAutomation PID: 4733 java.lang.RuntimeException: Bad file descriptor 	at android.os.BinderProxy.transactNative(Native Method) 	at android.os.BinderProxy.transact(BinderProxy.java:586) 	at android.accessibilityservice.IAccessibilityServiceConnection$Stub$Proxy.findAccessibilityNodeInfoByAccessibilityId(IAccessibilityServiceConnection.java:1229) 	at android.view.accessibility.AccessibilityInteractionClient.findAccessibilityNodeInfoByAccessibilityId(AccessibilityInteractionClient.java:671) 	at android.view.accessibility.AccessibilityNodeInfo.refresh(AccessibilityNodeInfo.java:1202) 	at android.view.accessibility.AccessibilityCache$AccessibilityNodeRefresher.refreshNode(AccessibilityCache.java:914) 	at android.view.accessibility.AccessibilityCache.onAccessibilityEvent(AccessibilityCache.java:296) 	at android.view.accessibility.AccessibilityInteractionClient.onAccessibilityEvent(AccessibilityInteractionClient.java:1173) 	at android.accessibilityservice.AccessibilityService$IAccessibilityServiceClientWrapper.lambda$onAccessibilityEvent$2(AccessibilityService.java:2980) 	at android.accessibilityservice.AccessibilityService$IAccessibilityServiceClientWrapper.$r8$lambda$BK9U4O9uTvtOrxe1k6nU74w4nWg(Unknown Source:0) 	at android.accessibilityservice.AccessibilityService$IAccessibilityServiceClientWrapper$$ExternalSyntheticLambda8.run(D8$$SyntheticClass:0) 	at android.os.Handler.handleCallback(Handler.java:959) 	at android.os.Handler.dispatchMessage(Handler.java:100) 	at android.os.Looper.loopOnce(Looper.java:232) 	at android.os.Looper.loop(Looper.java:317) 	at android.os.HandlerThread.run(HandlerThread.java:85) Error reporting crash java.lang.RuntimeException: Bad file descriptor 	at android.os.BinderProxy.transactNative(Native Method)
+ 1643  Native Heap   101593   101496        0        0   105520   117636   108376     4474
+         Native Heap:   101496                         105520
+            Graphics:        0                              0
+           TOTAL PSS:   177147            TOTAL RSS:   356488      TOTAL SWAP (KB):        0
+ 1643  page errors Segmentation fault
+ 1643  words by sight 12-30 01:37:37.014  1466  4453 I ChimeraConfigurator: Starting update, reason: 4 urgentFeatures: mlkit.barcode.ui:0
+12-30 01:37:37.028  1466  4453 I ChimeraConfigurator: Detected pending changes for urgent request: [mlkit.barcode.ui]. Pending module sets: container:2423359190800+mlkit.barcode.ui+vision.barcode,tflite_dynamite:2640104055100800+tflite_dynamite
+12-30 01:37:37.036  1466  4453 W ZappDownloader: No successful Zapp module downloads for requested modules [VisionBarcode.optional:242335100800:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered, MlkitBarcodeUi.optional:242335100800:permitMetered].
+12-30 01:37:37.036  1466  4453 I GmsDebugLogger: [30] [VisionBarcode.optional:242335100800],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitBarcodeUi.optional:242335100800]
+12-30 01:37:37.037  1466  4453 I GmsDebugLogger: [83] 1 [mlkit.barcode.ui]
+Segmentation fault
+ 1643  === BAD 22
+ 1643    - holding a word brings what can be done with it ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”']
+ 1643    - highlighted in green []
+ 1643    - and lit on its page (2, 0.0)
+ 1643    - along the book by the line (2, 0.0) (2, 0.0)
+ 1643    - reading aloud ['6 min left in this chapter', '1%', 'CHAPTER I. Down the Rabbit-Hole', 'CHAPTER I. Down the Rabbit-Hole', '“What a curious feeling!” said Alice; “I must be shutting up like a telescope.”', 'So she set to work, and very soon finished off the cake.']
+ 1643    - the lit word moves [None, None, None]
+ 1643    - a word is lit [0, 0, 0, 0]
+ 1643    - the lock screen has it
+ 1643    - the headphones button pauses it
+ 1643    - and goes on
+ 1643    - voices to choose from []
+ 1643    - speed at its most []
+ 1643    - the pages turn as it reads (2, 0.0) (2, 0.0)
+ 1643    - it read on with the screen off (2, 0.0) (2, 0.0)
+ 1643    - still reading
+ 1643    - on into the next chapter (2, 0.0) (2, 0.0)
+ 1643    - read from a word
+ 1643    - pdf holding a word picks it out ['Page 1 of 6', '17%', 'Page 1']
+ 1643    - scan holding a word picks it out ['Page 1 of 8', '13%', 'Page 1']
+ 1643    - arabic words are picked out
+ 1643    - and highlighted []
+ 1643    - nothing fell over FATAL EXCEPTION: UiAutomation PID: 4733 java.lang.RuntimeException: Bad file descriptor 	at android.os.BinderProxy.transactNative(Native Method) 	at android.os.BinderProxy.transact(BinderProxy.java:586) 	at android.accessibilityservice.IAccessibilityServiceConnection$Stub$Proxy.findAccessibilityNodeInfoByAccessibilityId(IAccessibilityServiceConnection.java:1229) 	at android.view.accessibility.AccessibilityInteractionClient.findAccessibilityNodeInfoByAccessibilityId(AccessibilityInteractionClient.java:671) 	at android.view.accessibility.AccessibilityNodeInfo.refresh(AccessibilityNodeInfo.java:1202) 	at android.view.accessibility.AccessibilityCache$AccessibilityNodeRefresher.refreshNode(AccessibilityCache.java:914) 	at android.view.accessibility.AccessibilityCache.onAccessibilityEvent(AccessibilityCache.java:296) 	at android.view.accessibility.AccessibilityInteractionClient.onAccessibilityEvent(AccessibilityInteractionClient.java:1173) 	at android.accessibilityservice.AccessibilityService$IAccessibilityServiceClientWrapper.lambda$onAccessibilityEvent$2(AccessibilityService.java:2980) 	at android.accessibilityservice.AccessibilityService$IAccessibilityServiceClientWrapper.$r8$lambda$BK9U4O9uTvtOrxe1k6nU74w4nWg(Unknown Source:0) 	at android.accessibilityservice.AccessibilityService$IAccessibilityServiceClientWrapper$$ExternalSyntheticLambda8.run(D8$$SyntheticClass:0) 	at android.os.Handler.handleCallback(Handler.java:959) 	at android.os.Handler.dispatchMessage(Handler.java:100) 	at android.os.Looper.loopOnce(Looper.java:232) 	at android.os.Looper.loop(Looper.java:317) 	at android.os.HandlerThread.run(HandlerThread.java:85) Error reporting crash java.lang.RuntimeException: Bad file descriptor 	at android.os.BinderProxy.transactNative(Native Method)
