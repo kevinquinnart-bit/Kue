@@ -1,0 +1,3 @@
+::notice title=Tests::BanksTest 5 passed, FinanceTest 18 passed, JointTest 5 passed, KueUpdateTest 4 passed, NoticesTest 11 passed, PassingTest 6 passed, StarlingTest 3 passed, StatementTest 7 passed, StyleTest 9 passed, SumsTest 7 passed
+TESTS PASS
+tests run 75 failed 0
