@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2026.12.30 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Putting a newer KueBooks on. The phone asks first. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- On Android 12 and later it doesn't ask again: updates go on by themselves a while after KueBooks is left. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <!-- The "KueBooks is on" notice after an update. The phone asks first (Android 13 on). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Opening again by itself after an update pressed by hand, the same in every Kue app ("Display over other apps"). -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <!-- A book read aloud goes on with the screen off or in another app. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
+    <queries>
+        <!-- The phone's voices, for reading aloud. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- Words picked out in a book are handed to a translator or a dictionary. -->
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT" />
+            <data android:mimeType="text/plain" />
+        </intent>
+        <!-- Settings › Your Kue apps: which other Kue apps are on this phone, to open them. -->
+        <package android:name="art.kquinn.kuetv" />
+        <package android:name="art.kquinn.kuediary" />
+        <package android:name="art.kquinn.kuesounds" />
+        <package android:name="art.kquinn.kuevault" />
+        <package android:name="art.kquinn.kuephotos" />
+        <package android:name="art.kquinn.kuephone" />
+        <package android:name="art.kquinn.kuehome" />
+        <package android:name="art.kquinn.kuecar" />
+        <package android:name="art.kquinn.kuemoney" />
+        <package android:name="art.kquinn.kuehealth" />
+        <package android:name="art.kquinn.kuetools" />
+        <package android:name="art.kquinn.kuego" />
+        <!-- Kindle and Audible books on the shelf open there. -->
+        <package android:name="com.amazon.kindle" />
+        <package android:name="com.audible.application" />
+    </queries>
+
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@drawable/kue_icon"
+        android:roundIcon="@drawable/kue_icon"
+        android:label="@string/app_name"
+        android:theme="@style/KueTheme">
+
+        <activity
+            android:name=".MainActivity"
+            android:launchMode="singleTask"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- "Open with KueBooks" from Files, Gmail or a download: the book is added to the shelf and opened. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:mimeType="application/epub+zip" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/vnd.comicbook+zip" />
+                <data android:mimeType="application/x-cbz" />
+                <data android:mimeType="application/vnd.comicbook-rar" />
+                <data android:mimeType="application/x-cbr" />
+                <data android:mimeType="application/x-mobipocket-ebook" />
+                <data android:mimeType="application/vnd.amazon.ebook" />
+                <data android:mimeType="application/vnd.amazon.mobi8-ebook" />
+                <data android:mimeType="application/x-fictionbook+xml" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+            </intent-filter>
+            <!-- "Share" in Kindle and Audible: the book goes on the shelf by its name. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!-- Keeps a book being read aloud going, with its buttons on the lock screen. -->
+        <service
+            android:name=".ReadingService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <!-- The words on a scanned page are read by the phone itself. -->
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr" />
+
+        <!-- Hears back from the phone's installer when a newer KueBooks is put on. -->
+        <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <!-- A download that KueBooks was left in the middle of, seen through. -->
+        <service
+            android:name=".UpdateJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <!-- Android saying the update is on: a notice offers to open the app again. -->
+        <receiver android:name=".UpdatedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Hands a downloaded newer KueBooks to the installer. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths" />
+        </provider>
+        <!-- This app's panels for KuePhone's home screen; only the Kue apps are answered (KuePanelProvider). -->
+        <provider
+            android:name=".KuePanelProvider"
+            android:authorities="${applicationId}.panel"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
+    </application>
+</manifest>
