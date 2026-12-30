@@ -1,0 +1,43 @@
+   49  Android 15
+   49  screen 1080 2400 WebView Current WebView Update Service state
+   49  draws with ['skiagl']
+   75  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   78  parts ['pdf', 'scan']
+  102  ok   pdf holding a word picks it out ['Page 1 of 6', '17%', 'Page 1', 'Start of the words', 'End of the words', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A']
+  110  ok   pdf highlighted [{'at': 1798613006104, 'boxes': [[0.48067227, 0.49168646, 0.71932775, 0.5071259], [0.10084034, 0.523753, 0.71932775, 0.54275537], [0.10084034, 0.55581945, 0.71932775, 0.5748218]], 'colour': 'yellow', 'from': {'at': 528, 'line': 0}, 'id': 'd22a1d06-bf31-4854-83b8-a6548646434a', 'name': 'Page 1', 'note': '', 'part': 0, 'text': 'their sides in line 12. The boats of page 1 lay down on their sides in line 13. The boats of page 1 lay down on their sides in line 14.', 'to': {'at': 665, 'line': 0}}]
+  115  ok   pdf a tap opens the highlight ['Page 1 of 6', '17%', 'Page 1', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange']
+  118  ok   pdf and it is taken off
+  137  ok   pdf words are found ['Find in this book', '84 places']
+  145  ok   pdf a place found is gone to (0, 0.0)
+  160  ok   pdf a word broken at the end of a row is one word ['Page 1 of 6', '17%', 'Page 1', 'Find in this book', 'Close', 'example']
+  185  ok   pdf read aloud ['Page 1 of 6', '17%', 'Back a sentence', 'Pause', 'On a sentence', '1×', 'Sleep timer', 'Choose a voice']
+  242  ok   pdf the page turns as it is read (0, 0.0) (2, 0.0)
+  279  ok   pdf brought near, a swipe moves the page about and turns nothing (2, 0.0) (2, 0.0)
+  282  ok   pdf back makes it whole again
+  285  ok   pdf and swipes turn it (3, 0.0)
+  298  ok   on its side words are picked out too ['Page 4 of 6', '67%', 'Page 4', 'Start of the words', 'End of the words', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue']
+  339  ok   scan holding a word picks it out ['Page 1 of 8', '13%', 'Page 1', 'Start of the words', 'End of the words', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A']
+  347  ok   scan highlighted [{'at': 1798613243622, 'boxes': [[0.4664706, 0.4966639, 0.7911765, 0.51834863], [0.10235294, 0.5321101, 0.79, 0.5533778], [0.10294118, 0.56880736, 0.7917647, 0.588407]], 'colour': 'yellow', 'from': {'at': 653, 'line': 0}, 'id': '82f47e98-21b8-4d62-9439-5c31890a6990', 'name': 'Page 1', 'note': '', 'part': 0, 'text': 'lay down on their sides. Page 1, line 13. The boats lay down on their sides. Page 1, line 14. The boats lay down on their sides.', 'to': {'at': 783, 'line': 0}}]
+  353  ok   scan a tap opens the highlight ['Page 1 of 8', '13%', 'Page 1', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange']
+  356  ok   scan and it is taken off
+  391  ok   scan words are found ['Find in this book', '192 places']
+  399  ok   scan a place found is gone to (0, 0.0)
+  418  ok   scan read aloud ['Page 1 of 8', '13%', 'Back a sentence', 'Pause', 'On a sentence', '1×', 'Sleep timer', 'Choose a voice']
+  474  ok   scan the page turns as it is read (0, 0.0) (1, 0.0)
+  512  ok   scan brought near, a swipe moves the page about and turns nothing (1, 0.0) (1, 0.0)
+  515  ok   scan back makes it whole again
+  518  ok   scan and swipes turn it (2, 0.0)
+  523  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  524  ok   nothing fell over
+  525  Native Heap    12955    12900        0        0    16964    26288    20987     1550
+         Native Heap:    12900                          16964
+            Graphics:        0                              0
+           TOTAL PSS:    32337            TOTAL RSS:   160972      TOTAL SWAP (KB):        0
+  525  page errors Segmentation fault
+  525  words by sight 12-30 06:42:51.338  1463  4470 I ChimeraConfigurator: Starting update, reason: 4 urgentFeatures: mlkit.barcode.ui:0
+12-30 06:42:51.365  1463  4470 I ChimeraConfigurator: Detected pending changes for urgent request: [mlkit.barcode.ui]. Pending module sets: container:2423359190800+mlkit.barcode.ui+vision.barcode,tflite_dynamite:2640104055100800+tflite_dynamite
+12-30 06:42:51.369  1463  4470 W ZappDownloader: No successful Zapp module downloads for requested modules [VisionBarcode.optional:242335100800:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered, MlkitBarcodeUi.optional:242335100800:permitMetered].
+12-30 06:42:51.369  1463  4470 I GmsDebugLogger: [30] [VisionBarcode.optional:242335100800],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitBarcodeUi.optional:242335100800]
+12-30 06:42:51.370  1463  4470 I GmsDebugLogger: [83] 1 [mlkit.barcode.ui]
+Segmentation fault
+  525  === BAD 0

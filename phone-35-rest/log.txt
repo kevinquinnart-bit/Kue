@@ -1,0 +1,22 @@
+   49  Android 15
+   49  screen 1080 2400 WebView Current WebView Update Service state
+   49  draws with ['skiagl']
+   76  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   79  parts ['rest']
+  110  web view Current WebView package (name, version): (com.google.android.webview, 124.0.6367.219) (2, 0.1818)
+  115  ok   arabic words are picked out
+  119  ok   and highlighted [{'at': 1798613048427, 'boxes': [], 'colour': 'blue', 'from': {'at': 132, 'line': 45}, 'id': '5f1eb688-b93a-4031-8254-8ab80dcd2783', 'name': 'Commencer la lecture', 'note': '', 'part': 2, 'text': 'ماذا', 'to': {'at': 136, 'line': 45}}]
+  158  ok   manga: a tap on the left goes on (1, 0.0)
+  192  ok   back leaves the book
+  192  ok   and the voice stops
+  285  random touches 3 ## Network stats: elapsed time=75848ms (0ms mobile, 0ms wifi, 75848ms not connected) | // Monkey finished
+  382  random touches 8 ## Network stats: elapsed time=78518ms (0ms mobile, 0ms wifi, 78518ms not connected) | // Monkey finished
+  384  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  386  ok   nothing fell over
+  386  Native Heap    94276    94232        0        0    98224   109956   101645     3313
+         Native Heap:    94232                          98224
+            Graphics:        0                              0
+           TOTAL PSS:   165255            TOTAL RSS:   353084      TOTAL SWAP (KB):        0
+  386  page errors Segmentation fault
+  387  words by sight Segmentation fault
+  387  === BAD 0
