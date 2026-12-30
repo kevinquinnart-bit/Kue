@@ -1,4 +1,4 @@
-// v2026.12.30.3
+// v2026.12.30.4
 package art.kquinn.kuesounds
 
 import android.app.AlarmManager
@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ResolveInfo
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.media.MediaDescription
 import android.media.MediaMetadata
 import android.media.browse.MediaBrowser
@@ -163,6 +164,15 @@ class AudibleTest {
         assertEquals("Good Omens", two.first)
         // A book that only shares a word with its author.
         assertEquals("Emma", Audible.named("Chapter 4", "Emma", "Emma Thompson", "").first)
+    }
+
+    @Test
+    fun audiblesBlankIsNoCover() {
+        fun grey(n: Int) = (255 shl 24) or (n shl 16) or (n shl 8) or n
+        assertTrue(Audible.isBlank(List(100) { grey(67) } + List(44) { grey(59) }))
+        // Covers in black and white, and in one colour.
+        assertFalse(Audible.isBlank(List(100) { grey(250) } + List(44) { grey(20) }))
+        assertFalse(Audible.isBlank(List(144) { 0xFFB0E0E6.toInt() }))
     }
 
     @Test
@@ -334,6 +344,29 @@ class AudibleTest {
         assertEquals("Rinsed", Audible.current()?.title)
         assertEquals("B1", Audible.current()?.id)
         assertEquals(2, Audible.books.size)
+        // The blank first, which isn't kept, then the cover, which is, whatever was there.
+        fun art(vararg colours: Int) =
+            Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).also { p ->
+                for (y in 0 until 64) for (x in 0 until 64) p.setPixel(x, y, colours[(x / 8) % colours.size])
+            }
+        fun shows(p: Bitmap): String {
+            its.setMetadata(
+                MediaMetadata.Builder()
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, "Rinsed")
+                    .putString(MediaMetadata.METADATA_KEY_ALBUM, "Geoff White")
+                    .putString(MediaMetadata.METADATA_KEY_ARTIST, "Geoff White")
+                    .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, p)
+                    .build()
+            )
+            its.executeOnMetadataChanged(Audible.controller!!.metadata!!)
+            settle()
+            return Audible.current()!!.cover
+        }
+        assertEquals("", shows(art(0xFF434343.toInt(), 0xFF3B3B3B.toInt())))
+        val red = shows(art(0xFFD0021B.toInt(), 0xFFFFFFFF.toInt()))
+        assertTrue(java.io.File(red).exists())
+        assertEquals("a blank after it changes nothing", red, shows(art(0xFF434343.toInt())))
+        assertFalse(red == shows(art(0xFF1D3557.toInt(), 0xFFE9C46A.toInt())))
     }
 
     @Test

@@ -1,10 +1,11 @@
-// v2026.12.30.3
+// v2026.12.30.4
 package art.kquinn.kuesounds
 
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.browse.MediaBrowser
@@ -212,6 +213,26 @@ object Audible {
             }
             marks = s.marks.orEmpty()
         }
+        behind.launch { dropBlankCovers() }
+    }
+
+    /** Takes off the blank covers an older version kept, so that the real ones are found. */
+    private suspend fun dropBlankCovers() {
+        val blank =
+            books
+                .filter { it.cover.startsWith(covers().path) }
+                .filter { b ->
+                    val small = BitmapFactory.Options().apply { inSampleSize = 4 }
+                    val p = runCatching { BitmapFactory.decodeFile(b.cover, small) }.getOrNull()
+                    p == null || isBlank(samples(p))
+                }
+        if (blank.isEmpty()) return
+        val gone = blank.map { it.cover }.toSet()
+        withContext(Dispatchers.Main) {
+            keep(books.map { if (it.cover in gone) it.copy(cover = "") else it })
+            if (controller != null) read() else findCovers()
+        }
+        gone.forEach { File(it).delete() }
     }
 
     /** Whether Audible has been opened here once, so Books asks it for its books by itself from then on. */
@@ -500,10 +521,36 @@ object Audible {
     private fun asBook(i: Item) =
         Book(i.title, authorIn(i.sub), i.id, own = true, cover = i.cover, share = i.share.coerceIn(0f, 1f))
 
-    /** Keeps a cover Audible gave as a picture; answers where. */
+    /** Colours from all over a [picture], enough to tell it by. */
+    internal fun samples(picture: Bitmap): List<Int> {
+        // One kept by the graphics chip can't be looked into; a copy can.
+        val p =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && picture.config == Bitmap.Config.HARDWARE)
+                picture.copy(Bitmap.Config.ARGB_8888, false) ?: return emptyList()
+            else picture
+        val steps = 0 until SAMPLES
+        return steps.flatMap { y ->
+            steps.map { x -> p.getPixel((x * 2 + 1) * p.width / (SAMPLES * 2), (y * 2 + 1) * p.height / (SAMPLES * 2)) }
+        }
+    }
+
+    /** Whether a picture is Audible's blank, sent until it has the cover: greys alone, all much alike. */
+    internal fun isBlank(colours: List<Int>): Boolean {
+        if (colours.isEmpty()) return true
+        val parts = colours.map { listOf(it shr 16 and 255, it shr 8 and 255, it and 255) }
+        val grey = parts.all { it.max() - it.min() <= 8 }
+        val light = parts.map { it.sum() / 3 }
+        return grey && light.max() - light.min() <= 40
+    }
+
+    /** Keeps a cover Audible gave as a picture; answers where, or nothing for a blank one. */
     private fun save(title: String, picture: Bitmap): String? {
         val key = Catalogue.compact(title).ifEmpty { return null }
-        val f = File(covers(), Integer.toHexString(key.hashCode()) + ".png")
+        val colours = runCatching { samples(picture) }.getOrNull() ?: return null
+        if (isBlank(colours)) return null
+        // Named by what it shows as well, so another picture for the same book is seen to be another.
+        val name = Integer.toHexString(key.hashCode()) + "-" + Integer.toHexString(colours.hashCode())
+        val f = File(covers(), "$name.png")
         if (f.exists()) return f.path
         return runCatching {
             f.outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -691,10 +738,35 @@ object Audible {
                 ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART)
                 ?: m?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         val there = books.firstOrNull { same(it.title, title) }
-        val cover = if (picture != null && there?.cover.isNullOrEmpty()) save(title, picture).orEmpty() else ""
+        val cover = picture?.let { save(title, it) }.orEmpty()
         val lately = if (playing) System.currentTimeMillis() / MINUTE * MINUTE else 0L
-        keep(with(books, Book(title, author, cover = cover, at = lately)))
+        val list = with(books, Book(title, author, cover = cover, at = lately))
+        // Audible's own cover is the right one, whatever was there before it.
+        keep(if (cover.isEmpty()) list else list.map { if (same(it.title, title)) it.copy(cover = cover) else it })
+        if (cover.isEmpty() && there?.cover.isNullOrEmpty()) m?.let { coverAt(title, it) }
         findCovers()
+    }
+
+    /** The cover from where Audible says it is, when it gives no picture. */
+    private fun coverAt(title: String, m: MediaMetadata) {
+        val at =
+            COVER_PLACES.firstNotNullOfOrNull { k -> m.getString(k)?.takeIf { it.isNotBlank() } }?.takeIf {
+                it !in coversAsked
+            } ?: return
+        coversAsked += at
+        behind.launch {
+            val found =
+                if (at.startsWith("http")) at
+                else
+                    runCatching {
+                        app.contentResolver.openInputStream(Uri.parse(at))?.use(BitmapFactory::decodeStream)
+                    }
+                        .getOrNull()
+                        ?.let { save(title, it) } ?: return@launch
+            withContext(Dispatchers.Main) {
+                keep(books.map { if (same(it.title, title)) it.copy(cover = found) else it })
+            }
+        }
     }
 
     /** The one of [books] playing, or last played: Audible's own word for it, or else the last from here. */
@@ -1008,6 +1080,16 @@ object Audible {
             MediaMetadata.METADATA_KEY_WRITER,
             MediaMetadata.METADATA_KEY_COMPOSER,
         )
+
+    private val COVER_PLACES =
+        listOf(
+            MediaMetadata.METADATA_KEY_ALBUM_ART_URI,
+            MediaMetadata.METADATA_KEY_ART_URI,
+            MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI,
+        )
+
+    /** How many colours across and down are looked at in a cover. */
+    private const val SAMPLES = 12
 
     private const val BROWSE = "android.media.browse.MediaBrowserService"
     private const val HOW_FAR = "androidx.media.MediaItem.Extras.COMPLETION_PERCENTAGE"
