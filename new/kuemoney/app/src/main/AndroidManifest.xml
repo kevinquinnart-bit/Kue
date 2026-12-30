@@ -132,5 +132,5 @@
             android:exported="true"
             tools:ignore="ExportedContentProvider" />
 
-    </application>
+    <activity android:name=".CheckActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:taskAffinity="" android:excludeFromRecents="true" /></application>
 </manifest>

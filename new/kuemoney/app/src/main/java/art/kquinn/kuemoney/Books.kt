@@ -36,6 +36,8 @@ data class BookChoices(
     val watchDaily: Boolean = true,
     /** The country whose banks are listed and whose money is used; blank for the one the phone is in. */
     val area: String = "",
+    /** Entries read from the bank itself that the person took out, so that they stay out. */
+    val takenOut: List<String> = emptyList(),
     /** An app and a wording of its notifications → what the person said it means: "out", "in" or "no". */
     val wordings: Map<String, String> = emptyMap(),
 )
@@ -238,6 +240,11 @@ object Books {
             return
         }
         val account = (if (got.card.isEmpty()) null else Banks.named(got.card, area)?.name) ?: bank?.name ?: label
+        // An account that is linked says it better itself.
+        if (Starling.on && account == Starling.NAME) {
+            Starling.soon(app)
+            return
+        }
         val t = Txn("", day.toString(), got.pence, got.text, "", "notice", account, got.raw, at, from)
         when {
             got.other.isNotEmpty() -> wait(t, label, "", got.other)
@@ -311,8 +318,10 @@ object Books {
             if (twin.text == "Payment" && t.text != "Payment") putTxn(twin.copy(text = t.text, category = category(t)))
             return
         }
-        // One that a statement brought in already.
+        // One that a statement or the bank itself brought in already.
         if (Csv.fresh(listOf(t), txns.filter { it.source == "csv" }).isEmpty()) return
+        if (txns.any { it.source == Starling.SOURCE && it.pence == t.pence && Starling.apart(t, it) != null }) return
+        if (Starling.on) Starling.soon(app)
         txns.add(t.copy(id = newId(), category = category(t)))
         sortTxns()
         saveTxns()
@@ -364,8 +373,17 @@ object Books {
         saveWaiting()
     }
 
+    /** What a linked bank says: its movements, and the ids of those that came to nothing. */
+    fun fromBank(list: List<Txn>, void: Set<String>) {
+        val merged = Starling.merge(txns.toList(), list, void, choices.takenOut.toSet()).sortedByDescending { it.day }
+        if (merged == txns.toList()) return
+        fill(txns, merged)
+        saveTxns()
+    }
+
     /** Takes a notice's movement out and, with [always], leaves out every one from that app worded the same. */
     fun removeTxn(t: Txn, always: Boolean) {
+        if (t.source == Starling.SOURCE) choose { it.copy(takenOut = (it.takenOut + t.id).takeLast(2000)) }
         txns.removeAll { it.id == t.id }
         saveTxns()
         if (!always || t.app.isEmpty()) return
