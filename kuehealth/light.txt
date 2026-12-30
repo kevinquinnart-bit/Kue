@@ -1,0 +1,32 @@
+  KueHealth
+  Settings
+* KueHealth, 8,000 steps · 7 h 30 m sleep
+  KueHealth
+  8,000 steps · 7 h 30 m sleep
+* Look and feel, Text size 3 of 5
+  Look and feel
+  Text size 3 of 5
+* Theme, Theme, Dark
+  Theme
+  Dark
+  Text size
+  Aa
+  Aa
+  Stronger contrast, Stronger contrast, Fainter words made stronger.
+  Stronger contrast
+  Fainter words made stronger.
+* Notifications, Notices: off
+  Notifications
+  Notices: off
+* Backup and sync, Kept by the iPhone's own backup
+  Backup and sync
+  Kept by the iPhone's own backup
+* Privacy and storage, Kept on this phone
+  Privacy and storage
+  Kept on this phone
+* Your Kue apps, 0 of 12 on this phone
+  Your Kue apps
+  0 of 12 on this phone
+* Help and about, Version 1.0.0
+  Help and about
+  Version 1.0.0
