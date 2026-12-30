@@ -1,0 +1,25 @@
+   49  Android 15
+   49  screen 1080 2400 WebView Current WebView Update Service state
+   49  draws with ['skiagl']
+   75  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   78  parts ['picture'] ['arabic.epub', 'comic.cbz', 'g11.epub', 'g98.epub', 'manga.epub', 'pdf.pdf', 'words-pdf.pdf', 'words.txt']
+  114  ok   a picture held is shown large ['Picture', 'Close']
+  114  before --------- beginning of main
+12-30 08:09:28.352  4493  4493 I KueTry  : picture file:///data/user/0/art.kquinn.kuebooks/cache/epub/f_g11/OEBPS/7402354833213361015_cover.jpg
+12-30 08:09:28.355  4493  4493 I KueTry  : panel composed
+12-30 08:09:28.373  4493  4493 I KueTry  : panel composed mCurrentFocus=Window{a278e6f u0 art.kquinn.kuebooks/art.kquinn.kuebooks.MainActivity}
+  mFocusedApp=ActivityRecord{3709ec4 u0 art.kquinn.kuebooks/.MainActivity t10}
+      pfl=SHOW_FOR_ALL_USERS NO_MOVE_ANIMATION FIT_INSETS_CONTROLLED INTERCEPT_GLOBAL_DRAG_AND_DROP
+  115  after 12-30 08:09:35.836  4493  4493 I KueTry  : web pre 4 0 took false
+12-30 08:09:35.838  4493  4493 I KueTry  : activity key 4 0
+12-30 08:09:35.839  4493  4493 I KueTry  : web key 4 0 took false
+12-30 08:09:35.843   574   596 D AutofillManagerService: onBackKeyPressed()
+12-30 08:09:35.844  4493  4493 I KueTry  : activity key 4 1
+  120  BAD  and put away ['Picture', 'Close']
+  129  BAD  words can still be picked out after it ['Under a minute left in this chapter', '0%', '"Cover"']
+  181  random touches ## Network stats: elapsed time=45968ms (0ms mobile, 0ms wifi, 45968ms not connected) | // Monkey finished
+  182  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  183  ok   nothing fell over
+  183  === BAD 2
+  183    - and put away ['Picture', 'Close']
+  183    - words can still be picked out after it ['Under a minute left in this chapter', '0%', '"Cover"']
