@@ -234,7 +234,11 @@ final class Checks: XCTestCase {
         }
         if let link = s.link {
             // One of this project's own test files is handed to the app as the Files app would.
-            if link.hasPrefix("tests/") { app.open(home.appendingPathComponent(link)) } else { XCUIDevice.shared.system.open(URL(string: link)!) }
+            if #available(iOS 16.4, *), link.hasPrefix("tests/") {
+                app.open(home.appendingPathComponent(link))
+            } else {
+                XCUIDevice.shared.system.open(URL(string: link)!)
+            }
             sleep(2)
         }
         if let look = s.look {
