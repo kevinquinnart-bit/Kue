@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.30.3
 package art.kquinn.kuemoney
 
 import androidx.compose.foundation.layout.Arrangement
@@ -245,14 +245,20 @@ object TxnPage {
                             "csv" -> "From a statement"
                             Starling.SOURCE -> "From the bank itself"
                             else -> "From a notification"
-                        } + if (from.account.isNotEmpty()) " · " + from.account else "",
+                        } +
+                            (if (from.account.isNotEmpty()) " · " + from.account else "") +
+                            (if (from.via.isNotEmpty()) " through " + from.via.substringBefore('|') else ""),
                         13,
                         K.Soft,
                     )
                 if (from != null && from.raw.isNotEmpty())
                     Words(
-                        if (from.source == Starling.SOURCE) "Reference: " + from.raw
-                        else "The notification said: \u201c" + from.raw + "\u201d",
+                        when {
+                            from.source == Starling.SOURCE -> "Reference: " + from.raw
+                            from.source == "csv" && from.via.isEmpty() -> from.raw
+                            from.source == "csv" -> "The statement said: \u201c" + from.raw + "\u201d"
+                            else -> "The notification said: \u201c" + from.raw + "\u201d"
+                        },
                         13,
                         K.Soft,
                     )

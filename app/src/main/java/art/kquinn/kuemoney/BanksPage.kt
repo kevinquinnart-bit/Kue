@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.30.3
 package art.kquinn.kuemoney
 
 import android.content.Context
@@ -288,6 +288,7 @@ object AccountPage {
             remember(name, area) {
                 Banks.of(Books.area).firstOrNull { it.name == name && it.area == area } ?: app?.let { Banks.forApp(it) }
             }
+        val steps = BankSteps.of(name)
         val pick = Importing.picker(name) { onOpen(Screen.Import) }
         Column(Modifier.fillMaxSize()) {
             Title(name, onBack)
@@ -312,7 +313,9 @@ object AccountPage {
                         }
                     }
                     Words(
-                        "In its settings, turn on notifications for payments, money in as well as out. A payment it doesn't notify can't be read.",
+                        (steps?.notify?.ifEmpty { null }
+                            ?: "In its settings, turn on notifications for payments, money in as well as out.") +
+                            " A payment it doesn't notify can't be read.",
                         13,
                         K.Soft,
                     )
@@ -321,20 +324,38 @@ object AccountPage {
                         NoticeListener.openNotices(context, app)
                     }
                 }
-                if (bank?.isWallet != true && !linked) {
+                val file = steps?.file.orEmpty()
+                if ((bank?.isWallet != true || file.isNotEmpty()) && !linked) {
                     KueSettings.GroupLabel("What came before", K.look, Modifier.padding(top = 16.dp, bottom = 4.dp))
                     Words(
-                        if (app != null)
-                            "In $name, open a statement, tap Share or Download, and choose KueMoney. Or pick one saved on this phone."
-                        else "Download a statement from $name and pick it here.",
+                        when {
+                            file.isNotEmpty() -> file
+                            app != null ->
+                                "In $name, open a statement, tap Share or Download, and choose KueMoney. Or pick one saved on this phone."
+                            else -> "Download a statement from $name and pick it here."
+                        },
                         13,
                         K.Soft,
                     )
-                    Button("Choose a statement", icon = KueSettings.Icons.DOCUMENT) {
+                    if (!steps?.site.isNullOrEmpty())
+                        Button("Open " + steps.site.removePrefix("https://www."), icon = KueSettings.Icons.OPEN) {
+                            Lock.expectAway()
+                            Parts.open(context, steps.site)
+                        }
+                    Button(
+                        if (file.isEmpty()) "Choose a statement" else "Choose the file",
+                        icon = KueSettings.Icons.DOCUMENT,
+                    ) {
                         Lock.expectAway()
                         pick.launch(Importing.kinds)
                     }
-                    Words("PDF, CSV, OFX or QIF, one or several at once.", 12, K.Soft)
+                    if (file.isEmpty()) Words("PDF, CSV, OFX or QIF, one or several at once.", 12, K.Soft)
+                    else
+                        Words(
+                            "A payment your bank tells of too is counted once, with the shop's name from $name.",
+                            12,
+                            K.Soft,
+                        )
                 }
                 val from = remember(name, app, Books.txns.size) { Accounts.from(Account(name, app, bank)).take(30) }
                 if (from.isNotEmpty()) {

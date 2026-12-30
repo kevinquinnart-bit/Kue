@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuemoney
 
 import android.content.Context
@@ -187,9 +187,10 @@ object Starling {
         val time = runCatching { Instant.parse(item.text("transactionTime")) }.getOrNull() ?: return null
         if (pence == 0L) return null
         val signed = if (item.text("direction") == "IN") pence else -pence
-        val note = item.text("reference")
-        val name =
-            Hunter.nice(item.text("counterPartyName").ifEmpty { note }.replace(passedOn, "")).ifBlank { "Payment" }
+        val given = item.text("counterPartyName")
+        val name = Hunter.nice(given.ifEmpty { item.text("reference") }).ifBlank { "Payment" }
+        // What stood before the shop's name says that PayPal or Curve paid.
+        val note = item.text("reference").ifEmpty { if (Passing.without(given) != given) given else "" }
         val guess = Cats.guess(name, signed, Books.choices.learned)
         return Txn(
             key(item),
@@ -206,9 +207,6 @@ object Starling {
 
     /** How an entry read from the bank itself is marked. */
     const val SOURCE = "bank"
-
-    /** Put before a shop's name by the cards and tills the money goes through. */
-    private val passedOn = Regex("^(?:CRV|SQ|SumUp|ZETTLE_|PAYPAL|SP|IZ)\\s?\\*+\\s?", RegexOption.IGNORE_CASE)
 
     private val kinds =
         mapOf(
