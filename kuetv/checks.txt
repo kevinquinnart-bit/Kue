@@ -1,7 +1,3 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:186: error: -[Checks.Checks testPages] : failed - step 1: no "a keyboard for https://raw.githubusercontent.com/kevinquinnart-bit/Kue/ios/tests/channels/list.m3u
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:186: error: -[Checks.Checks testPages] : failed - step 7: no "Live TV" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:186: error: -[Checks.Checks testPages] : failed - step 13: no "Test card" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:186: error: -[Checks.Checks testPages] : failed - step 21: no "Bip bop" on the page
-Test Case '-[Checks.Checks testPages]' failed (322.418 seconds).
-** TEST EXECUTE FAILED **
+Test Case '-[Checks.Checks testPages]' passed (367.193 seconds).
+** TEST EXECUTE SUCCEEDED **

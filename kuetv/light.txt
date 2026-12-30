@@ -7,35 +7,34 @@
   TV apps
 * Settings
   Settings
-  Settings
-* Search all settings
-* Watching, Subtitles on
-  Watching
-  Subtitles on
-* Channels and guide, Favourites · Categories
-  Channels and guide
-  Favourites · Categories
-* Provider, Not set up
-  Provider
-  Not set up
-* Recording, Records on the TV
-  Recording
-  Records on the TV
-* Movies and series, No add-ons yet
-  Movies and series
-  No add-ons yet
-* Phone and TV, Sync both ways
-  Phone and TV
-  Sync both ways
-* Look and feel, Kue blue · Dark
   Look and feel
-  Kue blue · Dark
-* Your things, Profile: Main
-  Your things
-  Profile: Main
-* Backup, Not set up
-  Backup
-  Not set up
-* Help and about, Version 1.0.0
-  Help and about
-  Version 1.0.0
+  Language
+* Language, English
+  Language
+  English
+  Opening
+* Opening animation
+  Opening animation
+  Colours
+  Style
+* Minimal
+  Minimal
+* Colourful
+  Colourful
+* Colour scheme, Kue blue
+  Colour scheme
+  Kue blue
+* Colours, Dark
+  Colours
+  Dark
+* Highlight colour, Yellow
+  Highlight colour
+  Yellow
+* Outline round what the remote is on, None
+  Outline round what the remote is on
+  None
+* Glass look, Off
+  Glass look
+  Off
+* Back to the usual look
+  Back to the usual look

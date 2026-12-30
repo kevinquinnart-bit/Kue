@@ -1,0 +1,22 @@
+  KueTV
+* Movies
+  Movies
+* Series
+  Series
+* Recordings
+  Recordings
+* TV apps
+  TV apps
+  Recordings
+  Google Drive isn't set up. Recordings stay here.
+* Device, Videos
+  Device
+  Videos
+* Network, NAS
+  Network
+  NAS
+* Delete, Watched or all
+  Delete
+  Watched or all
+  Recorded
+  Nothing recorded yet.

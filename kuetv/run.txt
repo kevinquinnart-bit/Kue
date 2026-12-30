@@ -1,8 +1,9 @@
-2026-12-30 06:37:13.032 KueTV[21117:67041] KueReport: 30 Dec 06:37:13  App: opened, version 1.0.0; the TV has been on for 24 min
-2026-12-30 06:37:13.034 KueTV[21117:67041] KueReport: 30 Dec 06:37:13  Memory: free 3584 MB of 14336 MB; KueTV using 3584 MB, plus 3584 MB for video and sound, allowed 7168 MB
-2026-12-30 06:37:13.042 KueTV[21117:67285] KueReport: 30 Dec 06:37:13  Storage: free on the TV 125.6 GB; KueTV: Lists, guides and settings 0 MB
-2026-12-30 06:37:13.231 KueTV[21117:67041] KueBack: listening on UIWindow
-2026-12-30 06:37:14.034 KueTV[21117:67041] KueReport: 30 Dec 06:37:14  Aerial: an iPhone has no aerial
-2026-12-30 06:37:14.035 KueTV[21117:67041] KueReport: 30 Dec 06:37:14  Free channels: 0 channels in all, from 0 lists and the add-ons
-2026-12-30 06:37:19.486 KueTV[21117:67041] KueReport: 30 Dec 06:37:19  Sync: on: answering the other device
-2026-12-30 06:37:19.499 KueTV[21117:67283] KueReport: 30 Dec 06:37:19  Slow: the screen was stuck for 6464 ms; at the time: (nothing given)
+2026-12-30 07:04:20.092 KueTV[15190:50757] KueReport: 30 Dec 07:04:20  App: opened, version 1.0.0; the TV has been on for 16 min
+2026-12-30 07:04:20.093 KueTV[15190:50757] KueReport: 30 Dec 07:04:20  Memory: free 3584 MB of 14336 MB; KueTV using 3584 MB, plus 3584 MB for video and sound, allowed 7168 MB
+2026-12-30 07:04:20.107 KueTV[15190:50899] KueReport: 30 Dec 07:04:20  Storage: free on the TV 124.8 GB; KueTV: Lists, guides and settings 0 MB
+2026-12-30 07:04:20.313 KueTV[15190:50757] KueBack: listening on UIWindow
+2026-12-30 07:04:20.486 KueTV[15190:50757] KueReport: 30 Dec 07:04:20  Free channels: 0 channels in all, from 0 lists and the add-ons
+2026-12-30 07:04:20.486 KueTV[15190:50757] KueReport: 30 Dec 07:04:20  Aerial: an iPhone has no aerial
+2026-12-30 07:04:22.486 KueTV[15190:50757] KueReport: 30 Dec 07:04:22  Sync: on: answering the other device
+2026-12-30 07:04:22.532 KueTV[15190:50898] KueReport: 30 Dec 07:04:22  Slow: the screen was stuck for 2400 ms; at the time: (nothing given)
+art.kquinn.kuetv: 15190
