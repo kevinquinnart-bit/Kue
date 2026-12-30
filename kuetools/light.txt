@@ -6,16 +6,18 @@
 * KueTools, 7 tools
   KueTools
   7 tools
-* Screen
-  Screen
-* Sound meter, 0 dB
-  Sound meter
-  0 dB
-* Calculator
-  Calculator
 * Look and feel, Text size 3 of 5
   Look and feel
   Text size 3 of 5
+* Theme, Theme, Same as the phone
+  Theme
+  Same as the phone
+  Text size
+  Aa
+  Aa
+  Stronger contrast, Stronger contrast, Fainter words made stronger.
+  Stronger contrast
+  Fainter words made stronger.
 * Notifications, None sent
   Notifications
   None sent
@@ -28,6 +30,5 @@
 * Your Kue apps, 0 of 12 on this phone
   Your Kue apps
   0 of 12 on this phone
-* Help and about, Version 1.0.0
+* Help and about
   Help and about
-  Version 1.0.0
