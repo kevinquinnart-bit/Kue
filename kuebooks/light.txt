@@ -1,21 +1,20 @@
   KueBooks
   Settings
-* KueBooks, 1 book
+* KueBooks, 2 books
   KueBooks
-  1 book
-* Reading, Pages turn
-  Reading
-  Pages turn
-* Covers
-  Covers
-* Phone space, 0 MB of Drive books
-  Phone space
-  0 MB of Drive books
-* Where books come from
-  Where books come from
+  2 books
 * Look and feel, Text size 3 of 5
   Look and feel
   Text size 3 of 5
+* Theme, Theme, Dark
+  Theme
+  Dark
+  Text size
+  Aa
+  Aa
+  Stronger contrast, Stronger contrast, Fainter words made stronger.
+  Stronger contrast
+  Fainter words made stronger.
 * Notifications, None sent
   Notifications
   None sent

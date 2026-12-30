@@ -1,0 +1,30 @@
+  KueBooks
+  Page 3
+  Start of the words
+  End of the words
+* Highlight, Yellow
+* Highlight, Green
+* Highlight, Blue
+* Highlight, Pink
+* Highlight, Orange
+* Highlight, Underline, A
+  A
+* Close
+* Note
+  Note
+* Read from here
+  Read from here
+* Hear it
+  Hear it
+* Meaning
+  Meaning
+* Translate
+  Translate
+* Copy
+  Copy
+* Find
+  Find
+* Share
+  Share
+  Page 3 of 3
+  100%

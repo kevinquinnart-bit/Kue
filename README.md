@@ -48,7 +48,7 @@ Went through its pages. Builds for a real iPhone.
 
 Went through its pages. Builds for a real iPhone.
 
-<img src="kuebooks/light.png" width="24%" alt="KueBooks"> <img src="kuebooks/1-start.png" width="24%" alt="KueBooks"> <img src="kuebooks/book-5-look.png" width="24%" alt="KueBooks"> <img src="kuebooks/19-6-reading.png" width="24%" alt="KueBooks">
+<img src="kuebooks/light.png" width="24%" alt="KueBooks"> <img src="kuebooks/2-settings.png" width="24%" alt="KueBooks"> <img src="kuebooks/book-05-word.png" width="24%" alt="KueBooks"> <img src="kuebooks/55-3-carry-on-reading--low-water-.png" width="24%" alt="KueBooks">
 
 ## [KueMoney](kuemoney)
 

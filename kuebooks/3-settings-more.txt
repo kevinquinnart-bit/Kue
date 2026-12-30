@@ -1,11 +1,14 @@
   KueBooks
   Settings
-* KueBooks, 1 book
+* KueBooks, 2 books
   KueBooks
-  1 book
+  2 books
 * Reading, Pages turn
   Reading
   Pages turn
+* Reading aloud, 1×, the phone's own voice
+  Reading aloud
+  1×, the phone's own voice
 * Covers
   Covers
 * Phone space, 0 MB of Drive books

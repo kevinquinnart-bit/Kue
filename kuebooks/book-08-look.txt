@@ -1,0 +1,72 @@
+  KueBooks
+  Page
+* Close
+* Aa, Night
+  Aa
+  Night
+* Aa, Black
+  Aa
+  Black
+* Aa, Dusk
+  Aa
+  Dusk
+* Aa, Paper
+  Aa
+  Paper
+* Aa, Sepia
+  Aa
+  Sepia
+* Aa, Mint
+  Aa
+  Mint
+* Aa, White
+  Aa
+  White
+  Brightness
+  Brightness, as the phone
+* Phone's
+  Phone's
+  Size
+  Size, 110%
+  110%
+  Letters
+* Book
+  Book
+* Literata
+  Literata
+* Plain
+  Plain
+* Clear
+  Clear
+* Easy
+  Easy
+* Dyslexia
+  Dyslexia
+  Lines
+* Close
+  Close
+* Usual
+  Usual
+* Open
+  Open
+* Wide
+  Wide
+  Sides
+* Slim
+  Slim
+* Usual
+  Usual
+* Wide
+  Wide
+* Widest
+  Widest
+  Straight edges, Straight edges, Both sides of the words line up, as in a printed book.
+  Straight edges
+  Both sides of the words line up, as in a printed book.
+  Bold starts
+  Reading ruler
+  Tap the edges to turn
+  Full screen
+  Keep the screen on
+  2 min left in this chapter
+  0%

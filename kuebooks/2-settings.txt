@@ -3,12 +3,15 @@
 * Account, No Google account
   Account
   No Google account
-* KueBooks, 1 book
+* KueBooks, 2 books
   KueBooks
-  1 book
+  2 books
 * Reading, Pages turn
   Reading
   Pages turn
+* Reading aloud, 1×, the phone's own voice
+  Reading aloud
+  1×, the phone's own voice
 * Covers
   Covers
 * Phone space, 0 MB of Drive books
@@ -31,5 +34,3 @@
 * Your Kue apps, 0 of 12 on this phone
   Your Kue apps
   0 of 12 on this phone
-* Help and about
-  Help and about

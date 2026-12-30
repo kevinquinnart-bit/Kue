@@ -1,0 +1,36 @@
+  KueBooks
+  Settings
+* Account, No Google account
+  Account
+  No Google account
+* KueBooks, 2 books
+  KueBooks
+  2 books
+* Reading, Pages turn
+  Reading
+  Pages turn
+* Reading aloud, 1×, the phone's own voice
+  Reading aloud
+  1×, the phone's own voice
+* Covers
+  Covers
+* Phone space, 0 MB of Drive books
+  Phone space
+  0 MB of Drive books
+* Where books come from
+  Where books come from
+* Look and feel, Text size 3 of 5
+  Look and feel
+  Text size 3 of 5
+* Notifications, None sent
+  Notifications
+  None sent
+* Backup and sync, Kept by the iPhone's own backup
+  Backup and sync
+  Kept by the iPhone's own backup
+* Privacy and storage, Only names of ebooks with no cover
+  Privacy and storage
+  Only names of ebooks with no cover
+* Your Kue apps, 0 of 12 on this phone
+  Your Kue apps
+  0 of 12 on this phone
