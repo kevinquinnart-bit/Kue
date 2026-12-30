@@ -1,7 +1,7 @@
   KuePhone
   Search 16 apps
   -
-  07:17
+  12:40
   -
   Wed 30 December
 * Wednesday 30 December, nothing on
@@ -42,23 +42,19 @@
 * By kind
 * KuePhone settings
   A
-  C
-  F
-  H
-  I
-  M
-  P
-  A
   App Store
   C
   Calendar
   F
   FaceTime
   Files
+  A
+  C
+  F
   H
-  Health
   I
-  Internet
+  M
+  P
   R
   S
   W
@@ -67,3 +63,7 @@
   Messages
   Internet
   Photos
+  Typing Predictions
+* Emoji
+* Dictate
+* Dictate

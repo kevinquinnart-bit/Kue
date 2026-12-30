@@ -6,7 +6,7 @@
   FRI
   SAT
   SUN
-  07:26
+  12:40
   -
   -
   Wed 30 December
@@ -24,7 +24,7 @@
   G
 * Camera
 * Settings
-  Most used
+  Drag apps and folders in here
   Phone & Messages
   Music & Video
   Photos & Camera
