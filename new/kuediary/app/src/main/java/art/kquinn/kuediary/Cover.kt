@@ -495,24 +495,27 @@ object Cover {
     fun Name(value: String, onDone: () -> Unit = {}, onChange: (String) -> Unit) {
         val focus = LocalFocusManager.current
         Row(Modifier.field(K.look, KueSettings.FIELD_ROW), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                if (value.isEmpty()) Words("Name or initials", 15, K.Soft)
-                BasicTextField(
-                    value = value,
-                    onValueChange = { onChange(it.take(Book.LONGEST)) },
-                    singleLine = true,
-                    textStyle = TextStyle(color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins),
-                    cursorBrush = SolidColor(K.Accent),
-                    keyboardOptions =
-                        KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                    keyboardActions =
-                        KeyboardActions {
-                            focus.clearFocus()
-                            onDone()
-                        },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            BasicTextField(
+                value = value,
+                onValueChange = { onChange(it.take(Book.LONGEST)) },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                textStyle = TextStyle(color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins),
+                cursorBrush = SolidColor(K.Accent),
+                keyboardOptions =
+                    KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                keyboardActions =
+                    KeyboardActions {
+                        focus.clearFocus()
+                        onDone()
+                    },
+                decorationBox = { inner ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (value.isEmpty()) Words("Name or initials", 15, K.Soft)
+                        inner()
+                    }
+                },
+            )
             if (value.isNotEmpty()) KueSettings.Clear(K.look) { onChange("") }
         }
     }
