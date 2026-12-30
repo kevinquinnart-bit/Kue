@@ -1,6 +1,6 @@
   KueSounds
-* KueSounds
-  KueSounds
+* Sounds
+  Sounds
 * Search everything
 * More
 * Add your sounds, Choose where your music is

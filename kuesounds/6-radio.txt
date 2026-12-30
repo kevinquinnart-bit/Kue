@@ -34,6 +34,6 @@
 * BBC Radio 4, comedy, drama, news
   BBC Radio 4
   comedy, drama, news
-* Heart Xmas, 128 kbps
-  Heart Xmas
-  128 kbps
+* BBC Radio 5 Live (128k), news, sports, talk
+  BBC Radio 5 Live (128k)
+  news, sports, talk

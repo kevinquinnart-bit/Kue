@@ -1,5 +1,5 @@
   KueSounds
-  KueSounds
+  Sounds
   Listen
   Experience
   Discover

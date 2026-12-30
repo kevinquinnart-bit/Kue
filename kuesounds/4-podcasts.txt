@@ -1,20 +1,19 @@
   KueSounds
   Podcasts. Pull down to go back
-* Search everything
+* More
   Podcasts · Find a show
 * Find a podcast
   Find a podcast
-* Check for new episodes
-  Follow a show and its newest episodes show here. Where you got to in each episode is kept, on this phone and the TV alik
+  Follow a show and its new episodes line up in your queue as they come out. Where you got to in each one is kept, on this
 * Bring in shows from another app
   Bring in shows from another app
 * Shows
   Shows
-* Inbox
-  Inbox
-* Unplayed
-  Unplayed
 * Queue
   Queue
-* On phone
-  On phone
+* Unplayed
+  Unplayed
+* Downloads
+  Downloads
+* Playlists
+  Playlists
