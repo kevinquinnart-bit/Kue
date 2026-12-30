@@ -1,0 +1,3 @@
+::notice title=Tests::AmazonTest 9 passed, AudiobooksTest 1 passed, CoversTest 13 passed, KueUpdateTest 4 passed, OtherBooksTest 5 passed, ReadingTest 11 passed, RulesTest 14 passed, ShelfWaysTest 4 passed, StyleTest 9 passed
+TESTS PASS
+tests run 70 failed 0
