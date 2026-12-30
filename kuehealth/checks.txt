@@ -1,3 +1,1 @@
-Test Case '-[Checks.Checks testPages]' started.
-Test Case '-[Checks.Checks testPages]' passed (271.731 seconds).
-** TEST EXECUTE SUCCEEDED **
+xcodebuild: error: Unable to find a device matching the provided destination specifier:
