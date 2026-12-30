@@ -1,0 +1,3 @@
+::notice title=Tests::AmazonTest 9 passed, CoversTest 13 passed, KueUpdateTest 4 passed, ReadingTest 11 passed, RulesTest 13 passed, StyleTest 9 passed
+TESTS PASS
+tests run 59 failed 0
