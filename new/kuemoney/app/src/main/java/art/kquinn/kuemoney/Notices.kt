@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuemoney
 
 import java.time.LocalDate
@@ -65,6 +65,8 @@ object Notices {
             "cancell?ed",
             "stopped",
             "expired",
+            // Curve moving a payment made before to another card.
+            "go back in time",
             "abgelehnt",
             "refusé",
             "rechazad[oa]",
@@ -145,8 +147,7 @@ object Notices {
             "deposit(?:ed)?",
             "money in",
             "incoming",
-            "been paid",
-            "were paid",
+            "(?:been|were|was) paid(?! (?:from|out|by|to (?!you)))",
             "you'?ve got",
             "you got",
             "has arrived",
@@ -382,7 +383,7 @@ object Notices {
                 bank != null && atShop.containsMatchIn(sentence.substring(sum.at.last + 1)) -> OUT
                 else -> ""
             }
-        val name = name(head, sentence, sum, way != IN, bank)
+        val name = name(head, sentence, sum, way != IN, bank, sentences)
         val wording = wording(head, sentence, name)
         val answer = learned[wording]
         if (answer == NOT_MONEY) return null
@@ -491,20 +492,31 @@ object Notices {
             (own != null && low.startsWith(own))
     }
 
-    private fun name(head: String, sentence: String, sum: Sum, out: Boolean, bank: Bank?): String {
-        val found = if (out) withWhom.findAll(sentence) else sender.findAll(sentence) + fromWhom.findAll(sentence)
-        val named =
-            (found + abroad.findAll(sentence))
+    /** A sentence that only says who: "At Tesco on card ending 1234". */
+    private val onlyWhom = Regex("^(?:at|to|from)\\s", RegexOption.IGNORE_CASE)
+
+    private fun name(
+        head: String,
+        sentence: String,
+        sum: Sum,
+        out: Boolean,
+        bank: Bank?,
+        all: List<String>,
+    ): String {
+        fun named(words: String): String? {
+            val found = if (out) withWhom.findAll(words) else sender.findAll(words) + fromWhom.findAll(words)
+            return (found + abroad.findAll(words))
                 .map { it.groupValues[1].trim(' ', '.', ':', '"', '\'') }
                 .firstOrNull {
                     it.length > 1 && !sentence(it) && it.first().let { c -> c.isLetterOrDigit() }
                 }
+        }
         val shop =
-            when {
-                named != null -> named
-                !isTitle(head, bank) -> head
-                else -> about(head + " " + sentence.removeRange(sum.at))
-            }
+            named(sentence)
+                ?: head.takeIf { !isTitle(it, bank) }
+                ?: named(head)
+                ?: all.filter { onlyWhom.containsMatchIn(it) }.firstNotNullOfOrNull { named(it) }
+                ?: about(head + " " + sentence.removeRange(sum.at))
         return Hunter.nice(shop).ifBlank { "Payment" }
     }
 
@@ -614,7 +626,7 @@ object Notices {
         val kept = ArrayList<Txn>()
         for (t in list.sortedBy { it.day }) {
             if (t.source == "notice" && sentence(t.text)) continue
-            val twin = if (t.source == "notice") twin(t, kept) else null
+            val twin = if (t.source == "notice") twin(t, kept)?.takeIf { Passing.apart(it, t) == null } else null
             if (twin != null) {
                 if (twin.text == "Payment" && t.text != "Payment")
                     kept[kept.indexOf(twin)] = twin.copy(text = t.text, category = Cats.guess(t.text, t.pence, learned))

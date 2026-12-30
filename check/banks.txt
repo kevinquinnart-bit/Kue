@@ -1,0 +1,9 @@
+co.uk.getmondo|Monzo|#14233C
+com.barclays.android.barclaysmobilebanking|Barclays|#00AEEF
+com.starlingbank.android|Starling|#6935D3
+com.revolut.revolut|Revolut|#191C1F
+com.google.android.apps.walletnfcrel|Google Wallet|#4285F4
+com.example.creditunion|York Credit Union|#2E7D32
+com.example.mail|Example Mail|#C62828
+com.paypal.android.p2pmobile|PayPal|#003087
+com.imaginecurve.curve.prd|Curve|#1B1B3A

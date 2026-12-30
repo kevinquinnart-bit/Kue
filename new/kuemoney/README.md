@@ -13,10 +13,12 @@ The Kue family's money app for Android.
 - **Payments**: subscriptions, bills, insurance and loans, with reminders. Charges that repeat in your spending and
   aren't payments yet are found and offered (the forgotten subscriptions).
 - **Spending**: a Starling account can be linked straight to the bank, with a read-only token its owner makes, and
-  brings three years of payments. For the others, the bank apps on the phone are found by themselves, and each payment goes in as its bank's app notifies
-  of it. What came before is brought in from a statement: PDF, CSV, OFX or QIF, shared straight from the bank's app or
-  picked on the phone, and checked against the balances printed on it. The banks are listed by country (23 so far, the
-  phone's own to start with); any other app can be chosen. By category and by day; categories learned per shop.
+  brings three years of payments. For the others, the bank apps on the phone are found by themselves, and each payment
+  goes in as its bank's app notifies of it. What came before is brought in from a statement: PDF, CSV, OFX or QIF,
+  shared straight from the bank's app or picked on the phone, and checked against the balances printed on it. PayPal's
+  and Curve's own lists are read too, and a payment that one of them and the bank both tell of counts once, with the
+  shop's name. The banks are listed by country (23 so far, the phone's own to start with); any other app can be chosen.
+  By category and by day; categories learned per shop.
 - **Credit**: scores as read from Experian, ClearScore or Credit Karma, with history; cards and loans with interest,
   limit used and time to clear; links to free eligibility checks and free debt advice. KueMoney isn't a lender or
   broker and is paid nothing for links.
@@ -27,9 +29,9 @@ The Kue family's money app for Android.
 
 Security: an optional lock (fingerprint, face or the phone's PIN); everything kept on the phone, sealed with
 AES-256-GCM under a key in the phone's Keystore; an optional block on screenshots and Recent apps; a backup file
-locked with a password of your own. No account and no bank login; a linked Starling account is asked by the phone itself. notifications and statements are read on the phone, by
-the app and by Android itself, and only if they are allowed or picked. It goes online only to check for a newer KueMoney, to
-fetch watched product pages and, when a joint budget is shared, to keep it in an online store, locked on the phone with
+locked with a password of your own. No account and no bank login; a linked Starling account is asked by the phone
+itself. Notifications and statements are read on the phone, by the app and by Android itself, and only if they are
+allowed or picked. It goes online only to check for a newer KueMoney, to fetch watched product pages and, when a joint budget is shared, to keep it in an online store, locked on the phone with
 a password before it is sent.
 
 Every push to the `kuemoney` branch builds the app and publishes it as `KueMoney.apk` on the `kuemoney` download:

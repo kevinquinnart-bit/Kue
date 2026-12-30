@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuemoney
 
 import java.math.RoundingMode
@@ -42,6 +42,8 @@ data class Txn(
     /** When its notification came (ms), and the app it came from: what tells one payment told twice from two. */
     val at: Long = 0,
     val app: String = "",
+    /** When PayPal or Curve told of the same payment: which of them, the day and the name they gave it. */
+    val via: String = "",
 )
 
 /** A credit score as one agency gave it on a day. */
@@ -388,7 +390,7 @@ object Cats {
 
     /** The part of a bank's words that names the shop: lower case, no card numbers, dates or bank padding. */
     fun shop(text: String): String {
-        var t = " " + text.lowercase(Locale.UK) + " "
+        var t = " " + Passing.without(text).lowercase(Locale.UK) + " "
         for (pad in
             listOf(
                 "card payment to",
@@ -405,11 +407,6 @@ object Cats {
                 "payment to",
                 "faster payment",
                 "bill payment",
-                "paypal *",
-                "sumup *",
-                "sq *",
-                "zettle_*",
-                "izettle*",
                 " dd ",
                 " so ",
                 " bp ",
@@ -657,8 +654,14 @@ object Csv {
         account: String = "",
         learned: Map<String, String> = emptyMap(),
         monthFirst: Boolean = false,
+        money: String = "GBP",
     ): List<Txn> {
         val rows = cells(text)
+        val firstDays by lazy { turned(rows.mapNotNull { it.firstOrNull() }) ?: monthFirst }
+        WalletFiles.read(rows, money, learned) { Read.day(it, firstDays) }
+            ?.let {
+                return it
+            }
         val c = columns(rows) ?: return emptyList()
         val out = ArrayList<Txn>()
         val turned = turned(rows.mapNotNull { it.getOrNull(c.day) }) ?: monthFirst
@@ -696,6 +699,12 @@ object Csv {
      * the sum, the nearest day and, where there is a choice, the name.
      */
     fun fresh(incoming: List<Txn>, have: List<Txn>): List<Txn> {
+        val known = same(incoming, have)
+        return incoming.filterIndexed { i, _ -> i !in known }
+    }
+
+    /** Which of [have] each of [incoming] is, by their places, for those that are there. */
+    fun same(incoming: List<Txn>, have: List<Txn>): Map<Int, Int> {
         val sums = have.withIndex().groupBy { it.value.pence }
         val pairs =
             incoming
@@ -703,20 +712,23 @@ object Csv {
                     sums[t.pence].orEmpty().mapNotNull { (j, h) -> distance(t, h)?.let { Triple(it, i, j) } }
                 }
                 .sortedBy { it.first }
-        val known = HashSet<Int>()
+        val known = HashMap<Int, Int>()
         val taken = HashSet<Int>()
-        for ((_, i, j) in pairs) if (i !in known && j !in taken) {
-            known += i
-            taken += j
-        }
-        return incoming.filterIndexed { i, _ -> i !in known }
+        for ((_, i, j) in pairs) if (i !in known && taken.add(j)) known[i] = j
+        return known
     }
 
     /** How far apart two movements of the same sum are, or null when they can't be the same one. */
     private fun distance(t: Txn, h: Txn): Int? {
-        val named = Cats.shop(t.text) == Cats.shop(h.text)
+        Passing.known(t, h)?.let {
+            return it
+        }
+        // One that PayPal or Curve told of and the bank tells of too: put together afterwards, not left out.
+        if (Passing.apart(t, h) != null) return null
+        val words = if (h.via.isNotEmpty() && h.source == "csv") h.raw else h.text
+        val named = Cats.shop(t.text) == Cats.shop(words)
         if (t.day == h.day && named) return 0
-        val alike = named || alike(t.text, h.text)
+        val alike = named || alike(t.text, words)
         val account = sameAccount(t.account, h.account)
         // The same bank's statement brought in twice, once as another kind of file.
         if (t.source == h.source) return if (t.day == h.day && alike && account == true) 1 else null
@@ -949,7 +961,7 @@ object Hunter {
 
     /** "NETFLIX.COM 0123" → "Netflix.com". */
     fun nice(text: String): String {
-        val t = text.replace(Regex("[0-9]{3,}"), "").replace(Regex("\\s+"), " ").trim().take(40)
+        val t = Passing.without(text).replace(Regex("[0-9]{3,}"), "").replace(Regex("\\s+"), " ").trim().take(40)
         return if (t == t.uppercase(Locale.UK))
             t.lowercase(Locale.UK).split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.titlecase(Locale.UK) } }
         else t

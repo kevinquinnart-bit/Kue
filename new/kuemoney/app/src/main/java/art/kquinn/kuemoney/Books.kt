@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.30.3
 package art.kquinn.kuemoney
 
 import android.content.Context
@@ -197,14 +197,31 @@ object Books {
         txns.addAll(sorted)
     }
 
-    /** New movements in, those already here left out. How many were added. */
-    fun addTxns(incoming: List<Txn>): Int {
-        val fresh = Csv.fresh(incoming, txns).map { it.copy(id = newId()) }
-        if (fresh.isEmpty()) return 0
-        txns.addAll(fresh)
-        sortTxns()
+    /**
+     * New movements in, those already here left out, though one kept without a shop's name takes the statement's. How
+     * many were added, and how many of the payments here were told of by PayPal or Curve and the bank both.
+     */
+    fun addTxns(incoming: List<Txn>): Pair<Int, Int> {
+        val same = Csv.same(incoming, txns)
+        var named = false
+        for ((i, j) in same) {
+            val shop = incoming[i].text
+            if (txns[j].text != "Payment" || shop == "Payment") continue
+            txns[j] = txns[j].let { it.copy(text = shop, category = Cats.guess(shop, it.pence, choices.learned)) }
+            named = true
+        }
+        val fresh = incoming.filterIndexed { i, _ -> i !in same }.map { it.copy(id = newId()) }
+        if (fresh.isEmpty() && !named) return 0 to 0
+        val both = settle(txns + fresh)
         saveTxns()
-        return fresh.size
+        return fresh.size to both
+    }
+
+    /** [list] in the spending's place, with what PayPal or Curve and the bank both told of kept once. How many were. */
+    private fun settle(list: List<Txn>): Int {
+        val settled = Passing.settle(list)
+        fill(txns, settled.sortedByDescending { it.day })
+        return list.size - settled.size
     }
 
     /** One shop's category, chosen by the person: kept for the future and put on every movement from that shop. */
@@ -314,7 +331,7 @@ object Books {
     private fun addNotice(t: Txn) {
         if (Notices.sentence(t.text)) return
         val twin = Notices.twin(t, txns)
-        if (twin != null) {
+        if (twin != null && Passing.apart(twin, t) == null) {
             if (twin.text == "Payment" && t.text != "Payment") putTxn(twin.copy(text = t.text, category = category(t)))
             return
         }
@@ -322,8 +339,7 @@ object Books {
         if (Csv.fresh(listOf(t), txns.filter { it.source == "csv" }).isEmpty()) return
         if (txns.any { it.source == Starling.SOURCE && it.pence == t.pence && Starling.apart(t, it) != null }) return
         if (Starling.on) Starling.soon(app)
-        txns.add(t.copy(id = newId(), category = category(t)))
-        sortTxns()
+        settle(txns + t.copy(id = newId(), category = category(t)))
         saveTxns()
     }
 
@@ -375,7 +391,10 @@ object Books {
 
     /** What a linked bank says: its movements, and the ids of those that came to nothing. */
     fun fromBank(list: List<Txn>, void: Set<String>) {
-        val merged = Starling.merge(txns.toList(), list, void, choices.takenOut.toSet()).sortedByDescending { it.day }
+        val merged =
+            Passing.settle(Starling.merge(txns.toList(), list, void, choices.takenOut.toSet())).sortedByDescending {
+                it.day
+            }
         if (merged == txns.toList()) return
         fill(txns, merged)
         saveTxns()
@@ -426,12 +445,13 @@ object Books {
             readList("txns", Txn::class.java).map { t ->
                 val r: String? = t.raw
                 val a: String? = t.app
-                t.copy(raw = r ?: "", app = a ?: "")
+                val v: String? = t.via
+                t.copy(raw = r ?: "", app = a ?: "", via = v ?: "")
             }
         choices = cleanChoices()
         settleMoney()
         settleArea()
-        val tidied = Notices.tidy(stored, choices.learned)
+        val tidied = Passing.settle(Notices.tidy(stored, choices.learned))
         fill(txns, tidied)
         if (tidied != stored.sortedByDescending { it.day }) {
             saveTxns()

@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuemoney
 
 import java.time.LocalDate
@@ -61,6 +61,27 @@ class NoticesTest {
         assertEquals("2100.00 Acme Ltd", said("Barclays", "£2,100.00 has been paid into your account from ACME LTD."))
         assertEquals("9.99 Argos", said("Refund", "You've had a refund of £9.99 from Argos"))
         assertEquals("20.00 Maeve", said("NatWest", "Payment from Maeve: £20.00", "NatWest"))
+    }
+
+    /** A shop paid through PayPal or Curve is named by itself, wherever in the notification it stands. */
+    @Test
+    fun throughPayPalAndCurve() {
+        val curve = Banks.forApp("com.imaginecurve.curve.prd")
+        val payPal = Banks.forApp("com.paypal.android.p2pmobile")
+        fun told(bank: Bank?, title: String, body: String) =
+            Notices.read(title, body, UK, bank)?.let { (if (it.sure) "" else "? ") + it.pence + " " + it.text }
+        assertEquals("-999 Example Music AB", told(payPal, "PayPal", "You paid £9.99 GBP to Example Music AB"))
+        assertEquals("-999 Example Music", told(payPal, "Your payment to Example Music", "£9.99 GBP. Tap to view it."))
+        assertEquals("2500 Maeve", told(payPal, "You've got money", "Maeve sent you £25.00 GBP"))
+        assertEquals("-1250 Tesco", told(curve, "£12.50 at Tesco", "Charged to your debit card ending 1234"))
+        assertNull(told(curve, "Go Back in Time", "Tesco £12.50 has been moved from Barclays to Monzo"))
+        assertEquals("-12.50 Tesco Stores", said("Barclays", "£12.50 was spent at CRV*TESCO STORES on your card"))
+        assertEquals("-9.99 Examplemus", said("You've spent £9.99", "At PAYPAL *EXAMPLEMUS on card ending 1234"))
+        assertEquals(
+            "-45.00 Example Energy",
+            said("Direct Debit", "A Direct Debit of £45.00 to EXAMPLE ENERGY has been paid from your account"),
+        )
+        assertEquals("80.00 Maeve", said("Barclays", "£80.00 has been paid to you from Maeve"))
     }
 
     @Test

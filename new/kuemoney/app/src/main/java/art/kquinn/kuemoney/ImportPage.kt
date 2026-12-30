@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuemoney
 
 import android.content.Context
@@ -128,7 +128,7 @@ object Importing {
         return when {
             BankFiles.isOfx(text) -> Read(BankFiles.ofx(text, learned))
             BankFiles.isQif(text) -> Read(BankFiles.qif(text, learned, turned))
-            else -> Read(Csv.read(text, "", learned, turned))
+            else -> Read(Csv.read(text, learned = learned, monthFirst = turned, money = Books.area.money))
         }
     }
 
@@ -234,13 +234,22 @@ object ImportPage {
         val list = Importing.list
         var account by rememberSaveable(Importing.name) { mutableStateOf(Importing.account) }
         var flip by rememberSaveable(Importing.name) { mutableStateOf(false) }
-        val shown =
-            (if (flip)
-                    list.map {
-                        it.copy(pence = -it.pence, category = Cats.guess(it.text, -it.pence, Books.choices.learned))
-                    }
-                else list)
-                .map { it.copy(account = account.trim()) }
+        // PayPal's and Curve's files say whose they are, and which way the money went.
+        val told = remember(list) { list.mapNotNull { Passing.wallet(it) }.distinct() }
+        val all = told.isNotEmpty() && list.all { it.account.isNotEmpty() }
+        val shown = list.map {
+            when {
+                it.account.isNotEmpty() -> it
+                flip ->
+                    it.copy(
+                        pence = -it.pence,
+                        category = Cats.guess(it.text, -it.pence, Books.choices.learned),
+                        account = account.trim(),
+                    )
+                else -> it.copy(account = account.trim())
+            }
+        }
+        val moved = shown.filter { it.text != Passing.MOVED }
         val fresh = remember(shown) { Csv.fresh(shown, Books.txns.toList()) }
         Column(Modifier.fillMaxSize()) {
             Title("Bring in a statement", onBack)
@@ -265,8 +274,8 @@ object ImportPage {
                     Words(list.size.toString() + if (list.size == 1) " entry" else " entries", 20, bold = true)
                     Words(Sums.nice(list.first().day) + " to " + Sums.nice(list.last().day), 13, K.Soft)
                     Spacer(Modifier.height(6.dp))
-                    Parts.Line("Money out", Sums.money(shown.filter { it.pence < 0 }.sumOf { -it.pence }))
-                    Parts.Line("Money in", Sums.money(shown.filter { it.pence > 0 }.sumOf { it.pence }), Parts.Good)
+                    Parts.Line("Money out", Sums.money(moved.filter { it.pence < 0 }.sumOf { -it.pence }))
+                    Parts.Line("Money in", Sums.money(moved.filter { it.pence > 0 }.sumOf { it.pence }), Parts.Good)
                     if (fresh.size < list.size) Parts.Line("Already in KueMoney", (list.size - fresh.size).toString())
                     when (Importing.adds) {
                         true -> Words("Adds up to the statement's own balances.", 13, Parts.Good)
@@ -275,7 +284,15 @@ object ImportPage {
                         null -> {}
                     }
                 }
-                Whose(account) { account = it }
+                if (told.isNotEmpty())
+                    Words(
+                        "From " +
+                            Accounts.inWords(told) +
+                            ". A payment your bank tells of too is counted once, with the shop's name.",
+                        13,
+                        K.Soft,
+                    )
+                if (!all) Whose(account) { account = it }
                 KueSettings.GroupLabel("What was read", K.look)
                 Column {
                     for (t in shown.takeLast(if (Importing.adds == false) 200 else 4).reversed()) Parts.Item(
@@ -286,7 +303,7 @@ object ImportPage {
                         rightColour = if (t.pence > 0) Parts.Good else K.Ink,
                     )
                 }
-                if (Importing.adds != true)
+                if (Importing.adds != true && !all)
                     KueSettings.Toggle(
                         "Swap money in and out",
                         "Some credit card files show spending as plus. Turn this on if the sums above look the wrong way round.",
@@ -297,9 +314,14 @@ object ImportPage {
                     }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Button("Bring in " + fresh.size, main = true, icon = MoneyIcons.TICK) {
-                        val n = Books.addTxns(fresh)
+                        val (n, both) = Books.addTxns(shown)
                         Importing.clear()
-                        Money.told = if (n == 0) "Nothing new in it." else "$n brought in."
+                        Money.told =
+                            when {
+                                n == 0 -> "Nothing new in it."
+                                both == 0 -> "$n brought in."
+                                else -> "$n brought in. $both were known from both sides and count once."
+                            }
                         onBack()
                     }
                     Button("Not now") {
