@@ -1,4 +1,4 @@
-// v2026.12.30.5
+// v2026.12.30.6
 package art.kquinn.kuebooks
 
 import android.graphics.Bitmap
@@ -229,7 +229,7 @@ object ShelfPage {
             lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { Covers.fill() }
         }
         // Each time the shelf is come back to, as from having listened to one.
-        LaunchedEffect(Unit) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { Audiobooks.look() } }
+        LaunchedEffect(Unit) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { Audiobooks.follow() } }
         val listened = Audiobooks.books
         val books = Shelf.books + listened
         val places = Shelf.places + Audiobooks.places

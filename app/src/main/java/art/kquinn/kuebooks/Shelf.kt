@@ -1,4 +1,4 @@
-// v2026.12.30.5
+// v2026.12.30.6
 package art.kquinn.kuebooks
 
 import android.content.Context
@@ -411,7 +411,6 @@ object Shelf {
                 .orEmpty()
         if (p.getInt("rules", 0) < RULES) p.edit().remove("looked").putInt("rules", RULES).apply()
         Covers.init(app)
-        Audiobooks.init(app)
         ReadLook.init(app)
         Voice.init(app)
         ShelfWays.init(context)
@@ -419,6 +418,8 @@ object Shelf {
             val list: List<Book>? = gson.fromJson(p.getString("books", null), object : TypeToken<List<Book>>() {}.type)
             books.addAll(list.orEmpty().filter { it.id.isNotEmpty() })
         }
+        // After the books to read, which tell it what is no audiobook.
+        Audiobooks.init(app)
         runCatching {
             places =
                 gson.fromJson(p.getString("places", null), object : TypeToken<Map<String, Place>>() {}.type)

@@ -1,9 +1,12 @@
-// v2026.12.29
+// v2026.12.30
 package art.kquinn.kuebooks
 
 import android.content.Context
 import android.content.Intent
+import android.database.ContentObserver
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,6 +14,10 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -38,8 +45,18 @@ object Audiobooks {
         SHARES,
     }
 
-    /** An audiobook as KueSounds tells of it. [cover]: a web address, a mark that changes with the cover, or "". */
-    class Told(val id: String, val title: String, val author: String, val cover: String, val place: Place)
+    /**
+     * An audiobook as KueSounds tells of it. [cover]: a web address, a mark that changes with the cover, or "".
+     * [sound]: its files were looked at there and are sound.
+     */
+    class Told(
+        val id: String,
+        val title: String,
+        val author: String,
+        val cover: String,
+        val place: Place,
+        val sound: Boolean,
+    )
 
     /** Each one's [Book.uri] is the mark of the cover it has here. */
     var books by mutableStateOf<List<Book>>(emptyList())
@@ -68,10 +85,70 @@ object Audiobooks {
                 gson.fromJson(prefs().getString("books", null), object : TypeToken<List<Book>>() {}.type)
             val left: Map<String, Place>? =
                 gson.fromJson(prefs().getString("places", null), object : TypeToken<Map<String, Place>>() {}.type)
+            val sure = prefs().getStringSet("sound", null).orEmpty()
             places = left.orEmpty()
-            books = list.orEmpty()
+            books = list.orEmpty().filter { it.id in sure || !doubtful(it.title, it.author, Shelf.books) }
         }
     }
+
+    /** What isn't the name of a book but of a folder of them, or of one that has no name. */
+    private val NO_NAME =
+        setOf("", "audiobook", "audiobooks", "audio", "book", "books", "ebook", "ebooks", "mybooks", "myaudiobooks") +
+            setOf("kindle", "audible", "librivox", "spokenword", "talkingbooks", "unknown", "unknownalbum", "untitled")
+
+    private fun letters(words: String) = words.lowercase().filter { it.isLetterOrDigit() }
+
+    /**
+     * Whether an audiobook that KueSounds isn't sure of may be no such thing, but a folder of papers: it has no name of
+     * its own, or is one of the books to read in [own].
+     */
+    fun doubtful(title: String, author: String, own: List<Book>): Boolean {
+        val name = letters(title)
+        if (name in NO_NAME) return true
+        val by = letters(author)
+        return own.any { b ->
+            val read = letters(b.title)
+            val writer = letters(b.author)
+            read == by + name ||
+                read == name + by ||
+                (read == name && (by.isEmpty() || writer.isEmpty() || by == writer))
+        }
+    }
+
+    /**
+     * Keeps the shelf as KueSounds has it for as long as it is looked at. KueSounds looks for its books again when it
+     * is asked for them, which Android would cut short once the answer is given, so it is held on to for a while.
+     */
+    suspend fun follow() = coroutineScope {
+        val changed = Channel<Unit>(Channel.CONFLATED)
+        val watcher =
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(itself: Boolean) {
+                    changed.trySend(Unit)
+                }
+            }
+        val resolver = app.contentResolver
+        runCatching { resolver.registerContentObserver(Uri.parse("content://$SHARED"), true, watcher) }
+        try {
+            look()
+            launch {
+                val line =
+                    withContext(Dispatchers.IO) {
+                        runCatching { resolver.acquireUnstableContentProviderClient(SHARED) }.getOrNull()
+                    }
+                try {
+                    delay(HELD)
+                } finally {
+                    line?.close()
+                }
+            }
+            for (change in changed) look()
+        } finally {
+            resolver.unregisterContentObserver(watcher)
+        }
+    }
+
+    private const val HELD = 120_000L
 
     private fun prefs() = app.getSharedPreferences("audiobooks", Context.MODE_PRIVATE)
 
@@ -112,7 +189,10 @@ object Audiobooks {
             if (!on) return
             val off = off()
             val marks = books.associate { it.id to it.uri }
-            val found = told.filter { PREFIX + it.id !in off }
+            val found = told.filter {
+                PREFIX + it.id !in off && (it.sound || !doubtful(it.title, it.author, Shelf.books))
+            }
+            prefs().edit().putStringSet("sound", found.filter { it.sound }.map { PREFIX + it.id }.toSet()).apply()
             places = found.associate { PREFIX + it.id to it.place }
             set(
                 found.map { b ->
@@ -150,6 +230,8 @@ object Audiobooks {
                 ?: throw IOException("no answer")
         return rows.use { c ->
             fun at(name: String) = c.getColumnIndexOrThrow(name)
+            // Not told by a KueSounds from before it looked.
+            val sound = c.getColumnIndex("sound")
             val list = ArrayList<Told>()
             while (c.moveToNext()) {
                 // One part in one: how far through it is, whatever its chapters.
@@ -167,6 +249,7 @@ object Audiobooks {
                         c.getString(at("author")).orEmpty(),
                         c.getString(at("cover")).orEmpty(),
                         place,
+                        sound >= 0 && c.getInt(sound) == 1,
                     )
             }
             list.filter { it.id.isNotEmpty() && it.title.isNotBlank() }
