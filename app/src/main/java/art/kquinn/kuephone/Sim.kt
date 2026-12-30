@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.30
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -15,14 +15,17 @@ import android.provider.Settings
 import android.provider.SimPhonebookContract
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -46,33 +49,44 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import art.kquinn.kuephone.KueSettings.field
+import art.kquinn.kuephone.KueSettings.row
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The SIM cards: what each one is, and the contacts kept on it, to add, change, delete or copy to the phone. The rest
- * of a SIM (its serial and secret numbers, its PIN) Android keeps from every app but its own.
+ * The SIM cards: what each one is, its number (put right by hand when the SIM has it wrong), and the contacts kept on
+ * it, to add, change, delete or copy to the phone. The rest of a SIM (its serial and secret numbers, its PIN) Android
+ * keeps from every app but its own.
  */
 object Sim {
     const val KEY = "fn_sim"
     const val ICON = "M7 3h7.5l4 4V21H5.5V4.5A1.5 1.5 0 0 1 7 3zM8.5 11h7v7h-7zM12 11v7M8.5 14.5h7"
 
-    /** One SIM: [facts] as they are shown. [sub] is Android's number for it. */
-    data class Card(val sub: Int, val slot: Int, val name: String, val facts: List<Pair<String, String>>)
+    /**
+     * One SIM: [facts] as they are shown, and the phone number the SIM [gives], if it does. [sub] is Android's number
+     * for it.
+     */
+    data class Card(
+        val sub: Int,
+        val slot: Int,
+        val name: String,
+        val facts: List<Pair<String, String>>,
+        val gives: String? = null,
+    )
 
     /**
-     * One contact on a SIM; [record] is its place there (0 on phones before Android 12, which find it by name and
+     * One contact on a SIM; [record] is its place there (0 when it was read the older way, which finds it by name and
      * number).
      */
     data class Entry(val sub: Int, val record: Int, val name: String, val number: String)
 
     /**
      * The contacts on one SIM, how many it can hold and how long a name can be there (0 when it doesn't say); null
-     * [entries] when they can't be read.
+     * [entries] when they can't be read. [older]: read the way phones before Android 12 do it, and so changed that way.
      */
-    data class Book(val entries: List<Entry>?, val most: Int = 0, val longest: Int = 0)
+    data class Book(val entries: List<Entry>?, val most: Int = 0, val longest: Int = 0, val older: Boolean = false)
 
     private fun has(context: Context, p: String) = context.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
 
@@ -84,6 +98,26 @@ object Sim {
         val d = t.filter { it.isDigit() || it == '*' || it == '#' }
         return if (d.isEmpty()) null else (if (t.startsWith("+")) "+" else "") + d
     }
+
+    /** [typed] as a person's own number: its digits, and one + at the front; null when it can't be one. */
+    fun own(typed: String): String? {
+        val d = typed.filter { it.isDigit() }
+        return if (d.length !in 7..15) null else (if (typed.trim().startsWith("+")) "+" else "") + d
+    }
+
+    // The number, put right by hand. Kept on this phone only: another phone counts its SIMs its own way.
+
+    private fun prefs(context: Context) = context.getSharedPreferences("sim", Context.MODE_PRIVATE)
+
+    /** The number typed in for SIM [sub], or null when the SIM's own is used. */
+    fun typed(context: Context, sub: Int): String? = prefs(context).getString("number:$sub", null)
+
+    /** [number] shown for SIM [sub] from now on; null goes back to the SIM's own. */
+    fun type(context: Context, sub: Int, number: String?) =
+        prefs(context)
+            .edit()
+            .apply { if (number == null) remove("number:$sub") else putString("number:$sub", number) }
+            .apply()
 
     // Reading
 
@@ -129,11 +163,12 @@ object Sim {
         val known = has(context, Manifest.permission.READ_PHONE_STATE)
         val sm = context.getSystemService(SubscriptionManager::class.java)
         val subs = if (known) runCatching { sm.activeSubscriptionInfoList }.getOrNull().orEmpty() else emptyList()
-        fun facts(tm: TelephonyManager, number: String?, eSim: Boolean?): List<Pair<String, String>> = buildList {
+        fun facts(tm: TelephonyManager, eSim: Boolean?): List<Pair<String, String>> = buildList {
             add("SIM" to state(tm.simState))
             if (eSim != null) add("Kind" to if (eSim) "eSIM" else "Card")
             tm.simOperatorName?.takeIf { it.isNotBlank() }?.let { add("Provider" to it) }
             tm.networkOperatorName?.takeIf { it.isNotBlank() }?.let { add("Network now" to it) }
+            add("In roaming" to if (tm.isNetworkRoaming) "Yes" else "No")
             country(tm.networkCountryIso.orEmpty()).takeIf { it.isNotEmpty() }?.let { add("Country now" to it) }
             if (known)
                 runCatching { network(tm.dataNetworkType) }
@@ -142,8 +177,6 @@ object Sim {
                     ?.let { add("Signal kind" to it) }
             if (Build.VERSION.SDK_INT >= 28)
                 runCatching { tm.signalStrength?.level }.getOrNull()?.let { add("Signal" to "$it of 4") }
-            add("Roaming" to if (tm.isNetworkRoaming) "Yes" else "No")
-            if (known) add("Number" to (number?.takeIf { it.isNotBlank() } ?: "Not kept on this SIM"))
         }
         if (subs.isEmpty())
             return if (base.simState == TelephonyManager.SIM_STATE_ABSENT) emptyList()
@@ -153,7 +186,7 @@ object Sim {
                         SubscriptionManager.getDefaultSubscriptionId(),
                         0,
                         base.simOperatorName.orEmpty().ifEmpty { "SIM" },
-                        facts(base, null, null),
+                        facts(base, null),
                     )
                 )
         subs.map { s ->
@@ -169,9 +202,9 @@ object Sim {
                 s.displayName?.toString().orEmpty().ifEmpty { "SIM " + (s.simSlotIndex + 1) },
                 facts(
                     base.createForSubscriptionId(s.subscriptionId),
-                    number,
                     if (Build.VERSION.SDK_INT >= 28) s.isEmbedded else null,
                 ),
+                number?.takeIf { it.isNotBlank() },
             )
         }
     }
@@ -180,79 +213,90 @@ object Sim {
 
     private fun old(sub: Int): Uri = Uri.parse(if (sub >= 0) "content://icc/adn/subId/$sub" else "content://icc/adn")
 
-    /** The contacts on SIM [sub]. Off the main thread. */
-    fun book(context: Context, sub: Int): Book = runCatching {
+    /**
+     * The contacts on SIM [sub]. Off the main thread. Android 12's way looks only for the plain list of an older SIM
+     * and turns the rest away; the way before it also reads the phone book a newer SIM has, so it is asked next.
+     */
+    fun book(context: Context, sub: Int): Book {
         if (!Contacts.allowed(context)) return Book(null)
+        if (Build.VERSION.SDK_INT >= 31)
+            runCatching { newer(context, sub) }
+                .onFailure { Report.note("sim contacts: $it") }
+                .getOrNull()
+                ?.let { return it }
+        return runCatching { older(context, sub) }
+            .onFailure { Report.note("sim contacts, the older way: $it") }
+            .getOrDefault(Book(null, older = true))
+    }
+
+    @RequiresApi(31)
+    private fun newer(context: Context, sub: Int): Book? {
         val r = context.contentResolver
-        if (Build.VERSION.SDK_INT >= 31) {
-            var most = 0
-            var longest = 0
+        var most = 0
+        var longest = 0
+        r.query(
+                SimPhonebookContract.ElementaryFiles.getItemUri(sub, SimPhonebookContract.ElementaryFiles.EF_ADN),
+                arrayOf(
+                    SimPhonebookContract.ElementaryFiles.MAX_RECORDS,
+                    SimPhonebookContract.ElementaryFiles.NAME_MAX_LENGTH,
+                ),
+                null,
+                null,
+            )
+            ?.use { c ->
+                if (c.moveToFirst()) {
+                    most = c.getInt(0)
+                    longest = c.getInt(1)
+                }
+            }
+        val list =
             r.query(
-                    SimPhonebookContract.ElementaryFiles.getItemUri(sub, SimPhonebookContract.ElementaryFiles.EF_ADN),
+                    SimPhonebookContract.SimRecords.getContentUri(sub, SimPhonebookContract.ElementaryFiles.EF_ADN),
                     arrayOf(
-                        SimPhonebookContract.ElementaryFiles.MAX_RECORDS,
-                        SimPhonebookContract.ElementaryFiles.NAME_MAX_LENGTH,
+                        SimPhonebookContract.SimRecords.RECORD_NUMBER,
+                        SimPhonebookContract.SimRecords.NAME,
+                        SimPhonebookContract.SimRecords.PHONE_NUMBER,
                     ),
                     null,
                     null,
                 )
                 ?.use { c ->
-                    if (c.moveToFirst()) {
-                        most = c.getInt(0)
-                        longest = c.getInt(1)
-                    }
-                }
-            val list =
-                r.query(
-                        SimPhonebookContract.SimRecords.getContentUri(sub, SimPhonebookContract.ElementaryFiles.EF_ADN),
-                        arrayOf(
-                            SimPhonebookContract.SimRecords.RECORD_NUMBER,
-                            SimPhonebookContract.SimRecords.NAME,
-                            SimPhonebookContract.SimRecords.PHONE_NUMBER,
-                        ),
-                        null,
-                        null,
-                    )
-                    ?.use { c ->
-                        buildList {
-                            while (c.moveToNext()) add(
-                                Entry(sub, c.getInt(0), c.getString(1).orEmpty(), c.getString(2).orEmpty())
-                            )
-                        }
-                    }
-            Book(list?.sortedBy { it.name.lowercase(Locale.UK) }, most, longest)
-        } else {
-            val list =
-                r.query(old(sub), null, null, null, null)?.use { c ->
-                    val n = c.getColumnIndex("name")
-                    val p = c.getColumnIndex("number")
                     buildList {
                         while (c.moveToNext()) add(
-                            Entry(
-                                sub,
-                                0,
-                                if (n >= 0) c.getString(n).orEmpty() else "",
-                                if (p >= 0) c.getString(p).orEmpty() else "",
-                            )
+                            Entry(sub, c.getInt(0), c.getString(1).orEmpty(), c.getString(2).orEmpty())
                         )
                     }
                 }
-            Book(list?.sortedBy { it.name.lowercase(Locale.UK) })
-        }
+        return list?.let { l -> Book(l.sortedBy { it.name.lowercase(Locale.UK) }, most, longest) }
     }
-        .onFailure { Report.note("sim contacts: " + it.message) }
-        .getOrDefault(Book(null))
+
+    private fun older(context: Context, sub: Int): Book {
+        val list =
+            context.contentResolver.query(old(sub), null, null, null, null)?.use { c ->
+                val n = c.getColumnIndex("name")
+                val p = c.getColumnIndex("number")
+                buildList {
+                    while (c.moveToNext()) {
+                        val name = if (n >= 0) c.getString(n).orEmpty() else ""
+                        val number = if (p >= 0) c.getString(p).orEmpty() else ""
+                        if (name.isNotBlank() || number.isNotBlank()) add(Entry(sub, 0, name, number))
+                    }
+                }
+            }
+        return Book(list?.sortedBy { it.name.lowercase(Locale.UK) }, older = true)
+    }
 
     // Changing
 
     /**
-     * Keeps [name] and [number] on the SIM: a new one, or in place of [was]. What went wrong, or null when it is kept.
-     * Off the main thread.
+     * Keeps [name] and [number] on the SIM: a new one, or in place of [was], the way its [book] was read. What went
+     * wrong, or null when it is kept. Off the main thread.
      */
-    fun keep(context: Context, sub: Int, was: Entry?, name: String, number: String, longest: Int): String? =
+    fun keep(context: Context, sub: Int, was: Entry?, name: String, number: String, book: Book): String? =
         try {
             val r = context.contentResolver
-            if (Build.VERSION.SDK_INT >= 31) {
+            val longest = book.longest
+            if (Build.VERSION.SDK_INT >= 31 && !book.older) {
                 // How long the name is as the SIM writes it; a phone that can't say goes by its letters.
                 val long = runCatching {
                     SimPhonebookContract.SimRecords.getEncodedNameLength(r, name)
@@ -322,7 +366,7 @@ object Sim {
 
     fun delete(context: Context, e: Entry): Boolean = runCatching {
         val r = context.contentResolver
-        if (Build.VERSION.SDK_INT >= 31)
+        if (Build.VERSION.SDK_INT >= 31 && e.record > 0)
             r.delete(
                 SimPhonebookContract.SimRecords.getItemUri(
                     e.sub,
@@ -332,7 +376,8 @@ object Sim {
                 null,
                 null,
             ) > 0
-        else r.delete(old(e.sub), "tag='" + e.name.replace("'", "''") + "' AND number='" + e.number + "'", null) > 0
+        // Not SQL: Android only takes the outer quotes off, so one inside a name (O'Neill) is left as it is.
+        else r.delete(old(e.sub), "tag='" + e.name + "' AND number='" + e.number + "'", null) > 0
     }
         .onFailure { Report.note("sim delete: " + it.message) }
         .getOrDefault(false)
@@ -409,6 +454,8 @@ object Sim {
         var open by remember { mutableStateOf<Pair<Int, Entry?>?>(null) }
         var sure by remember { mutableStateOf(false) }
         var busy by remember { mutableStateOf(false) }
+        // The SIM whose number is being put right.
+        var numbering by remember { mutableStateOf<Card?>(null) }
         val write = remember(Nav.resumes) { has(context, Manifest.permission.WRITE_CONTACTS) }
         fun work(what: suspend () -> Unit) {
             if (!busy)
@@ -422,13 +469,18 @@ object Sim {
                 }
         }
 
+        val whose = numbering
+        if (whose != null) {
+            Numbering(whose) { numbering = null }
+            return
+        }
         val now = open
         if (now != null) {
             val was = now.second
             var name by remember(now) { mutableStateOf(was?.name.orEmpty()) }
             var number by remember(now) { mutableStateOf(was?.number.orEmpty()) }
             var wrong by remember(now) { mutableStateOf<String?>(null) }
-            val longest = books?.get(now.first)?.longest ?: 0
+            val book = books?.get(now.first) ?: Book(null)
             Sheets.Frame(if (was == null) "New SIM contact" else "SIM contact", { Sheets.Emblem(ICON) }) {
                 Field("Name", name, false) {
                     name = it
@@ -471,7 +523,7 @@ object Sim {
                                 work {
                                     val bad =
                                         withContext(Dispatchers.IO) {
-                                            keep(context, now.first, was, name.trim(), n, longest)
+                                            keep(context, now.first, was, name.trim(), n, book)
                                         }
                                     if (bad == null) {
                                         Ui.say("Saved on the SIM")
@@ -512,6 +564,9 @@ object Sim {
                     Modifier.padding(top = 12.dp, bottom = 4.dp),
                 )
                 for ((k, v) in c.facts) KueSettings.Fact(k, v, look)
+                val mine = typed(context, c.sub)
+                if (mine != null || has(context, Manifest.permission.READ_PHONE_STATE))
+                    Change("Number", mine ?: c.gives ?: "Not kept on this SIM") { numbering = c }
                 val b = books?.get(c.sub)
                 val all = b?.entries
                 if (b == null) {
@@ -522,9 +577,14 @@ object Sim {
                     if (Contacts.allowed(context)) KueSettings.Fact("Contacts on it", "Can't be read here", look)
                     continue
                 }
-                KueSettings.Fact("Contacts on it", all.size.toString() + if (b.most > 0) " of " + b.most else "", look)
+                KueSettings.Fact(
+                    "Contacts on it",
+                    if (all.isEmpty() && b.older) "None found"
+                    else all.size.toString() + if (b.most > 0) " of " + b.most else "",
+                    look,
+                )
                 for (e in all) Row(
-                    Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(RoundedCornerShape(12.dp)).clickable(
+                    Modifier.row().fillMaxWidth().heightIn(min = 50.dp).clip(RoundedCornerShape(12.dp)).clickable(
                         role = Role.Button,
                         onClickLabel = "Change " + e.name,
                     ) {
@@ -577,6 +637,58 @@ object Sim {
                     runCatching { context.startActivity(Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
                 )
                     break
+            }
+        }
+    }
+
+    /** A line of information that a tap changes: its name, its value and a pencil. */
+    @Composable
+    private fun Change(label: String, value: String, onTap: () -> Unit) {
+        Row(
+            Modifier.row()
+                .fillMaxWidth()
+                .heightIn(min = 46.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button, onClickLabel = "Change it", onClick = onTap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Words(label, 15, K.Ink, modifier = Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            Words(value, 13, K.Soft)
+            Spacer(Modifier.width(10.dp))
+            KueSettings.Icon(KueSettings.Icons.EDIT, 18.dp, K.Soft)
+        }
+    }
+
+    /** The number of [card], typed in or put back to the SIM's own. */
+    @Composable
+    private fun Numbering(card: Card, onDone: () -> Unit) {
+        val context = LocalContext.current
+        val mine = remember(card) { typed(context, card.sub) }
+        var number by remember(card) { mutableStateOf(mine ?: card.gives.orEmpty()) }
+        var wrong by remember(card) { mutableStateOf<String?>(null) }
+        fun done(n: String?, said: String) {
+            type(context, card.sub, n)
+            Ui.say(said)
+            onDone()
+        }
+        Sheets.Frame("SIM number", { Sheets.Emblem(ICON) }) {
+            Field("Number", number, true) {
+                number = it
+                wrong = null
+            }
+            wrong?.let { Words(it, 15, K.Bad) }
+            Words("In KuePhone only, not with your network.", 13, K.Soft)
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Button("Back") { onDone() }
+                if (mine != null)
+                    if (card.gives != null) Button("Use the SIM's") { done(null, "Back to the SIM's number") }
+                    else Button("Delete", icon = KueSettings.Icons.BIN) { done(null, "Number deleted") }
+                Button("Save", main = true, icon = KueSettings.Icons.TICK) {
+                    val n = own(number)
+                    if (n == null) wrong = "That isn't a full phone number."
+                    else done(n.takeIf { it != card.gives }, "Number saved")
+                }
             }
         }
     }
