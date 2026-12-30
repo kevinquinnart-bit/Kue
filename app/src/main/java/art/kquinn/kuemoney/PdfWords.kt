@@ -71,7 +71,11 @@ object PdfWords {
     @RequiresExtension(extension = Build.VERSION_CODES.S, version = 13)
     private fun key(password: String) = LoadParams.Builder().setPassword(password).build()
 
-    /** Finds each word of a page's text, then asks where on the page those letters are. */
+    /**
+     * Finds each word of a page's text, then asks where on the page those letters are. Android's count of the letters
+     * and the text it gives part ways at some characters (a hyphen at the end of a line, one the font has no name for),
+     * so the word it says is there is compared, and looked for a few letters to either side when it is another.
+     */
     @RequiresExtension(extension = Build.VERSION_CODES.S, version = 13)
     private fun words(
         text: List<PdfPageTextContent>,
@@ -79,13 +83,23 @@ object PdfWords {
     ): List<Word> {
         val all = text.joinToString("") { it.text }
         val out = ArrayList<Word>()
-        for (m in Regex("[^\\s\\x{00A0}\\x{202F}\\x{2009}\\x{0000}]+").findAll(all)) {
+        var shift = 0
+        for (m in inked.findAll(all)) {
             val from = all.codePointCount(0, m.range.first)
             val to = from + m.value.codePointCount(0, m.value.length)
-            val boxes =
-                select(SelectionBoundary(from), SelectionBoundary(to))?.selectedTextContents.orEmpty().flatMap {
-                    it.bounds
+            fun at(by: Int): List<PdfPageTextContent>? =
+                if (from + by < 0) null
+                else select(SelectionBoundary(from + by), SelectionBoundary(to + by))?.selectedTextContents
+            fun List<PdfPageTextContent>?.says() = this.orEmpty().joinToString("") { it.text }.trim() == m.value
+            var found = at(shift)
+            if (!found.says()) {
+                val by = near.firstOrNull { at(shift + it).says() }
+                if (by != null) {
+                    shift += by
+                    found = at(shift)
                 }
+            }
+            val boxes = found.orEmpty().flatMap { it.bounds }
             if (boxes.isEmpty()) continue
             out +=
                 Word(
@@ -98,4 +112,7 @@ object PdfWords {
         }
         return out
     }
+
+    private val inked = Regex("[^\\s\\x{00A0}\\x{202F}\\x{2009}\\x{0000}]+")
+    private val near = (1..8).flatMap { listOf(it, -it) }
 }
