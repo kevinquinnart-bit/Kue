@@ -1,6 +1,6 @@
   KueBooks
-* KueBooks
-  KueBooks
+* Books
+  Books
 * Settings
   No books yet
   Ebooks, PDFs and comics from this phone or your Google Drive.

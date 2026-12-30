@@ -1,0 +1,14 @@
+  KueBooks
+  Add books
+  THIS PHONE
+* Pick books
+  Pick books
+* A whole folder
+  A whole folder
+  From a whole folder: ebooks and comics, and PDFs and text files that look like books. Pick books takes any.
+  GOOGLE DRIVE
+* Add a Google account
+  Add a Google account
+  Ebooks and comics anywhere in the Drive. PDFs and text files when they are in a folder named for books, or in one of the
+  KINDLE AND AUDIBLE
+  With the Kindle or Audible app on this phone, its books can be on this shelf too.
