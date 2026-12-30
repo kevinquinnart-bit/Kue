@@ -1,6 +1,6 @@
   KuePhotos
-* KuePhotos
-  KuePhotos
+* Photos
+  Photos
 * Settings
   Fri 30 Mar 2018
   Wed 8 Aug 2012

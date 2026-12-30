@@ -1,7 +1,7 @@
   KuePhotos
   Search your photos
-* KuePhotos
-  KuePhotos
+* Photos
+  Photos
 * Settings
 * Videos
   Videos

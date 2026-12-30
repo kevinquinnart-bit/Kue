@@ -1,11 +1,8 @@
   KuePhotos
-* KuePhotos
-  KuePhotos
+* Photos
+  Photos
 * Settings
-  Fri 30 Mar 2018
-  Wed 8 Aug 2012
-  Sun 13 Mar 2011
-  Fri 9 Oct 2009
+  No favourites yet. Tap the heart on a photo to add it.
 * Photos
   Photos
 * Albums
