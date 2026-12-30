@@ -1,0 +1,23 @@
+[
+ {"when": "before", "app": "co.uk.getmondo", "id": 1, "title": "Pret A Manger", "text": "You spent £4.20", "want": [-420, "Pret A Manger", "Monzo"]},
+ {"when": "before", "app": "com.barclays.android.barclaysmobilebanking", "id": 1, "title": "Card payment", "text": "£38.62 to TESCO STORES 3012 on 20 Dec from account ending 1234", "want": [-3862, "Tesco Stores", "Barclays"]},
+ {"app": "co.uk.getmondo", "id": 2, "title": "🛒 Tesco Metro", "text": "You spent £12.40. You've spent £31.15 today.", "want": [-1240, "Tesco Metro", "Monzo"]},
+ {"app": "co.uk.getmondo", "id": 3, "title": "Monzo", "text": "You spent £10.00 at Netflix.com. Your remaining balance is £984.21", "want": [-1000, "Netflix.com", "Monzo"]},
+ {"app": "com.starlingbank.android", "id": 1, "title": "Payment received", "text": "You received £50.00 from Maeve", "want": [5000, "Maeve", "Starling Bank"]},
+ {"app": "com.starlingbank.android", "id": 2, "title": "Card payment", "text": "You spent €10.00 (£8.65) at Café Sol", "want": [-865, "Café Sol", "Starling Bank"]},
+ {"app": "com.barclays.android.barclaysmobilebanking", "id": 2, "title": "Barclays", "text": "You've paid £21.70", "big": "You've paid £21.70 to TRAINLINE with your debit card ending 1234.", "want": [-2170, "Trainline", "Barclays"]},
+ {"app": "com.barclays.android.barclaysmobilebanking", "id": 3, "title": "Barclays", "text": "2 payments", "lines": "£7.10 at BOOTS on your card|£9.90 at GREGGS on your card", "want2": [[-710, "Boots", "Barclays"], [-990, "Greggs", "Barclays"]]},
+ {"app": "com.barclays.android.barclaysmobilebanking", "id": 4, "title": "Barclays", "text": "£2,100.00 has been paid into your account from ACME LTD.", "want": [210000, "Acme Ltd", "Barclays"]},
+ {"app": "com.google.android.apps.walletnfcrel", "id": 1, "title": "Costa Coffee", "text": "£3.50 with Barclays Visa ••1234", "want": [-350, "Costa Coffee", "Barclays"]},
+ {"app": "com.barclays.android.barclaysmobilebanking", "id": 5, "title": "Card payment", "text": "£3.50 to COSTA COFFEE 43 from account ending 1234", "twin": true},
+ {"app": "com.revolut.revolut", "id": 1, "title": "Coop", "text": "You spent £8.04\nGBP balance: £285.97", "want": [-804, "Coop", "Revolut"]},
+ {"app": "com.revolut.revolut", "id": 2, "title": "Money received", "text": "Maeve sent you £25.00", "want": [2500, "Maeve", "Revolut"]},
+ {"app": "com.revolut.revolut", "id": 3, "title": "Metró", "text": "You spent HUF804\nHUF balance: HUF42,285.97", "other": "HUF804"},
+ {"app": "com.revolut.revolut", "id": 4, "title": "Card declined", "text": "£5.00 at Example Shop was declined", "none": true},
+ {"app": "co.uk.getmondo", "id": 4, "title": "Upcoming payment", "text": "Netflix, £10.99 tomorrow", "none": true},
+ {"app": "co.uk.getmondo", "id": 5, "title": "Security code", "text": "Your code is 482913 for a payment of £120.00 to Example Shop. Never share it.", "none": true},
+ {"app": "co.uk.getmondo", "id": 6, "title": "Notice", "text": "Holiday pot, £8.90", "ask": true},
+ {"app": "co.uk.getmondo", "id": 9, "title": "Group", "text": "You spent £77.00 at Example Shop", "sum": true, "none": true},
+ {"app": "com.example.creditunion", "id": 1, "title": "Payment", "text": "You paid £30.00 to Example Garage", "waits": "York Credit Union"},
+ {"app": "com.example.creditunion", "id": 2, "title": "Chat", "text": "See you at 5", "none": true}
+]
