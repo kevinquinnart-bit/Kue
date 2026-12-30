@@ -217,7 +217,14 @@ final class Checks: XCTestCase {
                 }
             }
             lesson()
-            if app.keyboards.count > 0 { app.typeText(text) } else { missing("a keyboard for " + text) }
+            if app.keyboards.count == 0 {
+                // A simulated iPhone sometimes keeps its keyboard away though the box is ready for it: a picture says so.
+                keep("no-keyboard-\(i)")
+                let ready = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true"))
+                if ready.count > 0 { app.typeText(text) } else { missing("a keyboard for " + text) }
+            } else {
+                app.typeText(text)
+            }
             usleep(500_000)
         }
         if let k = s.key {

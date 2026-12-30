@@ -1,4 +1,4 @@
-# v2026.12.25
+# v2026.12.30
 # Builds the apps for the iPhone on one of GitHub's Macs, free because this project is public, runs each on a simulated
 # iPhone, goes through its pages and keeps a picture of each on the ios-report branch. No Apple account is needed: the
 # app for a real iPhone is built too, unsigned.
@@ -140,6 +140,8 @@ jobs:
                       if best is None or k>best[0]: best=(k,x["udid"])
           print(best[1])')
           echo "UDID=$UDID" >> "$GITHUB_ENV"
+          # Its own keyboard on its screen, never the Mac's.
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b | tail -1
           xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
@@ -162,6 +164,7 @@ jobs:
 
       - name: Through the pages
         if: needs.which.outputs.pages == 'true'
+        timeout-minutes: 45
         run: |
           # What the app is doing every few seconds, to see afterwards where one that stopped answering was stuck.
           (while sleep 20; do
