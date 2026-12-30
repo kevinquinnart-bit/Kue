@@ -1,9 +1,9 @@
-2026-12-30 07:04:20.092 KueTV[15190:50757] KueReport: 30 Dec 07:04:20  App: opened, version 1.0.0; the TV has been on for 16 min
-2026-12-30 07:04:20.093 KueTV[15190:50757] KueReport: 30 Dec 07:04:20  Memory: free 3584 MB of 14336 MB; KueTV using 3584 MB, plus 3584 MB for video and sound, allowed 7168 MB
-2026-12-30 07:04:20.107 KueTV[15190:50899] KueReport: 30 Dec 07:04:20  Storage: free on the TV 124.8 GB; KueTV: Lists, guides and settings 0 MB
-2026-12-30 07:04:20.313 KueTV[15190:50757] KueBack: listening on UIWindow
-2026-12-30 07:04:20.486 KueTV[15190:50757] KueReport: 30 Dec 07:04:20  Free channels: 0 channels in all, from 0 lists and the add-ons
-2026-12-30 07:04:20.486 KueTV[15190:50757] KueReport: 30 Dec 07:04:20  Aerial: an iPhone has no aerial
-2026-12-30 07:04:22.486 KueTV[15190:50757] KueReport: 30 Dec 07:04:22  Sync: on: answering the other device
-2026-12-30 07:04:22.532 KueTV[15190:50898] KueReport: 30 Dec 07:04:22  Slow: the screen was stuck for 2400 ms; at the time: (nothing given)
-art.kquinn.kuetv: 15190
+2026-12-30 08:43:52.014 KueTV[32728:94096] KueReport: 30 Dec 08:43:52  App: opened, version 1.0.0; the TV has been on for 36 min
+2026-12-30 08:43:52.016 KueTV[32728:94096] KueReport: 30 Dec 08:43:52  Memory: free 3584 MB of 14336 MB; KueTV using 3584 MB, plus 3584 MB for video and sound, allowed 7168 MB
+2026-12-30 08:43:52.029 KueTV[32728:94170] KueReport: 30 Dec 08:43:52  Storage: free on the TV 125.8 GB; KueTV: Lists, guides and settings 0 MB
+2026-12-30 08:43:52.351 KueTV[32728:94096] KueBack: listening on UIWindow
+2026-12-30 08:43:52.919 KueTV[32728:94096] KueReport: 30 Dec 08:43:52  Free channels: 0 channels in all, from 0 lists and the add-ons
+2026-12-30 08:43:52.920 KueTV[32728:94096] KueReport: 30 Dec 08:43:52  Aerial: an iPhone has no aerial
+2026-12-30 08:43:57.438 KueTV[32728:94096] KueReport: 30 Dec 08:43:57  Sync: on: answering the other device
+2026-12-30 08:43:57.458 KueTV[32728:94169] KueReport: 30 Dec 08:43:57  Slow: the screen was stuck for 5442 ms; at the time: (nothing given)
+art.kquinn.kuetv: 32728
