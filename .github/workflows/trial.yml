@@ -1,0 +1,23 @@
+name: Look at free book lists
+on:
+  push:
+    branches: [ claude/kuebooks-probe-1230c ]
+permissions:
+  contents: write
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          mkdir r; cd r; UA="KueBooks/0.1 (Android)"
+          g() { curl -sL -m 40 -A "$UA" -o "$1" -w "$1 %{http_code} %{size_download} %{time_total} %{content_type}\n" "$2" >> list.txt || echo "$1 failed $?" >> list.txt; }
+          g s1.xml "https://www.gutenberg.org/ebooks/search.opds/?query=treasure%20island"
+          sed 's/base64,[A-Za-z0-9+\/=]*/x/g' s1.xml | grep -o '<link rel="next"[^>]*>' >> list.txt || true
+          g s2.xml "https://www.gutenberg.org/ebooks/search.opds/?query=treasure%20island&start_index=26"
+          g s3.xml "https://www.gutenberg.org/ebooks/search.opds/?query=treasure+island&start_index=26"
+          g s4.xml "https://www.gutenberg.org/ebooks/search.opds/?start_index=26&query=treasure+island"
+          head -c 700 s2.xml >> list.txt
+          true; ls -l >> list.txt
+          git init -q; git checkout -q -b p; git add -A; git -c user.name=Kue -c user.email=kue@kue.invalid commit -qm "look"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" p:refs/heads/claude/kuebooks-probe-1230c-out
