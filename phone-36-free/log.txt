@@ -1,0 +1,18 @@
+   50  Android 16
+   50  screen 1080 2400 WebView Current WebView Update Service state
+   50  draws with ['skiagl']
+   78  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   80  parts ['free'] ['arabic.epub', 'comic.cbz', 'g11.epub', 'g98.epub', 'manga.epub', 'pdf.pdf', 'words-pdf.pdf', 'words.txt']
+  105  ok   the most read are listed ['Free books', 'Title or author', 'The most read at Project Gutenberg', 'Pride and Prejudice', 'Jane Austen', 'Get', "Alice's Adventures in Wonderland", 'Lewis Carroll', 'Get', 'Moby Dick; Or, The Whale', 'Herman Melville', 'Get', 'Frankenstein; or, The modern Prometheus', 'Mary Wollstonecraft Shelley']
+  118  ok   fetched and on the shelf [{'account': '', 'added': 1798614254663, 'author': 'Jane Austen', 'id': 'f:pg1342', 'kind': 'epub', 'named': False, 'size': 583157, 'title': 'Pride and Prejudice', 'uri': 'file:///data/user/0/art.kquinn.kuebooks/files/mine/f_pg1342.epub'}]
+  129  ok   and read {'at': 1798614267679, 'done': False, 'far': 0.0, 'frac': 0.0, 'part': 0, 'parts': 8}
+  162  ok   found by name ['Free books', 'treasure island', 'Title or author', 'At Project Gutenberg', 'Treasure Island', 'Robert Louis Stevenson', 'Get', 'The Country of the Blind, and Other Stories', 'H. G. Wells', 'Get']
+  192  ok   with no internet it says so ['Free books', 'treasure islandx', 'Title or author', 'At Project Gutenberg', "Project Gutenberg couldn't be reached.", 'Try again']
+  242  BAD  a picture held is shown large ['1 min left in this chapter', '0%', 'Alice’s Adventures in Wonderland', "The Project Gutenberg eBook of Alice's Adventures in Wonderland", 'www.gutenberg.org', 'www.gutenberg.org']
+  247  ok   and put away
+  299  random touches ## Network stats: elapsed time=44463ms (0ms mobile, 0ms wifi, 44463ms not connected) | // Monkey finished
+  300  report 30 Dec 07:05:16  free books couldn't be listed: androidx.compose.runtime.LeftCompositionCancellationException: The coroutine scope left the composition
+30 Dec 07:05:32  free books couldn't be listed: java.net.UnknownHostException: Unable to resolve host "www.gutenberg.org": No address associated with hostname
+  302  ok   nothing fell over
+  302  === BAD 1
+  302    - a picture held is shown large ['1 min left in this chapter', '0%', 'Alice’s Adventures in Wonderland', "The Project Gutenberg eBook of Alice's Adventures in Wonderland", 'www.gutenberg.org', 'www.gutenberg.org']
