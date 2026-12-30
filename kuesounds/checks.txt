@@ -1,3 +1,5 @@
 Test Case '-[Checks.Checks testPages]' started.
-Test Case '-[Checks.Checks testPages]' passed (455.466 seconds).
-** TEST EXECUTE SUCCEEDED **
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 22: no "BBC World Service" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:47: error: -[Checks.Checks testPages] : XCTAssertEqual failed: ("XCUIApplicationState(rawValue: 3)") is not equal to ("XCUIApplicationState(rawValue: 4)") - the app stopped
+Test Case '-[Checks.Checks testPages]' failed (647.088 seconds).
+** TEST EXECUTE FAILED **
