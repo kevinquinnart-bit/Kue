@@ -6,9 +6,9 @@
 * Look and feel, Text size 3 of 5
   Look and feel
   Text size 3 of 5
-* Theme, Theme, Dark
+* Theme, Theme, Same as the phone
   Theme
-  Dark
+  Same as the phone
   Text size
   Aa
   Aa
