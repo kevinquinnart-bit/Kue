@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -255,15 +257,21 @@ object BanksPage {
     private fun Known(a: Account, onClick: () -> Unit) {
         val last = remember(a, Books.txns.size) { Accounts.from(a).firstOrNull() }
         val out = a.app != null && !Books.reads(a.app)
+        val linked = a.name == Starling.NAME && Starling.on
         Parts.Item(
             null,
             a.name,
             when {
+                a.name == Starling.NAME && !linked -> "Can be linked straight to the bank: tap to see how"
+                linked && last == null -> "Linked"
+                linked && last != null ->
+                    "Linked · " + Hunter.nice(last.text) + ", " + Sums.inWords(Sums.daysTo(last.day))
                 out -> "Left out"
                 last == null -> "Nothing from it yet"
                 else -> Hunter.nice(last.text) + ", " + Sums.inWords(Sums.daysTo(last.day))
             },
-            if (last != null && !out) (if (last.pence > 0) "+" else "") + Sums.money(abs(last.pence)) else "",
+            if (last != null && (linked || !out)) (if (last.pence > 0) "+" else "") + Sums.money(abs(last.pence))
+            else "",
             rightColour = if (last != null && last.pence > 0) Parts.Good else K.Ink,
             lead = { AppIcon(a.app, 36.dp) },
             onClick = onClick,
@@ -289,7 +297,10 @@ object AccountPage {
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 24.dp)
             ) {
-                if (app != null) {
+                val linked = name == Starling.NAME && Starling.on
+                if (name == Starling.NAME) StarlingPart()
+                if (app != null && !linked) {
+                    if (name == Starling.NAME) Or("Or read its notifications")
                     Reading(name, app)
                     Hidden(app)
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -310,7 +321,7 @@ object AccountPage {
                         NoticeListener.openNotices(context, app)
                     }
                 }
-                if (bank?.isWallet != true) {
+                if (bank?.isWallet != true && !linked) {
                     KueSettings.GroupLabel("What came before", K.look, Modifier.padding(top = 16.dp, bottom = 4.dp))
                     Words(
                         if (app != null)
@@ -339,6 +350,68 @@ object AccountPage {
                     }
                 }
             }
+        }
+    }
+
+    @Composable
+    private fun Or(what: String) = KueSettings.GroupLabel(what, K.look, Modifier.padding(top = 20.dp, bottom = 4.dp))
+
+    /** The account read straight from Starling: how to make the token, or how the link is doing. */
+    @Composable
+    private fun StarlingPart() {
+        val context = LocalContext.current
+        val count = remember(Books.txns.size) { Books.txns.count { it.source == Starling.SOURCE } }
+        KueSettings.GroupLabel("Straight from the bank", K.look, Modifier.padding(top = 4.dp, bottom = 4.dp))
+        if (Starling.busy) {
+            Working("Reading your account…")
+            return
+        }
+        if (Starling.on) {
+            Words("Linked. $count payments are from Starling itself.", 15)
+            if (Starling.last > 0) Words("Last read " + ago(Starling.last) + ".", 13, K.Soft)
+            if (Starling.problem.isNotEmpty()) Words(Starling.problem, 13, KueSettings.Warn)
+            Words("It is read each time you open KueMoney, and when Starling notifies you of a payment.", 13, K.Soft)
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Button("Read it now", main = true) { Starling.look(context, now = true) }
+                Button("Unlink") { Starling.unlink(context) }
+            }
+            return
+        }
+        var token by rememberSaveable { mutableStateOf("") }
+        Words(
+            "Every payment in and out, with the shop's name, for the last three years. It is free and can only read: it " +
+                "can't move money. About 5 minutes, once.",
+            13,
+            K.Soft,
+        )
+        Spacer(Modifier.height(8.dp))
+        Words("1. Open Starling's page for developers and sign up.", 15)
+        Button("Open " + Starling.PAGE.removePrefix("https://"), icon = KueSettings.Icons.OPEN) {
+            Lock.expectAway()
+            Parts.open(context, Starling.PAGE)
+        }
+        Words("2. Choose Personal Access and link your account. Say yes in the Starling app.", 15)
+        Spacer(Modifier.height(8.dp))
+        Words("3. Create a token with only these ticked:", 15)
+        Words(Starling.rights.joinToString("\n"), 13, K.KueBlue)
+        Spacer(Modifier.height(8.dp))
+        Words("4. Copy it, come back and paste it here.", 15)
+        Spacer(Modifier.height(8.dp))
+        Parts.Password("Starling token", token) { token = it.take(4000) }
+        if (Starling.problem.isNotEmpty()) Words(Starling.problem, 13, KueSettings.Warn)
+        Button("Link Starling", main = true, icon = KueSettings.Icons.LOCK) {
+            if (token.isNotBlank()) Starling.link(context, token)
+        }
+        Words("The token is kept locked on this phone, goes only to Starling, and isn't put in a backup.", 12, K.Soft)
+    }
+
+    private fun ago(at: Long): String {
+        val minutes = (System.currentTimeMillis() - at) / 60_000
+        return when {
+            minutes < 1 -> "just now"
+            minutes < 60 -> "$minutes min ago"
+            minutes < 48 * 60 -> (minutes / 60).toString() + " h ago"
+            else -> Sums.nice(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate().toString())
         }
     }
 

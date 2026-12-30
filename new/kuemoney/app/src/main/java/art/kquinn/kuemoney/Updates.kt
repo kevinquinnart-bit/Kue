@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuemoney
 
 import android.app.NotificationChannel
@@ -352,6 +352,7 @@ object Updates {
         when {
             JointSync.busy -> "it is fetching the joint budget"
             Importing.busy -> "it is reading a statement"
+            Starling.busy -> "it is reading the bank account"
             Importing.list.isNotEmpty() -> "a statement is waiting to be brought in"
             else -> null
         }

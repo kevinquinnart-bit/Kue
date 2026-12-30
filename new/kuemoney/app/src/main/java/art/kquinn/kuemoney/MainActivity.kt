@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuemoney
 
 import android.content.Intent
@@ -23,6 +23,7 @@ class MainActivity : FragmentActivity() {
         Money.init(this)
         Books.init(this)
         JointSync.init(this)
+        Starling.init(this)
         Reminders.schedule(applicationContext)
         PriceWatch.schedule(applicationContext)
         if (savedInstanceState == null) take(intent)
@@ -80,6 +81,7 @@ class MainActivity : FragmentActivity() {
         lifecycleScope.launch(Dispatchers.IO) { Updates.checkAndFetch(applicationContext) }
         // The joint budget: the partner's changes fetched each time KueMoney comes back.
         if (JointSync.on) lifecycleScope.launch(Dispatchers.IO) { JointSync.sync(applicationContext) }
+        Starling.look(this)
     }
 
     /** A page outside KueMoney opened from here: whoever is using it is expected back, so an update waits longer. */

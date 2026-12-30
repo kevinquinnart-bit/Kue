@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuemoney
 
 import android.Manifest
@@ -477,7 +477,7 @@ object SettingsPage {
                     { toggle("privacy") },
                 ) {
                     KueSettings.Note(
-                        "There is no account and no bank connection. Bank apps' notifications are read only if you allow it, on this phone, and nothing is kept of any that isn't about money. Everything is kept on this phone, locked with a key held in the phone's own secure storage. KueMoney goes online only to check for a newer KueMoney, to fetch the pages of items on your price watch and, if you share a joint budget, to keep it in a locked online store. Discount code searches open in your browser.",
+                        "There is no account. Starling is only reached if you link it, straight from this phone, with a token that can read and not pay. Bank apps' notifications are read only if you allow it, on this phone, and nothing is kept of any that isn't about money. Everything is kept on this phone, locked with a key held in the phone's own secure storage. KueMoney goes online only to check for a newer KueMoney, to fetch the pages of items on your price watch and, if you share a joint budget, to keep it in a locked online store. Discount code searches open in your browser.",
                         look,
                     )
                     Button("Device permissions") { KueSettings.openPermissions(context) }

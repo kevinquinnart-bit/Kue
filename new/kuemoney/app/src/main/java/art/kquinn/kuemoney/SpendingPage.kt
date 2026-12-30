@@ -241,13 +241,21 @@ object TxnPage {
             ) {
                 if (from != null && from.source != "typed")
                     Words(
-                        (if (from.source == "csv") "From a statement" else "From a notification") +
-                            if (from.account.isNotEmpty()) " · " + from.account else "",
+                        when (from.source) {
+                            "csv" -> "From a statement"
+                            Starling.SOURCE -> "From the bank itself"
+                            else -> "From a notification"
+                        } + if (from.account.isNotEmpty()) " · " + from.account else "",
                         13,
                         K.Soft,
                     )
                 if (from != null && from.raw.isNotEmpty())
-                    Words("The notification said: \u201c" + from.raw + "\u201d", 13, K.Soft)
+                    Words(
+                        if (from.source == Starling.SOURCE) "Reference: " + from.raw
+                        else "The notification said: \u201c" + from.raw + "\u201d",
+                        13,
+                        K.Soft,
+                    )
                 Bits.Field("What", text, "Tesco") { text = it.take(80) }
                 Bits.Field("Amount", amount, Sums.money(1240), number = true) { amount = it.take(12) }
                 Parts.Chips("", listOf("Money out", "Money in"), way) { way = it }

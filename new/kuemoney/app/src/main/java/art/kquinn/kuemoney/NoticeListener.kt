@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuemoney
 
 import android.app.Notification
@@ -37,6 +37,7 @@ class NoticeListener : NotificationListenerService() {
         runCatching {
             Report.init(applicationContext)
             Books.init(applicationContext)
+            Starling.init(applicationContext)
             val heard = Heard(applicationContext)
             for ((i, told) in told(notice).withIndex()) {
                 val (title, body) = told
