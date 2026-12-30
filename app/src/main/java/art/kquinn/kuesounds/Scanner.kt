@@ -176,7 +176,8 @@ object Scanner {
     var signedOut by mutableStateOf(false)
 
     /** One of the other accounts couldn't be read in the last look, so its songs are missing for now. */
-    @Volatile var missed = false
+    @Volatile
+    var missed = false
         private set
 
     /** A plain record of what the scan did and what failed, newest last, for the report. */

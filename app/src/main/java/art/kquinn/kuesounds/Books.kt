@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2026.12.30
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -354,6 +354,18 @@ object Books {
     }
 
     /**
+     * The author and title in the name of the [folder] a book's [files] are in. Names are written both ways round, so
+     * the side that the files are named after is the title.
+     */
+    fun inFolder(folder: String, files: List<String>): Pair<String, String> {
+        val (author, title) = split(folder)
+        val named = Catalogue.compact(sharedName(files))
+        if (author.isEmpty() || named.length < 3) return author to title
+        fun fits(side: String) = Catalogue.compact(side).let { it.length > 2 && (it in named || named in it) }
+        return if (fits(author) && !fits(title)) title to clean(author) else author to title
+    }
+
+    /**
      * A book's name without what folder names often carry besides it: a year in front, and a kind or "Unabridged" in
      * brackets at the end. Brackets with a number in, such as "(Book 2)", stay, as they tell the series.
      */
@@ -501,7 +513,7 @@ object Books {
                             .maxByOrNull { it.value }
                             ?.key
                             .orEmpty()
-                    val (fa, ft) = split(f?.name.orEmpty())
+                    val (fa, ft) = inFolder(f?.name.orEmpty(), files.map { it.fileName })
                     val parentName = f?.parent?.let { byId[it] }?.name.orEmpty()
                     val author =
                         artistTag
@@ -556,13 +568,14 @@ object Books {
                 }
                 // Ebooks.
                 lookingWords = "Looking for ebooks in your Drive"
-                val files =
-                    runCatching { Drive.listAll(EBOOK_QUERY) }
-                        .getOrElse {
-                            Scanner.note("books: ebooks couldn't be read: " + (it.message ?: it.javaClass.simpleName))
-                            whole = false
-                            emptyList()
-                        }
+                val files = runCatching {
+                    Drive.listAll(EBOOK_QUERY)
+                }
+                    .getOrElse {
+                        Scanner.note("books: ebooks couldn't be read: " + (it.message ?: it.javaClass.simpleName))
+                        whole = false
+                        emptyList()
+                    }
                 for (fi in files) {
                     val lower = fi.name.lowercase()
                     val kind =
@@ -944,7 +957,7 @@ object Books {
                         { natural(it.name) },
                     )
                 )
-            val (fa, ft) = split(fo?.name.orEmpty())
+            val (fa, ft) = inFolder(fo?.name.orEmpty(), files.map { it.name })
             val parentName = fo?.parent?.let { byId[it] }?.name.orEmpty()
             val author = fa.ifEmpty { if (parentName.isNotEmpty() && !isBookFolderName(parentName)) parentName else "" }
             val title =

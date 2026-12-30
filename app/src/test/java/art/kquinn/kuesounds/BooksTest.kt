@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2026.12.30
 package art.kquinn.kuesounds
 
 import java.io.ByteArrayOutputStream
@@ -130,5 +130,17 @@ class BooksTest {
         assertTrue(Books.generic("Audiobook"))
         assertTrue(Books.generic(" audio book "))
         assertFalse(Books.generic("Flyte"))
+    }
+
+    @Test
+    fun authorAndTitleEitherWayRound() {
+        assertEquals(
+            "Julia Cameron" to "The Artist's Way",
+            Books.inFolder("The Artist's Way - Julia Cameron", listOf("TheArtistsWay.mp3")),
+        )
+        assertEquals("Geoff White" to "Rinsed", Books.inFolder("Geoff White - 2024 - Rinsed", listOf("Rinsed.mp3")))
+        assertEquals("Jane Austen" to "Emma", Books.inFolder("Jane Austen - Emma", listOf("01.mp3", "02.mp3")))
+        assertEquals("Jane Austen" to "Emma", Books.inFolder("Jane Austen - Emma", listOf("Jane Austen - Emma 1.mp3")))
+        assertEquals("" to "Emma", Books.inFolder("Emma", listOf("Emma.mp3")))
     }
 }
