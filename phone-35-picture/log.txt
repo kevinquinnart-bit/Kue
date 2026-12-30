@@ -1,0 +1,14 @@
+   50  Android 15
+   50  screen 1080 2400 WebView Current WebView Update Service state
+   50  draws with ['skiagl']
+   78  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   82  parts ['picture'] ['arabic.epub', 'comic.cbz', 'g11.epub', 'g98.epub', 'manga.epub', 'pdf.pdf', 'words-pdf.pdf', 'words.txt']
+  120  ok   a picture held is shown large ['Picture', 'Close']
+  126  BAD  and put away ['Picture', 'Close']
+  135  BAD  words can still be picked out after it ['Under a minute left in this chapter', '0%', '"Cover"']
+  190  random touches ## Network stats: elapsed time=46953ms (0ms mobile, 0ms wifi, 46953ms not connected) | // Monkey finished
+  192  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  193  ok   nothing fell over
+  193  === BAD 2
+  193    - and put away ['Picture', 'Close']
+  193    - words can still be picked out after it ['Under a minute left in this chapter', '0%', '"Cover"']
