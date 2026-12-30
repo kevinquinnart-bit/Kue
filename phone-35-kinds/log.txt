@@ -1,0 +1,48 @@
+   50  Android 15
+   50  screen 1080 2400 WebView Current WebView Update Service state
+   51  draws with ['skiagl']
+   84  BAD  covers without opening 8 of 15 ['f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_page.jpg', 'f_pdf.jpg', 'f_russian.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   87  parts ['kinds'] ['chapters.txt', 'comic-7z.cb7', 'comic-rar5.cbr', 'comic-tar.cbt', 'comic.cbz', 'g11.epub', 'g98.epub', 'kindle-new.azw3', 'kindle-old.mobi', 'page.html', 'pdf.pdf', 'russian.fb2', 'word.docx', 'words-pdf.pdf', 'words.txt']
+  111  ok   azw3 opened in 76 parts ['Under a minute left in this chapter', '0%', 'Pride and Prejudice', 'Part 1', 'Contents, highlights and bookmarks']
+  111  ok   azw3 is read
+  119  ok   azw3 its pages turn (2, 0.0)
+  135  ok   azw3 its contents lead there (5, 0.0) (7, 0.0)
+  135  azw3 named Pride and Prejudice by Jane Austen cover - 1 u0_a209 u0_a209 213462 2026-12-30 06:07 f_kindle-new.jpg
+  163  ok   mobi opened in 19 parts ['Under a minute left in this chapter', '0%', "Alice's Adventures in Wonderland", 'Part 1', 'Contents, highlights and bookmarks']
+  163  ok   mobi is read
+  171  ok   mobi its pages turn (2, 0.0)
+  183  ok   mobi its contents lead there (2, 0.0) (4, 0.0)
+  184  mobi named Alice's Adventures in Wonderland by Lewis Carroll cover - 1 u0_a209 u0_a209  84792 2026-12-30 06:08 f_kindle-old.jpg
+  215  ok   fb2 opened in 3 parts ['Under a minute left in this chapter', '0%', 'The Steppe', 'One', 'Contents, highlights and bookmarks']
+  215  ok   fb2 is read
+  223  ok   fb2 its pages turn (1, 1.0)
+  236  BAD  fb2 its contents lead there (1, 1.0) (1, 1.0)
+  253  ok   fb2 words are found ['24 places']
+  258  fb2 named The Steppe by Anton Chekhov cover ---- 1 u0_a209 u0_a209  54401 2026-12-30 06:07 f_russian.jpg
+  283  NOT ON THE SHELF f:word word
+  283  BAD  docx on the shelf
+  318  ok   html opened in 1 parts ['Under a minute left in this chapter', '0%', 'A web page', 'Saved from the web', 'Contents, highlights and bookmarks']
+  318  ok   html is read
+  326  ok   html its pages turn (0, 1.0)
+  341  BAD  html words are found []
+  346  html named A web page by  cover ------- 1 u0_a209 u0_a209   8072 2026-12-30 06:07 f_page.jpg
+  369  ok   txt opened in 4 parts ['Under a minute left in this chapter', '0%', 'chapters', 'Chapter 1', 'Contents, highlights and bookmarks']
+  369  ok   txt is read
+  377  ok   txt its pages turn (1, 1.0)
+  389  ok   txt its contents lead there (1, 1.0) (2, 0.0)
+  403  ok   txt words are found ['192 places']
+  407  txt named chapters by  cover 
+  429  ok   cbr opened, five pages {'at': 1798611181930, 'done': False, 'far': 0.0, 'frac': 0.0, 'part': 0, 'parts': 5}
+  434  ok   cbr turns (2, 0.0)
+  461  ok   cb7 opened, five pages {'at': 1798611212978, 'done': False, 'far': 0.0, 'frac': 0.0, 'part': 0, 'parts': 5}
+  466  ok   cb7 turns (2, 0.0)
+  491  ok   cbt opened, five pages {'at': 1798611243855, 'done': False, 'far': 0.0, 'frac': 0.0, 'part': 0, 'parts': 5}
+  497  ok   cbt turns (2, 0.0)
+  559  random touches ## Network stats: elapsed time=45872ms (0ms mobile, 0ms wifi, 45872ms not connected) | // Monkey finished
+  560  report 30 Dec 06:14:58  a page's words couldn't be read: androidx.compose.runtime.LeftCompositionCancellationException: The coroutine scope left the composition
+  564  ok   nothing fell over
+  564  === BAD 4
+  564    - covers without opening 8 of 15 ['f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_page.jpg', 'f_pdf.jpg', 'f_russian.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+  564    - fb2 its contents lead there (1, 1.0) (1, 1.0)
+  564    - docx on the shelf
+  564    - html words are found []

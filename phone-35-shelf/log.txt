@@ -1,0 +1,65 @@
+   49  Android 15
+   49  screen 1080 2400 WebView Current WebView Update Service state
+   49  draws with ['skiagl']
+   76  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   79  parts ['shelf'] ['arabic.epub', 'comic.cbz', 'g11.epub', 'g98.epub', 'manga.epub', 'pdf.pdf', 'words-pdf.pdf', 'words.txt']
+   90  ok   the time read and the days in a row ['12 min today · 4 days in a row']
+  100  ok   a goal ['12 of 20 min today · 4 days in a row']
+  112  ok   sorted by title
+  114  order ['comic', 'Dracula - Bram Stoker - 1897', 'pdf', 'words-pdf']
+  127  NOT ON SCREEN: Show covers | Books / 12 of 20 min today · 4 days in a row / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / By title / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer / Pr David Khayat / Ebook · New · on this phone / pdf / PDF · 
+  131  BAD  covers side by side
+  147  BAD  a cover held brings what can be done with it ['Dracula - Bram Stoker - 1897', 'Text · New · on this phone', 'Le Vrai Régime anti-cancer', 'Pr David Khayat', 'Ebook · New · on this phone', 'pdf', 'PDF · New · on this phone', 'A Tale of Two Cities', 'Charles Dickens', 'Ebook · New · on this phone', 'words-pdf', 'PDF · New · on this phone']
+  160  NOT ON SCREEN: Collections | Books / 12 of 20 min today · 4 days in a row / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / By title / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer / Pr David Khayat / Ebook · New · on this phone / pdf / PDF · 
+  165  NO BOX ['Books', '12 of 20 min today · 4 days in a row', 'Add books', '8 books', 'All', 'Reading', 'Ebooks', 'PDFs', 'Comics', 'Finished', 'By title', "Alice's Adventures in Wonderland", 'Lewis Carroll', 'Ebook · New · on this phone', 'comic', 'Comic · New · on this phone', 'Dracula - Bram Stoker - 1897', 'Text · New · on this phone', 'Le Vrai Régime anti-cancer', 'Pr David Khayat', 'Ebook · New · on this phone', 'pdf', 'PDF · New · on this phone', 'A Tale of Two Cities', 'Charles Dickens', 'Ebook · New · on this phone', 'words-pdf', 'PDF · New · on this phone']
+  180  NOT ON SCREEN: Add | Books / 12 of 20 min today · 4 days in a row / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / By title / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer / Pr David Khayat / Ebook · New · on this phone / pdf / PDF · 
+  181  BAD  a collection is made None
+  202  NOT ON SCREEN: Holiday | Internet, AndroidWifi / Internet / Bluetooth, On / Bluetooth / Flashlight, Off / Flashlight / Do Not Disturb, Off / Do Not Disturb / Silent / Android System / Expand / 2 / AT Translated Set 2 keyboard configured / Keyboard layout set to English (US). Tap to change. / Serial console enabled / Performance is impacted. To disable, check bootloader. / Manage / 6:09 / Wed, Dec 30 / Wifi signal full. / 
+  220  in it []
+  232  NOT ON SCREEN: Remove the collection Holiday | Internet, AndroidWifi / Internet / Bluetooth, On / Bluetooth / Flashlight, Off / Flashlight / Do Not Disturb, Off / Do Not Disturb / Silent / Android System / Expand / 2 / AT Translated Set 2 keyboard configured / Keyboard layout set to English (US). Tap to change. / Serial console enabled / Performance is impacted. To disable, check bootloader. / Manage / 6:09 / Wed, Dec 30 / Wifi signal full. / 
+  233  BAD  and taken away None
+  246  NOT ON SCREEN: Show a list | Internet, AndroidWifi / Internet / Bluetooth, On / Bluetooth / Flashlight, Off / Flashlight / Do Not Disturb, Off / Do Not Disturb / Silent / Android System / Expand / 2 / AT Translated Set 2 keyboard configured / Keyboard layout set to English (US). Tap to change. / Serial console enabled / Performance is impacted. To disable, check bootloader. / Manage / 6:09 / Wed, Dec 30 / Wifi signal full. / 
+  255  BAD  kept for next time
+  259  STOPPED Traceback (most recent call last):
+   File "/home/runner/work/Kue/Kue/check/library.py", line 58, in <module>
+    n = find('g11') or find("Alice's Adventures in Wonderland"); tap(n); time.sleep(5); png('41-opened'); check(inside(), 'a book opens from the sorted shelf'); sh('input keyevent KEYCODE_BACK'); time.sleep(2)
+                                                                 ~~~^^^
+   File "/home/runner/work/Kue/Kue/check/look.py", line 36, in tap
+    b = n['b']; sh(f'input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}')
+        ~^^^^^
+ TypeError: 'NoneType' object is not subscriptable
+
+  260  crashes []
+  260   A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-30 06:10:09.907  1516  1757 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-30 06:10:09.907  1516  1757 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-30 06:10:09.907  1516  1757 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-30 06:10:09.908  1516  1757 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-30 06:10:09.908  1516  1757 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-30 06:10:09.909  1516  1757 I A       : (REDACTED) State changed: %s => %s by %s and %s with %s
+12-30 06:10:09.909  1516  1757 I A       : (REDACTED) Recognizer choice: (recognizer_type: %s, recognizer_mode: %s, choice_reason: %s)
+12-30 06:10:09.909  1516  1757 I A       : (REDACTED) onActiveStateChangeEvent: %s => %s
+12-30 06:10:09.909  1516  1758 I NgaEntryPointEventSendr: setupConnection
+12-30 06:10:09.909  1516  1757 I A       : (REDACTED) #onActiveStateChangeEvent, newState: %s, previousState: %s.
+12-30 06:10:09.910  1516  1757 I A       : (REDACTED) Nga on-device enabled based on TNG:MA active state: %b
+12-30 06:10:09.911  1516  1758 I NgaEntryPointEventSendr: (REDACTED) State changed: %s => %s
+12-30 06:10:09.911  1516  1758 I NgaEntryPointEventSendr: onServiceConnected
+12-30 06:10:09.911  1638  2164 I A       : Calling beginBinderSession().
+12-30 06:10:09.911  1638  2164 I A       : beginBinderSession(): calling binder
+12-30 06:10:09.912  1516  1758 I NgaEntryPointEventSendr: (REDACTED) State changed: %s => %s
+12-30 06:10:09.912  1516  1758 I A       : Successfully initialized all components
+12-30 06:10:09.912  1516  1757 I A       : Ignoring as prefetch was recently called
+12-30 06:10:09.912  1516  1757 I INV.SystemUI: showGestureNav
+12-30 06:10:09.913  1516  1757 I INV.SystemUI: (REDACTED) setUiHints(hints = %s)
+--------- beginning of system
+12-30 06:10:09.913   585  2046 W ActivityManager: Unable to start service Intent { cmp=com.google.android.apps.tachyon/.clientapi.ClientApiService } U=0: not found
+12-30 06:10:09.914  1516  1758 I INV.SystemUI: setUiHints: finished successfully
+12-30 06:10:09.917  1638  2013 W A       : (REDACTED) %s task was not run. Callback from Service received after client was disposed.
+12-30 06:10:09.917  1638  3110 I PBSessionCacheImpl: (REDACTED) Deleted sessionId[%d] from persistence.
+12-30 06:10:09.918  1516  1758 I NgaEntryPointEventSendr: (REDACTED) State changed: %s => %s (%s)
+12-30 06:10:09.921  1638  2013 W SearchServiceCore: Abort, client detached.
+12-30 06:10:09.929   387   422 I netd    : tetherGetStats() -> {[]} <2.99ms>
+--------- beginning of kernel
+12-30 06:10:10.901     0     0 I logd    : logdr: UID=0 GID=0 PID=5771 n tail=0 logMask=11 pid=0 start=0ns deadline=0ns
+12-30 06:10:10.945     0     0 I logd    : logdr: UID=0 GID=0 PID=5775 n tail=0 logMask=bf pid=0 start=0ns deadline=0ns
+  260  

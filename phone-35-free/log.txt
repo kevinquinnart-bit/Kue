@@ -1,0 +1,18 @@
+   49  Android 15
+   49  screen 1080 2400 WebView Current WebView Update Service state
+   49  draws with ['skiagl']
+   76  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   79  parts ['free'] ['arabic.epub', 'comic.cbz', 'g11.epub', 'g98.epub', 'manga.epub', 'pdf.pdf', 'words-pdf.pdf', 'words.txt']
+  103  ok   the most read are listed ['Free books', 'The most read at Project Gutenberg', 'Pride and Prejudice', 'Jane Austen', 'Get', "Alice's Adventures in Wonderland", 'Lewis Carroll', 'Get', 'Moby Dick; Or, The Whale', 'Herman Melville', 'Get', 'Frankenstein; or, The modern Prometheus', 'Mary Wollstonecraft Shelley', 'Get']
+  116  ok   fetched and on the shelf [{'account': '', 'added': 1798610851576, 'author': 'Jane Austen', 'id': 'f:pg1342', 'kind': 'epub', 'named': False, 'size': 583157, 'title': 'Pride and Prejudice', 'uri': 'file:///data/user/0/art.kquinn.kuebooks/files/mine/f_pg1342.epub'}]
+  127  ok   and read {'at': 1798610864625, 'done': False, 'far': 0.0, 'frac': 0.0, 'part': 0, 'parts': 8}
+  144  NO BOX
+  155  BAD  found by name ['Free books', 'The most read at Project Gutenberg', 'Pride and Prejudice', 'Jane Austen', 'Read', "Alice's Adventures in Wonderland", 'Lewis Carroll', 'Get', 'Moby Dick; Or, The Whale', 'Herman Melville']
+  183  BAD  with no internet it says so ['Books', 'Carry on reading', 'Pride and Prejudice', 'Jane Austen', '0%', 'Add books', '9 books', 'All']
+  204  NOT ON SCREEN: Try again | Books / Carry on reading / Pride and Prejudice / Jane Austen / 0% / Add books / 9 books / All / Reading / Ebooks / PDFs / Comics / Finished / By last read / Pride and Prejudice / Jane Austen / Ebook · 0% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · New · on this phone / comic / Comic · New · on t
+  262  random touches ## Network stats: elapsed time=46018ms (0ms mobile, 0ms wifi, 46018ms not connected) | // Monkey finished
+  263  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  265  ok   nothing fell over
+  265  === BAD 2
+  265    - found by name ['Free books', 'The most read at Project Gutenberg', 'Pride and Prejudice', 'Jane Austen', 'Read', "Alice's Adventures in Wonderland", 'Lewis Carroll', 'Get', 'Moby Dick; Or, The Whale', 'Herman Melville']
+  265    - with no internet it says so ['Books', 'Carry on reading', 'Pride and Prejudice', 'Jane Austen', '0%', 'Add books', '9 books', 'All']
