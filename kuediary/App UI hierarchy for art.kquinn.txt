@@ -1,0 +1,18 @@
+Application, 0x10b98eea0, pid: 22091, label: 'KueDiary' <App element pid: 22091>
+  Window (Main), 0x10b9890b0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 22091, elementOrHash.elementID: 4452347008.3>
+    Other, 0x10b93b740, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 22091, elementOrHash.elementID: 4488027008.4>
+      Other, 0x10b983610, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 22091, elementOrHash.elementID: 4452272960.5>
+        Other, 0x10b9902e0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 22091, elementOrHash.elementID: 4449186640.6>
+          Other, 0x10b97bd40, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 22091, elementOrHash.elementID: 4488143152.7>
+            Other, 0x10b980140, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 22091, elementOrHash.elementID: 4452321920.8>
+            Other, 0x10b97fd20, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 22091, elementOrHash.elementID: 4449195952.9>
+            ScrollView, 0x10b980980, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 22091, elementOrHash.elementID: 4471336960.10>
+              Other, 0x10b980560, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 22091, elementOrHash.elementID: 105553140606336.11>
+                Other, 0x10b97f0c0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 22091, elementOrHash.elementID: 105553140799232.12>
+                  Other, 0x10b97a0d0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 22091, elementOrHash.elementID: 105553140798080.13>
+                  Other, 0x10b97f900, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 22091, elementOrHash.elementID: 105553140801408.14>
+                  Button, 0x10b987560, {{0.0, 0.0}, {402.0, 874.0}}, label: 'Your diary, closed' <AX element pid: 22091, elementOrHash.elementID: 105553140800704.15>
+                    Other, 0x10b992270, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 22091, elementOrHash.elementID: 105553140800128.17>
+                      Other, 0x10b992390, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 22091, elementOrHash.elementID: 105553140798400.18>
+                      Other, 0x10b9924b0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 22091, elementOrHash.elementID: 105553140799104.19>
+                  StaticText, 0x10b9925d0, {{112.3, 782.3}, {177.7, 23.7}}, label: 'Tap or swipe to open' <AX element pid: 22091, elementOrHash.elementID: 105553140793664.16>
