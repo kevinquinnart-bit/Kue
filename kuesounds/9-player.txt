@@ -9,6 +9,8 @@
   Ireland
 * Favourites
   Favourites
+* Played lately
+  Played lately
 * Music
   Music
 * Talk and news
@@ -19,4 +21,21 @@
   By country
 * By language
   By language
-  Stations from Radio Browser, the free directory of the world's radio (radio-browser.info).
+* BBC World Service, bbc · 56 kbps
+  BBC World Service
+  bbc · 56 kbps
+* Heart 80s, 1980s, national, pop · 128 kbps
+  Heart 80s
+  1980s, national, pop · 128 kbps
+* BBC Radio 6 Music, alternative, blues, dance
+  BBC Radio 6 Music
+  alternative, blues, dance
+* CAPITAL - The UK's No.1 Hit Music Station, capital, capital fm, contemporary hits radio · 48 kbps
+  CAPITAL - The UK's No.1 Hit Music Station
+  capital, capital fm, contemporary hits radio · 48 kbps
+* BBC Radio 4, comedy, drama, news
+  BBC Radio 4
+  comedy, drama, news
+* BBC World Service Online, bbc
+  BBC World Service Online
+  bbc

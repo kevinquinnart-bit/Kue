@@ -1,22 +1,33 @@
   KueSounds
-  Radio. Pull down to go back
+* Sounds
+  Sounds
 * Search everything
-  Radio · Live stations
-  A station's name, or a genre
-* UK
-  UK
-* Ireland
-  Ireland
-* Favourites
-  Favourites
+* More
+* Add your sounds, Choose where your music is
+  Add your sounds
+  Choose where your music is
+* Paused, BBC World Service Online, bbc
+  Paused
+  BBC World Service Online
+  bbc
 * Music
   Music
-* Talk and news
-  Talk and news
-* Sport
-  Sport
-* By country
-  By country
-* By language
-  By language
-  Stations from Radio Browser, the free directory of the world's radio (radio-browser.info).
+* Podcasts
+  Podcasts
+* Books
+  Books
+* Radio
+  Radio
+* Playlists
+  Playlists
+* Sleep
+  Sleep
+* Relax
+  Relax
+* Focus
+  Focus
+* Meditation
+  Meditation
+* BBC World Service Online, bbc
+  BBC World Service Online
+  bbc
