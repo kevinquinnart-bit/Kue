@@ -1,0 +1,46 @@
+   53  Android 16
+   54  screen 1080 2400 WebView Current WebView Update Service state
+   54  draws with ['skiagl']
+   87  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   90  parts ['pdf']
+  115  ok   pdf holding a word picks it out ['Page 1 of 6', '17%', 'Page 1', 'Start of the words', 'End of the words', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A']
+  123  ok   pdf highlighted [{'at': 1798607960682, 'boxes': [[0.48067227, 0.49168646, 0.71932775, 0.5071259], [0.10084034, 0.523753, 0.71932775, 0.54275537], [0.10084034, 0.55581945, 0.71932775, 0.5748218]], 'colour': 'yellow', 'from': {'at': 528, 'line': 0}, 'id': 'fb886b2d-4e05-4d96-92c9-8c319ceef11f', 'name': 'Page 1', 'note': '', 'part': 0, 'text': 'their sides in line 12. The boats of page 1 lay down on their sides in line 13. The boats of page 1 lay down on their sides in line 14.', 'to': {'at': 665, 'line': 0}}]
+  128  ok   pdf a tap opens the highlight ['Page 1 of 6', '17%', 'Page 1', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange']
+  131  ok   pdf and it is taken off
+  152  ok   pdf words are found ['Find in this book', '84 places']
+  160  ok   pdf a place found is gone to (0, 0.0)
+  178  ok   pdf a word broken at the end of a row is one word ['Page 1 of 6', '17%', 'Page 1', 'Find in this book', 'Close', 'example']
+  203  ok   pdf read aloud ['Page 1 of 6', '17%', 'Back a sentence', 'Pause', 'On a sentence', '1×', 'Sleep timer', 'Choose a voice']
+  260  ok   pdf the page turns as it is read (0, 0.0) (2, 0.0)
+  300  BAD  pdf brought near, a swipe moves the page about and turns nothing (2, 0.0) (3, 0.0)
+  303  BAD  pdf back makes it whole again
+  306  ok   pdf and swipes turn it (3, 0.0)
+  319  BAD  on its side words are picked out too ['3 min left in this chapter', '0%', 'Dracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897']
+  326  NOT ON SCREEN: Close | 3 min left in this chapter / 0% / Dracula - Bram Stoker - 1897 / Three in the morning, and the boats lay down on their sides.
+Dracula - Bram Stoker - 1897 / Three in the morning, and the boats lay down on their sides.
+Dracula - Bram Stoker - 1897 / Three in the morning, and the boats lay down on their sides.
+Dracula - Bram Stoker - 1897 / Three in the morning, and the boats lay down on their sides
+  337  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  341  ok   nothing fell over
+  341  Native Heap    13659    13616        0        0    17444    28208    21352     1929
+         Native Heap:    13616                          17444
+            Graphics:        0                              0
+           TOTAL PSS:    32847            TOTAL RSS:   164780      TOTAL SWAP (KB):        0
+  342  page errors 12-30 05:18:35.247  4649  4775 E chromium: [ERROR:simple_index_file.cc(613)] Could not reconstruct index from disk
+12-30 05:18:35.247  4649  4775 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/com.google.android.googlequicksearchbox/cache/webview_assistant/Profile 1/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-30 05:18:35.247  4649  4775 E chromium: [ERROR:simple_index_file.cc(613)] Could not reconstruct index from disk
+12-30 05:18:35.943  4818  4818 E chromium: [1230/051835.943354:ERROR:aw_component_update_service.cc(285)] No directory found for component llkgjffcdpffmhiakmfcdcblohccpfmo
+12-30 05:22:25.061  5010  5010 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 05:22:25.269  6532  6570 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:22:25.272  6532  6570 E chromium: [ERROR:tile_manager.cc(937)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 05:22:47.192  5010  5010 E chromium: [ERROR:aw_browser_terminator.cc(165)] Renderer process (6532) crash detected (code -1).
+  344  words by sight 12-30 05:20:07.743  1579  5830 I GmsDebugLogger: [30] [MlkitOcrCommon.optional:252635100800],[VisionOcr.optional:252635100000],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 05:20:07.905  1579  5812 W ZappDownloader: No successful Zapp module downloads for requested modules [MlkitOcrCommon.optional:252635100800:permitMetered, Wasmlibs.optional:252635100800:permitMetered, MlkitBarcodeUi.optional:252635100800:permitMetered, MapsCoreDynamite.integ:264320701100800, VisionBarcode.optional:252635100800:permitMetered, VisionOcr.optional:252635100000:permitMetered, Appsearch.optional:252635100800:permitMetered, TfliteDynamiteDynamite.integ:264010405100800].
+12-30 05:20:07.905  1579  5812 I GmsDebugLogger: [30] [MlkitOcrCommon.optional:252635100800],[Wasmlibs.optional:252635100800],[MlkitBarcodeUi.optional:252635100800],[MapsCoreDynamite.integ:264320701100800],[VisionBarcode.optional:252635100800],[VisionOcr.optional:252635100000],[Appsearch.optional:252635100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 05:21:41.178  1579  6229 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2526359260800+mlkit.ocr.common+vision.ocr,tflite_dynamite:2640104055100800+tflite_dynamite
+12-30 05:21:41.186  1579  6229 W ZappDownloader: No successful Zapp module downloads for requested modules [MlkitOcrCommon.optional:252635100800:permitMetered, VisionOcr.optional:252635100000:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered].
+12-30 05:21:41.186  1579  6229 I GmsDebugLogger: [30] [MlkitOcrCommon.optional:252635100800],[VisionOcr.optional:252635100000],[TfliteDynamiteDynamite.integ:264010405100800]
+  344  === BAD 3
+  344    - pdf brought near, a swipe moves the page about and turns nothing (2, 0.0) (3, 0.0)
+  344    - pdf back makes it whole again
+  344    - on its side words are picked out too ['3 min left in this chapter', '0%', 'Dracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897']

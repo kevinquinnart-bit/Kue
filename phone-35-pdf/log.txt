@@ -1,0 +1,40 @@
+   51  Android 15
+   51  screen 1080 2400 WebView Current WebView Update Service state
+   52  draws with ['skiagl']
+   85  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   88  parts ['pdf']
+  114  ok   pdf holding a word picks it out ['Page 1 of 6', '17%', 'Page 1', 'Start of the words', 'End of the words', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A']
+  122  ok   pdf highlighted [{'at': 1798607899630, 'boxes': [[0.48067227, 0.49168646, 0.71932775, 0.5071259], [0.10084034, 0.523753, 0.71932775, 0.54275537], [0.10084034, 0.55581945, 0.71932775, 0.5748218]], 'colour': 'yellow', 'from': {'at': 528, 'line': 0}, 'id': '2d02c536-e003-447b-8a40-15b56895d5f7', 'name': 'Page 1', 'note': '', 'part': 0, 'text': 'their sides in line 12. The boats of page 1 lay down on their sides in line 13. The boats of page 1 lay down on their sides in line 14.', 'to': {'at': 665, 'line': 0}}]
+  128  ok   pdf a tap opens the highlight ['Page 1 of 6', '17%', 'Page 1', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange']
+  131  ok   pdf and it is taken off
+  152  ok   pdf words are found ['Find in this book', '84 places']
+  160  ok   pdf a place found is gone to (0, 0.0)
+  178  ok   pdf a word broken at the end of a row is one word ['Page 1 of 6', '17%', 'Page 1', 'Find in this book', 'Close', 'example']
+  203  ok   pdf read aloud ['Page 1 of 6', '17%', 'Back a sentence', 'Pause', 'On a sentence', '1×', 'Sleep timer', 'Choose a voice']
+  262  ok   pdf the page turns as it is read (0, 0.0) (2, 0.0)
+  304  BAD  pdf brought near, a swipe moves the page about and turns nothing (2, 0.0) (3, 0.0)
+  308  BAD  pdf back makes it whole again
+  310  ok   pdf and swipes turn it (3, 0.0)
+  324  BAD  on its side words are picked out too ['3 min left in this chapter', '0%', 'Dracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897']
+  331  NOT ON SCREEN: Close | 3 min left in this chapter / 0% / Dracula - Bram Stoker - 1897 / Three in the morning, and the boats lay down on their sides.
+Dracula - Bram Stoker - 1897 / Three in the morning, and the boats lay down on their sides.
+Dracula - Bram Stoker - 1897 / Three in the morning, and the boats lay down on their sides.
+Dracula - Bram Stoker - 1897 / Three in the morning, and the boats lay down on their sides
+  341  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  344  ok   nothing fell over
+  344  Native Heap    13706    13652        0        0    17732    27696    21682     1670
+         Native Heap:    13652                          17732
+            Graphics:        0                              0
+           TOTAL PSS:    32839            TOTAL RSS:   160940      TOTAL SWAP (KB):        0
+  345  page errors Segmentation fault
+  345  words by sight 12-30 05:17:32.382  1483  4046 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2423359190800+mlkit.ocr.common+vision.ocr,tflite_dynamite:2640104055100800+tflite_dynamite
+12-30 05:17:32.402  1483  4046 W ZappDownloader: No successful Zapp module downloads for requested modules [VisionOcr.optional:242335100000:permitMetered, MlkitOcrCommon.optional:242335100800:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered].
+12-30 05:17:32.403  1483  4046 I GmsDebugLogger: [30] [VisionOcr.optional:242335100000],[MlkitOcrCommon.optional:242335100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 05:17:42.460  1483  4499 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2423359190800+mlkit.ocr.common+vision.ocr,tflite_dynamite:2640104055100800+tflite_dynamite
+12-30 05:17:42.465  1483  4499 W ZappDownloader: No successful Zapp module downloads for requested modules [VisionOcr.optional:242335100000:permitMetered, MlkitOcrCommon.optional:242335100800:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered].
+12-30 05:17:42.466  1483  4499 I GmsDebugLogger: [30] [VisionOcr.optional:242335100000],[MlkitOcrCommon.optional:242335100800],[TfliteDynamiteDynamite.integ:264010405100800]
+Segmentation fault
+  345  === BAD 3
+  345    - pdf brought near, a swipe moves the page about and turns nothing (2, 0.0) (3, 0.0)
+  345    - pdf back makes it whole again
+  345    - on its side words are picked out too ['3 min left in this chapter', '0%', 'Dracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897', 'Three in the morning, and the boats lay down on their sides.\nDracula - Bram Stoker - 1897']
