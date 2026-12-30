@@ -1,0 +1,29 @@
+   49  Android 15
+   49  screen 1080 2400 API 35 extension S 13 country us clock Etc/UTC
+   50  co.uk.getmondo.apk Performing Streamed Install
+Success
+   50  com.barclays.android.barclaysmobilebanking.apk Performing Streamed Install
+Success
+   51  com.example.creditunion.apk Performing Streamed Install
+Success
+   52  com.example.mail.apk Performing Streamed Install
+Success
+   53  com.google.android.apps.walletnfcrel.apk Performing Streamed Install
+Success
+   53  com.revolut.revolut.apk Performing Streamed Install
+Success
+   54  com.starlingbank.android.apk Performing Streamed Install
+Success
+   55  Performing Streamed Install
+Success
+   86  Starling Bank | STRAIGHT FROM THE BANK | Every payment in and out, with the shop's name, for the last three years. It is free and can only read: it can't move money. About 5 minutes, once. | 1. Open Starling's page for developers and sign up. | Open developer.starlingbank.com | 2. Choose Personal Access and link your account. Say yes in the Starling app. | 3. Create a token with only these ticked: | account:read
+account-list:read
+transaction:read
+space:read | 4. Copy it, come back and paste it here. | Starling token | Link Starling | The token is kept locked on this phone, goes only to Starling, and isn't put in a backup. | OR READ ITS NOTIFICATIONS | Read their notifications | Then each payment goes in as Starling Bank tells you of it. Android lets KueMoney see every app's notifications; those not about money are passed over. Nothing leaves this phone. | Open Starling Bank | In its sett
+   89  ok   Starling's own link is there
+  109  ok   Starling itself answers and refuses it Starling Bank | STRAIGHT FROM THE BANK | Every payment in and out, with the shop's name, for the last three years. It is free and can only read: it can't move money. About 5 minutes, once. | 1. Open Starling's page for developers and sign up. | Open developer.starlingbank.com | 2. Choose Personal Access and link your account. Say yes in the Starling app. | 3. Create a token with only these ticked: | account:read
+account-list:read
+transaction:read
+space:read | 4. Copy it, come back and paste it here. | Starling token | Starling didn't accept the token. Check it is copied whole and that account:read, account-list:read, transaction:read are ticked. | Link Starling | The token is kept locked on this phone, goes only to Starling, and isn't put in a backup. | OR READ ITS NOTIFICATIONS | Read their notifications | Then each payment goes in as Starling Bank tells you of it. Android lets KueMoney
+  116  BAD  nothing fell over ['12-30 07:42:36.428  1170  1191 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.applications.appinfo.ManageAppLocalePreferenceController\n12-30 07:42:36.428  1170  1191 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.applications.appinfo.ManageAppLocalePreferenceController\n12-30 07:42:37.607  1170  1191 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.development.DevelopmentMemtagFooterPreferenceController\n12-30 07:42:37.607  1170  1191 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.development.DevelopmentMemtagFooterPreferenceController']
+  116  FAILED 1

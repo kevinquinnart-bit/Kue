@@ -1,0 +1,61 @@
+> Task :app:stripPlayReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so. Run with --info option to learn more.
+
+> Task :app:configurePlayReleaseDependencies
+> Task :app:extractPlayReleaseNativeSymbolTables
+> Task :app:validateSigningPlayRelease
+> Task :app:parsePlayReleaseIntegrityConfig
+> Task :app:mergePlayReleaseResources
+> Task :app:processPlayReleaseResources
+
+> Task :app:compilePlayReleaseKotlin
+w: file:///home/runner/work/Kue/Kue/new/kuemoney/app/src/main/java/art/kquinn/kuemoney/Statement.kt:265:50 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Word'.
+
+> Task :app:compilePlayReleaseJavaWithJavac
+> Task :app:mergePlayReleaseGeneratedProguardFiles
+> Task :app:processPlayReleaseJavaRes
+> Task :app:generatePlayReleaseLintVitalReportModel
+> Task :app:expandPlayReleaseArtProfileWildcards
+> Task :app:mergePlayReleaseJavaResource
+> Task :app:producePlayReleaseComposeMapping
+> Task :app:reportPlayReleaseComposeMappingErrors
+> Task :app:lintVitalAnalyzePlayRelease
+> Task :app:minifyPlayReleaseWithR8
+> Task :app:lintVitalReportPlayRelease
+> Task :app:lintVitalPlayRelease
+> Task :app:buildPlayReleasePreBundle
+> Task :app:mergePlayReleaseComposeMapping
+> Task :app:compilePlayReleaseArtProfile
+> Task :app:packagePlayReleaseBundle
+> Task :app:signPlayReleaseBundle
+> Task :app:producePlayReleaseBundleIdeListingFile
+> Task :app:createPlayReleaseBundleListingFileRedirect
+> Task :app:bundlePlayRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798616308491.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/Kue/Kue/new/kuemoney/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 1m 7s
+52 actionable tasks: 51 executed, 1 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html
+  adding: manifest.json (stored 0%)
+total 7636
+-rw-r--r-- 1 runner runner 2584986 Dec 30 07:39 KueMoney-arm64-v8a.apk
+-rw-r--r-- 1 runner runner 2582144 Dec 30 07:39 KueMoney-armeabi-v7a.apk
+-rw-r--r-- 1 runner runner 2635059 Dec 30 07:39 KueMoney.apk
+-rw-r--r-- 1 runner runner    6201 Dec 30 07:39 KueMoney.dm
+BUILT AS PUBLISHED
+total 13496
+-rw-r--r-- 1 runner runner 2584986 Dec 30 07:39 KueMoney-arm64-v8a.apk
+-rw-r--r-- 1 runner runner 2582144 Dec 30 07:39 KueMoney-armeabi-v7a.apk
+-rw-r--r-- 1 runner runner 5988661 Dec 30 07:39 KueMoney-play.aab
+-rw-r--r-- 1 runner runner 2635059 Dec 30 07:39 KueMoney.apk
+-rw-r--r-- 1 runner runner    6201 Dec 30 07:39 KueMoney.dm
+-rw-r--r-- 1 runner runner      27 Dec 30 07:39 NOTES.md
+-rw-r--r-- 1 runner runner      24 Dec 30 07:39 version.txt
+uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'
+uses-permission: name='android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION'
+store's manifest: app/build/intermediates/merged_manifests/playRelease/processPlayReleaseManifest/AndroidManifest.xml: 0 of those permissions, UpdateReceiver 0
+total 2584
+-rw-r--r-- 1 runner runner 2635059 Dec 30 07:39 kuemoney.apk
+-rw-r--r-- 1 runner runner    6201 Dec 30 07:39 kuemoney.dm
