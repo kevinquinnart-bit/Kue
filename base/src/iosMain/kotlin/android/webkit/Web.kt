@@ -173,12 +173,29 @@ open class WebView(context: Context) : View(context) {
             web.loadRequest(NSURLRequest(at))
             return
         }
+        if (!settings.useWideViewPort) fit()
         // A book's page reads its pictures from the folders beside it.
         val room = NSURL.fileURLWithPath(Phone.app.cacheDir.path)
         val inside = at.path?.startsWith(Phone.app.cacheDir.path) == true
         web.loadFileURL(at, if (inside) room else at.URLByDeletingLastPathComponent ?: at)
         seen = false
         look(++loads, address.substringAfterLast('/'))
+    }
+
+    private var fitted = false
+
+    /** A page is laid out as wide as the view, as on Android; left alone, an iPhone takes it to be a computer's. */
+    private fun fit() {
+        if (fitted) return
+        fitted = true
+        val script =
+            "(function(){var r=document.head||document.documentElement;" +
+                "if(!r||document.querySelector('meta[name=viewport]'))return;" +
+                "var m=document.createElementNS('http://www.w3.org/1999/xhtml','meta');m.setAttribute('name','viewport');" +
+                "m.setAttribute('content','width=device-width, initial-scale=1');r.appendChild(m)})()"
+        way.userContentController.addUserScript(
+            WKUserScript(script, WKUserScriptInjectionTime.WKUserScriptInjectionTimeAtDocumentEnd, true)
+        )
     }
 
     private var loads = 0

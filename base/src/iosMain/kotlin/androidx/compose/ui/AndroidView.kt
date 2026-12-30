@@ -4,6 +4,7 @@ package androidx.compose.ui.viewinterop
 import android.content.Context
 import android.view.View
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -23,11 +24,13 @@ fun <T : View> AndroidView(
 ) {
     val context = LocalContext.current
     val view = remember { factory(context) }
+    // Done with only once it has gone from the page: a change of who takes its touches makes the iPhone put it in afresh,
+    // which is no end of it.
+    DisposableEffect(view) { onDispose { onRelease(view) } }
     UIKitView(
         factory = { view.native ?: UIView() },
         modifier = modifier,
         update = { update(view) },
-        onRelease = { onRelease(view) },
         properties =
             UIKitInteropProperties(
                 interactionMode =
