@@ -1,0 +1,149 @@
+   50  Android 15
+   51  Performing Streamed Install
+Success
+   84  absa-ZAR-sample1.pdf                     want 158 got 139 right 139 ADDS  476 ms 5 pages
+   84  ally-USD-sample1.pdf                     want 23 got 23 right 23 ADDS  91 ms 4 pages
+   84  anz-AUD-sample1.pdf                      want 45 got 45 right 45 ADDS  117 ms 5 pages
+   84  associated-USD-sample1.pdf               want 19 got 0 right 0   140 ms 3 pages
+   84  axis-INR-sample1.pdf                     want 72 got 74 right 72   89 ms 4 pages
+   84  banco-do-brasil-BRL-sample1.pdf          want 54 got 0 right 0   47 ms 2 pages
+   84  bank-of-china-HKD-sample1.pdf            want 0 got 0 right 0   24 ms 2 pages
+   84  bank-of-scotland-GBP-sample1.pdf         want 0 got 0 right 0   25 ms 1 pages
+   84  barclays-GBP-sample1.pdf                 want 27 got 27 right 27 ADDS  48 ms 2 pages
+   84  bendigo-AUD-sample1.pdf                  want 6 got 8 right 6 ADDS  47 ms 2 pages
+   84  bereke-KZT-sample1.pdf                   want 4 got 0 right 0   20 ms 1 pages
+   84  bereke-KZT-sample2.pdf                   want 1 got 0 right 0   13 ms 1 pages
+   84  bereke-KZT-sample3.pdf                   want 13 got 0 right 0   62 ms 2 pages
+   84  bmo-USD-sample1.pdf                      want 20 got 27 right 14   41 ms 3 pages
+   84  bnp-paribas-PLN-sample1.pdf              want 4 got 4 right 3   21 ms 2 pages
+   84  boq-AUD-sample1.pdf                      want 0 got 0 right 0   72 ms 2 pages
+   84  bpi-PHP-sample1.pdf                      want 36 got 36 right 34   45 ms 1 pages
+   84  bsb-SGD-bsb-001.pdf                      want 12 got 12 right 12 ADDS  57 ms 3 pages
+   84  bsb-USD-bsb-002.pdf                      want 15 got 15 right 14 ADDS  121 ms 4 pages
+   84  bsb-EUR-bsb-003.pdf                      want 22 got 0 right 0   18 ms 3 pages
+   84  bsb-CAD-bsb-005.pdf                      want 25 got 0 right 0   33 ms 2 pages
+   84  capital-one-USD-sample1.pdf              want 8 got 0 right 0   44 ms 3 pages
+   84  capitec-ZAR-sample1.pdf                  want 45 got 46 right 45   66 ms 2 pages
+   84  cash-app-USD-sample1.pdf                 want 105 got 105 right 105 ADDS  90 ms 11 pages
+   84  chase-USD-sample1.pdf                    want 62 got 62 right 62 ADDS  126 ms 4 pages
+   84  chime-USD-sample1.pdf                    want 137 got 274 right 20   169 ms 8 pages
+   84  cibc-CAD-sample1.pdf                     want 77 got 77 right 77 ADDS  139 ms 5 pages
+   84  citi-INR-sample1.pdf                     want 16 got 16 right 16   155 ms 7 pages
+   84  citizens-USD-sample1.pdf                 want 51 got 56 right 42   229 ms 6 pages
+   84  co-operative-bank-GBP-sample1.pdf        want 10 got 10 right 10 ADDS  14 ms 1 pages
+   84  comerica-USD-sample1.pdf                 want 37 got 37 right 37   73 ms 4 pages
+   84  commbank-AUD-sample1.pdf                 want 130 got 72 right 0   278 ms 5 pages
+   84  commerce-bank-USD-sample1.pdf            want 53 got 57 right 14   63 ms 5 pages
+   84  commercial-bank-LKR-sample1.pdf          want 10 got 0 right 0   22 ms 1 pages
+   84  credit-agricole-EUR-sample1.pdf          want 7 got 8 right 7   48 ms 2 pages
+   84  credit-one-USD-sample1.pdf               want 8 got 10 right 8   34 ms 2 pages
+   84  csob-CZK-not-csob.pdf                    want 3 got 0 right 0   6 ms 1 pages
+   84  csob-CZK-sample1.pdf                     want 5 got 0 right 0   7 ms 2 pages
+   84  csob-EUR-sample2.pdf                     want 4 got 0 right 0   4 ms 1 pages
+   84  csob-CZK-sample3.pdf                     want 2 got 0 right 0   5 ms 1 pages
+   84  csob-CZK-sample4.pdf                     want 1 got 0 right 0   3 ms 1 pages
+   84  czech-generic-CZK-sample1.pdf            want 3 got 0 right 0   3 ms 1 pages
+   84  czech-generic-CZK-sample2.pdf            want 5 got 0 right 0   4 ms 1 pages
+   84  czech-generic-EUR-sample3.pdf            want 3 got 0 right 0   3 ms 1 pages
+   84  desjardins-CAD-sample1.pdf               want 50 got 52 right 50   53 ms 2 pages
+   84  deutsche-bank-EUR-sample1.pdf            want 60 got 61 right 49   109 ms 7 pages
+   84  discover-USD-sample1.pdf                 want 32 got 0 right 0   200 ms 6 pages
+   84  eq-bank-CAD-sample1.pdf                  want 95 got 95 right 95   51 ms 7 pages
+   84  fidelity-bank-NGN-sample1.pdf            want 32 got 32 right 5 ADDS  29 ms 2 pages
+   84  fifth-third-USD-sample1.pdf              want 26 got 30 right 25   22 ms 2 pages
+   84  fio-EUR-not-fio.pdf                      want 3 got 3 right 3 ADDS  8 ms 1 pages
+   84  fio-CZK-sample1.pdf                      want 5 got 0 right 0   6 ms 2 pages
+   84  fio-EUR-sample2.pdf                      want 6 got 0 right 0   12 ms 2 pages
+   84  fio-CZK-sample3.pdf                      want 4 got 0 right 0   7 ms 2 pages
+   84  first-direct-GBP-sample1.pdf             want 4 got 4 right 4 ADDS  78 ms 2 pages
+   84  fnb-ZAR-sample1.pdf                      want 68 got 70 right 66   85 ms 2 pages
+   84  found-USD-sample1.pdf                    want 46 got 46 right 46   63 ms 3 pages
+   84  frost-USD-sample1.pdf                    want 57 got 62 right 39   217 ms 6 pages
+   84  go2bank-USD-sample1.pdf                  want 81 got 81 right 81 ADDS  66 ms 6 pages
+   84  gotyme-PHP-sample1.pdf                   want 17 got 17 right 17 ADDS  31 ms 2 pages
+   84  green-dot-USD-sample1.pdf                want 5 got 5 right 0 ADDS  33 ms 2 pages
+   84  halifax-GBP-sample1.pdf                  want 56 got 56 right 56 ADDS  113 ms 4 pages
+   84  handelsbanken-GBP-sample1.pdf            want 11 got 0 right 0   5 ms 2 pages
+   84  hdfc-INR-sample1.pdf                     want 85 got 86 right 85   95 ms 5 pages
+   84  heritage-AUD-sample1.pdf                 want 4 got 6 right 4   24 ms 3 pages
+   84  hsa-bank-USD-sample1.pdf                 want 2 got 2 right 2   33 ms 3 pages
+   84  hsbc-GBP-sample1.pdf                     want 7 got 7 right 7 ADDS  109 ms 3 pages
+   84  ibc-USD-sample1.pdf                      want 162 got 181 right 8   164 ms 4 pages
+   84  icici-INR-sample1.pdf                    want 705 got 702 right 702   342 ms 22 pages
+   84  ifast-GBP-sample1.pdf                    want 2 got 2 right 2 ADDS  140 ms 4 pages
+   84  ing-AUD-sample1.pdf                      want 232 got 235 right 232   326 ms 10 pages
+   84  kaspi-KZT-sample1.pdf                    want 10 got 0 right 0   19 ms 1 pages
+   84  kaspi-KZT-sample2.pdf                    want 93 got 0 right 0   111 ms 5 pages
+   84  kbc-EUR-sample1.pdf                      want 15 got 0 right 0   111 ms 1 pages
+   84  keybank-USD-sample1.pdf                  want 22 got 22 right 22 ADDS  77 ms 4 pages
+   84  kroo-GBP-sample1.pdf                     want 0 got 0 right 0   25 ms 2 pages
+   84  laurentian-CAD-sample1.pdf               want 1 got 0 right 0   23 ms 1 pages
+   84  lloyds-GBP-sample1.pdf                   want 73 got 73 right 73   76 ms 4 pages
+   84  marcus-USD-sample1.pdf                   want 7 got 7 right 7 ADDS  126 ms 5 pages
+   84  mbank-CZK-not-mbank.pdf                  want 3 got 0 right 0   3 ms 1 pages
+   84  mbank-CZK-sample1.pdf                    want 5 got 0 right 0   5 ms 1 pages
+   84  mbank-EUR-sample2.pdf                    want 4 got 0 right 0   3 ms 1 pages
+   84  mbank-CZK-sample3.pdf                    want 4 got 0 right 0   4 ms 1 pages
+   84  merrick-USD-sample1.pdf                  want 6 got 6 right 5   264 ms 2 pages
+   84  metro-bank-GBP-sample1.pdf               want 8 got 8 right 8 ADDS  24 ms 2 pages
+   84  monzo-GBP-sample1.pdf                    want 125 got 162 right 124   97 ms 10 pages
+   84  n26-EUR-sample1.pdf                      want 8 got 11 right 2   17 ms 4 pages
+   84  nab-AUD-sample1.pdf                      want 17 got 28 right 17   25 ms 2 pages
+   84  nationwide-GBP-sample1.pdf               want 12 got 0 right 0   20 ms 1 pages
+   84  natwest-GBP-sample1.pdf                  want 66 got 66 right 66 ADDS  108 ms 4 pages
+   84  ncba-KES-sample1.pdf                     want 21 got 21 right 1   47 ms 2 pages
+   84  netspend-USD-sample1.pdf                 want 23 got 23 right 23   19 ms 1 pages
+   84  optum-USD-sample1.pdf                    want 5 got 5 right 5 ADDS  57 ms 3 pages
+   84  payoneer-GBP-sample1.pdf                 want 12 got 13 right 12   16 ms 1 pages
+   84  paypal-USD-sample1.pdf                   want 0 got 0 right 0   24 ms 2 pages
+   84  pnc-USD-sample1.pdf                      want 24 got 27 right 24   66 ms 4 pages
+   84  prosperity-USD-sample1.pdf               want 3 got 4 right 3 ADDS  14 ms 1 pages
+   84  qnb-QAR-sample1.pdf                      want 12 got 1 right 1   52 ms 4 pages
+   84  raiffeisen-RON-sample1.pdf               want 20 got 0 right 0   35 ms 2 pages
+   84  raiffeisenbank-cz-CZK-not-rb.pdf         want 3 got 0 right 0   4 ms 1 pages
+   84  raiffeisenbank-cz-CZK-sample1.pdf        want 6 got 0 right 0   9 ms 2 pages
+   84  raiffeisenbank-cz-CZK-sample2.pdf        want 3 got 0 right 0   5 ms 1 pages
+   84  raiffeisenbank-cz-CZK-sample3.pdf        want 2 got 0 right 0   11 ms 2 pages
+   84  raiffeisenbank-cz-EUR-sample4.pdf        want 1 got 0 right 0   5 ms 1 pages
+   84  rbc-CAD-sample1.pdf                      want 101 got 101 right 101 ADDS  93 ms 4 pages
+   84  rbs-GBP-sample1.pdf                      want 17 got 17 right 17   15 ms 1 pages
+   84  regions-USD-sample1.pdf                  want 12 got 0 right 0   17 ms 2 pages
+   84  revolut-GBP-sample1.pdf                  want 36 got 36 right 36 ADDS  56 ms 3 pages
+   84  revolut-CZK-sample3.pdf                  want 4 got 3 right 2 ADDS  8 ms 2 pages
+   84  santander-GBP-sample1.pdf                want 28 got 0 right 0   7 ms 3 pages
+   84  sbi-INR-sample1.pdf                      want 123 got 122 right 120 ADDS  222 ms 7 pages
+   84  schwab-USD-sample1.pdf                   want 127 got 127 right 127 ADDS  439 ms 14 pages
+   84  scotiabank-CAD-sample1.pdf               want 36 got 36 right 36 ADDS  60 ms 4 pages
+   84  simplii-CAD-sample1.pdf                  want 129 got 129 right 129 ADDS  69 ms 6 pages
+   84  skrill-USD-sample1.pdf                   want 1 got 0 right 0   10 ms 1 pages
+   84  societe-generale-EUR-sample1.pdf         want 44 got 47 right 43   114 ms 6 pages
+   84  sofi-USD-sample1.pdf                     want 13 got 13 right 13   187 ms 5 pages
+   84  sogexia-EUR-sample1.pdf                  want 15 got 15 right 15 ADDS  27 ms 1 pages
+   84  standard-chartered-BND-sample1.pdf       want 27 got 27 right 27 ADDS  21 ms 2 pages
+   84  starling-GBP-sample1.pdf                 want 150 got 150 right 150 ADDS  107 ms 4 pages
+   84  suncorp-AUD-sample1.pdf                  want 12 got 12 right 11   17 ms 2 pages
+   84  synchrony-USD-sample1.pdf                want 4 got 9 right 4   58 ms 4 pages
+   84  synovus-USD-sample1.pdf                  want 169 got 192 right 125   309 ms 11 pages
+   84  td-CAD-sample1.pdf                       want 6 got 0 right 0   30 ms 1 pages
+   84  truist-USD-sample1.pdf                   want 33 got 0 right 0   4 ms 3 pages
+   84  ubs-EUR-sample1.pdf                      want 6 got 6 right 6 ADDS  27 ms 1 pages
+   84  uco-INR-sample1.pdf                      want 63 got 63 right 63 ADDS  36 ms 3 pages
+   84  ulster-GBP-sample1.pdf                   want 99 got 99 right 99 ADDS  131 ms 5 pages
+   84  unicredit-cz-CZK-not-uc.pdf              want 5 got 0 right 0   6 ms 1 pages
+   84  unicredit-cz-CZK-sample1.pdf             want 5 got 0 right 0   8 ms 2 pages
+   84  unicredit-cz-CZK-sample2.pdf             want 3 got 0 right 0   4 ms 1 pages
+   84  unicredit-cz-CZK-sample3.pdf             want 5 got 0 right 0   8 ms 2 pages
+   84  unicredit-EUR-sample1.pdf                want 167 got 168 right 166   300 ms 8 pages
+   84  union-bank-of-india-INR-sample1.pdf      want 137 got 137 right 134   67 ms 7 pages
+   84  usaa-USD-sample1.pdf                     want 27 got 27 right 27 ADDS  62 ms 4 pages
+   84  varo-USD-sample1.pdf                     want 5 got 5 right 4   34 ms 2 pages
+   84  virgin-money-GBP-sample1.pdf             want 6 got 6 right 6 ADDS  40 ms 1 pages
+   84  walmart-moneycard-USD-sample1.pdf        want 5 got 5 right 5 ADDS  70 ms 3 pages
+   84  webster-USD-sample1.pdf                  want 18 got 36 right 18   30 ms 4 pages
+   84  wells-fargo-USD-sample1.pdf              want 32 got 5 right 2   190 ms 5 pages
+   84  wise-USD-sample1.pdf                     want 1 got 0 right 0   19 ms 1 pages
+   84  woodforest-USD-sample1.pdf               want 7 got 9 right 7   161 ms 2 pages
+   84  zenith-NGN-sample1.pdf                   want 116 got 115 right 115   99 ms 3 pages
+   84  SAMPLES exact 48 of 143 ; right 4411 of 5603 ; given 5269
+   89  crashes ['12-30 05:51:14.138  1174  3329 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.applications.appinfo.ManageAppLocalePreferenceController\n12-30 05:51:14.138  1174  3329 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.applications.appinfo.ManageAppLocalePreferenceController\n12-30 05:51:14.190  1174  3329 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.development.DevelopmentMemtagFooterPreferenceController\n12-30 05:51:14.190  1174  3329 W SliceDataConverter: Caused by: java.lang.ClassNotFoundException: com.android.settings.development.DevelopmentMemtagFooterPreferenceController']
+   89  ALL GOOD 0
