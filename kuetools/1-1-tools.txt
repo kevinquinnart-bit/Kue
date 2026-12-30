@@ -1,6 +1,6 @@
   KueTools
-* KueTools
-  KueTools
+* Tools
+  Tools
 * Settings
 * Calculator, Sums, with what came before
   Calculator

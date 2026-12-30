@@ -1,5 +1,10 @@
   KueTools
   Sound meter
-  The sound meter needs the microphone. Nothing is recorded or kept.
-* Allow the microphone
-  Allow the microphone
+  0
+  dB
+  Whisper quiet
+  Loudest 0 dB · average 0 dB
+  The last 10 seconds. The red line is 85 dB.
+* Start again
+  Start again
+  Phones' microphones differ. Settings › KueTools moves the reading up or down to match a proper meter.
