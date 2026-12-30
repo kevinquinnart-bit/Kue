@@ -1,36 +1,40 @@
   KueGo
 * Look again
   Line status
-* Bakerloo, Planned Closure, LONDON UNDERGROUND: Christmas Day, 25 December, no service on any line. Services resume · tap
-  Bakerloo
-  Planned Closure
-  LONDON UNDERGROUND: Christmas Day, 25 December, no service on any line. Services resume · tap for more
-* Central, Planned Closure, LONDON UNDERGROUND: Christmas Day, 25 December, no service on any line. Services resume · tap 
-  Central
-  Planned Closure
-  LONDON UNDERGROUND: Christmas Day, 25 December, no service on any line. Services resume · tap for more
-* Circle, Planned Closure, LONDON UNDERGROUND: Christmas Day, 25 December, no service on any line. Services resume · tap f
-  Circle
-  Planned Closure
-  LONDON UNDERGROUND: Christmas Day, 25 December, no service on any line. Services resume · tap for more
-* DLR, Planned Closure, DOCKLANDS LIGHT RAILWAY: Christmas Day, 25 December, no service throughout the network · tap for m
-  DLR
-  Planned Closure
-  DOCKLANDS LIGHT RAILWAY: Christmas Day, 25 December, no service throughout the network · tap for more
-* District, Planned Closure, LONDON UNDERGROUND: Christmas Day, 25 December, no service on any line. Services resume · tap
+* District, Part Closure, Boxing Day, 26 December to New Years Day, 1 January, no service between Earls Court and · tap fo
   District
-  Planned Closure
-  LONDON UNDERGROUND: Christmas Day, 25 December, no service on any line. Services resume · tap for more
-* Elizabeth line, Planned Closure, Christmas Day, 25 December, and Boxing Day, 26 December, no service throughout the · ta
+  Part Closure
+  Boxing Day, 26 December to New Years Day, 1 January, no service between Earls Court and · tap for more
+* Elizabeth line, Part Closure, From Sunday 27 December until Sunday 3 January, no service between Stratford and Romford ·
   Elizabeth line
-  Planned Closure
-  Christmas Day, 25 December, and Boxing Day, 26 December, no service throughout the · tap for more
-* Hammersmith & City, Planned Closure, LONDON UNDERGROUND: Christmas Day, 25 December, no service on any line. Services re
+  Part Closure
+  From Sunday 27 December until Sunday 3 January, no service between Stratford and Romford · tap for more
+* Piccadilly, Part Closure, Boxing Day, 26 December to Sunday 3 January, no service between Rayners Lane and Uxbridge · ta
+  Piccadilly
+  Part Closure
+  Boxing Day, 26 December to Sunday 3 January, no service between Rayners Lane and Uxbridge · tap for more
+* Bakerloo, Good Service
+  Bakerloo
+  Good Service
+* Central, Good Service
+  Central
+  Good Service
+* Circle, Good Service
+  Circle
+  Good Service
+* DLR, Good Service
+  DLR
+  Good Service
+* Hammersmith & City, Good Service
   Hammersmith & City
-  Planned Closure
-  LONDON UNDERGROUND: Christmas Day, 25 December, no service on any line. Services resume · tap for more
-* Jubilee, Planned Closure, LONDON UNDERGROUND: Christmas Day, 25 December, no service on any line. Services resume · tap 
+  Good Service
+* Jubilee, Good Service
   Jubilee
-  Planned Closure
-  LONDON UNDERGROUND: Christmas Day, 25 December, no service on any line. Services resume · tap for more
+  Good Service
+* Liberty, Good Service
+  Liberty
+  Good Service
+* Lioness, Good Service
+  Lioness
+  Good Service
   Buses: live times are in Near me.

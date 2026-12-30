@@ -1,11 +1,11 @@
   KueGo
-* KueGo
-  KueGo
+* Go
+  Go
 * Settings
 * Where to?
   Where to?
-* 20 of 20 lines with problems
-  20 of 20 lines with problems
+* 3 of 20 lines with problems
+  3 of 20 lines with problems
   GET AROUND
 * Plan a journey, Transport, walk, drive or cycle
   Plan a journey

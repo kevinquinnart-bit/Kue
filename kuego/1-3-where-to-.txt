@@ -1,3 +1,7 @@
   KueGo
   To
   A place, street, postcode or station
+  Typing Predictions
+* Emoji
+* Dictate
+* Dictate

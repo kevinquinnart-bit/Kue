@@ -1,1 +1,1 @@
-2026-12-25 15:14:48.887 KueGo[22166:68865] KueBack: listening on UIWindow
+art.kquinn.kuego: 16159
