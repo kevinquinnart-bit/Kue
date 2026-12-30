@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.30
 package art.kquinn.kuephone
 
 import androidx.compose.foundation.LocalIndication
@@ -180,6 +180,8 @@ object PhoneIcons {
     const val CLEAR = "M6.5 6.5l11 11M17.5 6.5l-11 11"
     const val CONTACT = "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0"
     const val MESSAGE = "M4 5h16v11H9l-5 4z"
+    /** One sheet over another. */
+    const val COPY = "M9 9h11v11H9zM15 9V4H4v11h5"
     const val CALL =
         "M6.6 3.5l2.8.3 1.3 4-2 1.6a12 12 0 0 0 6 6l1.6-2 4 1.3.3 2.8c0 1.2-1 2-2.2 2A17.6 17.6 0 0 1 4.5 5.7c0-1.2.9-2.2 2.1-2.2z"
 }

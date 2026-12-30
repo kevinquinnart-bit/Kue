@@ -1,10 +1,11 @@
-// v2026.12.25
+// v2026.12.30
 package art.kquinn.kuephone
 
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.role.RoleManager
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.ContentValues
@@ -38,6 +39,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -74,6 +76,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -657,9 +660,12 @@ object Dialler {
                 )
             if (r.name != null && !r.hidden)
                 Words(shown(context, r.number), 13, K.Soft, modifier = Modifier.padding(start = 56.dp, bottom = 4.dp))
-            Row(Modifier.fillMaxWidth()) {
+            // On one line where their words fit; big writing or a narrow phone takes two.
+            val room = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale
+            FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = if (room >= 300f) 5 else 3) {
                 if (!r.hidden) {
                     Act(PhoneIcons.MESSAGE, "Text") { Texts.to(context, r.number) }
+                    Act(PhoneIcons.COPY, "Copy") { copy(context, r.number) }
                     val known by
                         produceState<Pair<Long, String>?>(null, r.number) {
                             value = withContext(Dispatchers.IO) { Spam.look(context, r.number) }
@@ -674,6 +680,14 @@ object Dialler {
                 Act(KueSettings.Icons.BIN, "Delete") { forget(context, r.ids) }
             }
         }
+    }
+
+    /** [number] as the phone has it, with no spaces, ready to paste anywhere. */
+    internal fun copy(context: Context, number: String) {
+        context
+            .getSystemService(ClipboardManager::class.java)
+            ?.setPrimaryClip(ClipData.newPlainText("Phone number", number)) ?: return
+        Boot.say("Number copied")
     }
 
     private fun add(context: Context, number: String) {
