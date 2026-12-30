@@ -1,0 +1,22 @@
+s1.xml 200 59644 0.507825 application/atom+xml; charset=UTF-8
+<link rel="next" title="Next Page" type="application/atom+xml;profile=opds-catalog" href="/ebooks/search.opds/?query=treasure+island&amp;start_index=26"/>
+s2.xml 200 52391 0.272475 application/atom+xml; charset=UTF-8
+s3.xml 200 52391 0.394311 application/atom+xml; charset=UTF-8
+s4.xml 200 52391 0.405469 application/atom+xml; charset=UTF-8
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:opds="http://opds-spec.org/2010/catalog" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:relevance="http://a9.com/-/opensearch/extensions/relevance/1.0/">
+<id>http://www.gutenberg.org/ebooks/search.opds/?query=treasure+island&amp;start_index=26</id>
+<updated>2026-12-30T07:13:53Z</updated>
+<title>Books: treasure island</title>
+<subtitle>Free eBooks since 1971.</subtitle>
+<author>
+<name>Project Gutenberg</name>
+<uri>https://www.gutenberg.org</uri>
+<email>webmaster@gutenberg.org</email>
+</author>
+<icon>https://www.gutenberg.org/gutenberg/favicon.ico</icototal 220
+-rw-r--r-- 1 runner runner  1103 Dec 30 07:13 list.txt
+-rw-r--r-- 1 runner runner 59644 Dec 30 07:13 s1.xml
+-rw-r--r-- 1 runner runner 52391 Dec 30 07:13 s2.xml
+-rw-r--r-- 1 runner runner 52391 Dec 30 07:13 s3.xml
+-rw-r--r-- 1 runner runner 52391 Dec 30 07:13 s4.xml
