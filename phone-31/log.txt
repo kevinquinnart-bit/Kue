@@ -1,0 +1,68 @@
+   50  Android 12
+   50  screen 1080 2400 API 31 extension S 1 country us clock Etc/UTC
+   51  co.uk.getmondo.apk Performing Streamed Install
+Success
+   52  com.barclays.android.barclaysmobilebanking.apk Performing Streamed Install
+Success
+   52  com.example.creditunion.apk Performing Streamed Install
+Success
+   52  com.google.android.apps.walletnfcrel.apk Performing Streamed Install
+Success
+   52  com.revolut.revolut.apk Performing Streamed Install
+Success
+   53  com.starlingbank.android.apk Performing Streamed Install
+Success
+   53  Performing Streamed Install
+Success
+   66  home: Money | Left each month | £0.00 | Money in | £0.00 | Money out | £0.00 | KEEP IT UP TO DATE | Start below: tap the usual items in each section to add what you have, and add anything else of your own. | Money in | + Wages | + Self-employed income | + Pension | + Benefits | + Child Benefit | + Rental 
+   73  spending: Money | Bring in your spending | No bank login is needed, and it stays on this phone. | BRING IN | Your banks | Barclays, Google Wallet, Monzo, Revolut and Starling Bank are on this phone | Read their notifications | Then each payment goes in as Barclays, Google Wallet, Monzo, Revolut or Starling Bank tells you of it. Android lets KueMoney see every app's notifications; those not about money are passed over. Nothing leaves this phone. | A statement (PDF or CSV) | Add one by hand | Budget | Payments | Spending | Credit | Deals
+   73  ok   the bank apps on the phone are found
+   74  here ['Barclays', 'Google Wallet', 'Monzo', 'Revolut', 'Starling Bank'] area GB £ reads PDFs False allowed False
+   91  mResumedActivity: ActivityRecord{e4972bf u0 com.android.settings/.Settings$NotificationAccessDetailsActivity t15}
+Failed to write while dumping service activity: Broken pipe | Device & app notifications | Navigate up | KueMoney | KueMoney spending | Allow notification access | Real-time | Ongoing communication from apps in use, navigation, phone calls, and more | Conversations | SMS, text messages, and other communications | Notifications | May ring or vibrate based on se
+   91  ok   Android's own page for it opens
+   93  
+   99  ok   it is allowed
+   99  ok   what was still showing is read once it is allowed [[-3862, 'Tesco Stores', 'Barclays'], [-420, 'Pret A Manger', 'Monzo']] hidden by Android 0
+  116  read [[-7700, 'Example Shop', 'Monzo'], [-3862, 'Tesco Stores', 'Barclays'], [-2170, 'Trainline', 'Barclays'], [-1240, 'Tesco Metro', 'Monzo'], [-1000, 'Netflix.com', 'Monzo'], [-990, 'Greggs', 'Barclays'], [-865, 'Café Sol', 'Starling Bank'], [-804, 'Coop', 'Revolut'], [-710, 'Boots', 'Barclays'], [-420, 'Pret A Manger', 'Monzo'], [-350, 'Costa Coffee', 'Barclays'], [2500, 'Maeve', 'Revolut'], [5000, 'Maeve', 'Starling Bank'], [210000, 'Acme Ltd', 'Barclays']]
+  116  hidden by Android []
+  116  ok   nothing else went in 14 of 14 []
+  116  waiting [('Revolut', -80400, 'Metró', '', 'HUF804'), ('Monzo', -890, 'Notice', 'holiday pot', ''), ('York Credit Union', -3000, 'Example Garage', '', '')]
+  116  ok   all are read but what Android hid [] ['HUF804'] 0
+  116  ok   another country's money is asked about
+  116  ok   one that is not plain is asked about
+  116  ok   an app that is not a listed bank waits for a yes
+  186  ok   the same notification put up again counts once [[-111, 'Greggs', 'Starling Bank']]
+  186  ok   two payments worded the same count twice [[-222, 'Boots', 'Starling Bank'], [-222, 'Boots', 'Starling Bank']]
+  190  running after it was closed: no
+  211  ok   one that came while KueMoney was closed is read, and nothing twice 1
+  230  ok   asked which way it went
+  233  ok   answered, it goes in [[-890, 'Notice', 'Monzo']] {'co.uk.getmondo|holiday pot': 'out'}
+  237  ok   the next one worded the same goes in by itself
+  248  ok   an app not listed can be used
+  251  ok   and its payment goes in [[-3000, 'Example Garage', 'York Credit Union']]
+  263  ok   the foreign one can be tapped
+  267  Add spending | From a notification · Revolut | The notification said: “Metró. You spent HUF804. HUF balance: HUF42,285.97” | What | Metró | Amount | Money out | Money in | Day | 30 Dec 2026 | Category | Groceries | Eating out | Transport | Bills | Subscriptions | Shopping | Entertainment | Health | Home | Family | Cash | Fees and interest | Transfers | Income | Other | Same for every metró | Every
+  283  ok   what it came to goes in [[-177, 'Metró', 'Revolut']]
+  299  banks: Your banks | ON THIS PHONE | Barclays | Costa Coffee, today | £3.50 | Google Wallet | Costa Coffee, today | £3.50 | Monzo | Notice, today | £9.10 | Revolut | Metró, today | £1.77 | Starling Bank | Boots, today | £2.22 | York Credit Union | Example Garage, today | £30.00 | Another app | Other banks in the United Kingdom | Where you bank | United Kingdom
+  308  Monzo: Monzo | Read its notifications | Each payment goes in as its notification comes. | Open Monzo | In its settings, turn on notifications for payments, money in as well as out. A payment it doesn't notify can't be read. | Check Android lets its notifications through | WHAT CAME BEFORE | In Monzo, open a statement, tap Share or Download, and choose KueMoney. Or pick one saved on this phone. | Choose a statement | PDF, CSV, OFX or QIF, one or several at once. | FROM MONZO | Notice | 30 Dec 2026 · Other | £9.10 | Trainline | 30 Dec 2026 · Transport | £3.33 | Example Shop | 30 Dec 2026 · Other | £77.00 | Notice | 30 Dec 2026 · Other | £8.90 | Netflix.com | 30 Dec 2026 · Subscriptions | £10.00 | Tes
+  313  ok   one bank can be left out
+  318  ok   left out, nothing of it is read
+  333  NOT ON SCREEN: Spending | Monzo / Read its notifications / Each payment goes in as its notification comes. / Open Monzo / In its settings, turn on notifications for payments, money in as well as out. A payment it doesn't notify can't be read. / Check Android lets its notifications through / WHAT CAME BEFORE / In Monzo, open a statement, tap Share or Download, and choose KueMoney. Or pick one saved on this phone. / Choose a
+  385  NOT ON THE PAGE: Your banks | Monzo | Read its notifications | Each payment goes in as its notification comes. | Open Monzo | In its settings, turn on notifications for payments, money in as well as out. A payment it doesn't notify can't be read. | Check Android lets its notifications through | WHAT CAME BEFORE | In Monzo, open a statement, tap Share or Download, and choose KueMoney. Or pick one saved on this phone. | Choose a statement | PDF, CSV, OFX or QIF, one or several at once. | FROM MONZO | Notice | 30 Dec 2026 · Oth
+  438  NOT ON THE PAGE: Monzo | Monzo | Read its notifications | Each payment goes in as its notification comes. | Open Monzo | In its settings, turn on notifications for payments, money in as well as out. A payment it doesn't notify can't be read. | Check Android lets its notifications through | WHAT CAME BEFORE | In Monzo, open a statement, tap Share or Download, and choose KueMoney. Or pick one saved on this phone. | Choose a statement | PDF, CSV, OFX or QIF, one or several at once. | FROM MONZO | Notice | 30 Dec 2026 · Oth
+  493  NOT ON THE PAGE: Read its notifications | Money | Income · Barclays | +£2,100.00 | Costa Coffee | Eating out · Barclays | £3.50 | Coop | Groceries · Revolut | £8.04 | Maeve | Income · Revolut | +£25.00 | Example Shop | Other · Monzo | £77.00 | Greggs | Eating out · Starling Bank | £1.11 | Boots | Shopping · Starling Bank | £2.22 | Boots | Shopping · Starling Bank | £2.22 | Trainline | Transport · Monzo | £3.33 | Notice | Other · Monzo | £8.90 | Notice | Other · Monzo | £9.10 | Example Garage | Other · York Credit Union | £30.00 | Metró 
+  498  BAD  and read again once it is back on
+  502  after going back twice: Wed, Dec 30 | Gmail | Photos | YouTube | Home | Messages | Chrome | Search | Voice search
+  502  takes a shared PDF: art.kquinn.kuemoney/.MainActivity
+  513  shared: Bring in a statement | This phone can't read a PDF. Choose CSV in the bank's app or website instead. | Choose a statement
+  513  ok   a phone that cannot read a PDF says so Bring in a statement | This phone can't read a PDF. Choose CSV in the bank's app or website instead. | Choose a statement
+  523  ok   a CSV opened from the bank is read Bring in a statement | december.csv | 2 entries | 1 Dec 2026 to 3 Dec 2026 | Money out | £850.00 | Money in | £1,200.00 | Whose statement is it? | Monzo | Barclays | Monzo | Revolut | Starling Bank | WHAT WAS READ | Acme Ltd | 3 Dec 2026 · Income | +£1,200.00 | Example Homes Rent | 1 Dec 2026 · Bill
+  531  ok   and brought in
+  533  ok   nothing fell over []
+  547  ok   a phone from ie has its own banks and money IE €
+  565  ok   An Post Money is listed
+  572  ok   a phone from us has its own banks and money US $
+  590  ok   Chase is listed
+  597  FAILED 1
+  597    - and read again once it is back on
