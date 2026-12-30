@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.30.3
 package art.kquinn.kuesounds
 
 import android.speech.RecognizerIntent
@@ -861,7 +861,7 @@ object Ui {
 
         // These have the whole screen: no small player and no bar under them.
         val top = stack.last()
-        val whole = top == Screen.NowPlaying || top is Screen.Reader || top == Screen.Car
+        val whole = top == Screen.NowPlaying || top is Screen.Reader || top == Screen.Car || top == Screen.AudibleCar
         Column(Modifier.fillMaxSize().imePadding()) {
             KueMotion.Stack(stack, K.Page, Modifier.weight(1f), paint = K.Back) { s ->
                 when (s) {
@@ -913,10 +913,11 @@ object Ui {
                 }
             }
             // Home, Library, Search and Favourites along the bottom, under the small player.
-            Front.Nav.bar = top == Screen.Home && Front.Nav.area.isNotEmpty()
+            Front.Nav.bar = top == Screen.Home && Front.Nav.area.isNotEmpty() || top == Screen.Books
             if (!whole) {
                 KueMotion.Fold(Playing.active) { MiniPlayer { go(Screen.NowPlaying) } }
                 KueMotion.Fold(top == Screen.Home) { Front.BottomBar() }
+                KueMotion.Fold(top == Screen.Books) { BookUi.BottomBar() }
             }
         }
     }

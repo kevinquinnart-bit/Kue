@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.30
 package art.kquinn.kuesounds
 
 import android.accounts.Account
@@ -265,8 +265,9 @@ object Google {
     fun accountsFor(part: String): List<String> =
         otherAccounts().filter { part in partsOf(it) && prefs().getBoolean("signedIn:$it", false) }
 
-    /** Whether every other account given Books is signed in. */
-    fun booksSignedIn(): Boolean = otherAccounts().count { "books" in partsOf(it) } == accountsFor("books").size
+    /** The other accounts given Books that aren't signed in, so can't be looked in. */
+    fun booksSignedOut(): List<String> =
+        otherAccounts().filter { "books" in partsOf(it) } - accountsFor("books").toSet()
 
     /** Opens the phone's account chooser to add an account for a part ("books"); set by the main screen. */
     var askAdd: ((String) -> Unit)? = null

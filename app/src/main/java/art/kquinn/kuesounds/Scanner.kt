@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.30
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -178,6 +178,11 @@ object Scanner {
     /** One of the other accounts couldn't be read in the last look, so its songs are missing for now. */
     @Volatile
     var missed = false
+        private set
+
+    /** The accounts that couldn't be read on the last look, as [Sources] names them. */
+    @Volatile
+    var missedFrom = emptySet<String>()
         private set
 
     /** A plain record of what the scan did and what failed, newest last, for the report. */
@@ -649,6 +654,7 @@ object Scanner {
                         progress = -1f
                         status = "Finding your music"
                         missed = false
+                        missedFrom = emptySet()
                         val files =
                             Drive.listAll(Drive.MUSIC_QUERY) { n ->
                                 status = "Finding your music · " + String.format("%,d", n) + " files"
@@ -696,6 +702,7 @@ object Scanner {
                             }
                                 .onFailure {
                                     missed = true
+                                    missedFrom += "Google: $who"
                                     note("music: $who couldn't be read: " + (it.message ?: it.javaClass.simpleName))
                                     Sources.record("Google: $who", "music", 0, it.message ?: it.javaClass.simpleName)
                                 }
@@ -729,6 +736,7 @@ object Scanner {
                             }
                                 .onFailure {
                                     missed = true
+                                    missedFrom += a.label
                                     note(
                                         "music: " +
                                             a.label +
@@ -763,6 +771,7 @@ object Scanner {
                             }
                                 .onFailure {
                                     missed = true
+                                    missedFrom += "OneDrive: " + a.label
                                     note(
                                         "music: OneDrive " +
                                             a.label +
@@ -801,6 +810,7 @@ object Scanner {
                             }
                                 .onFailure {
                                     missed = true
+                                    missedFrom += "Dropbox: " + a.label
                                     note(
                                         "music: Dropbox " +
                                             a.label +

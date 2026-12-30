@@ -1,4 +1,4 @@
-// v2026.12.30.3
+// v2026.12.30.4
 package art.kquinn.kuesounds
 
 import android.annotation.SuppressLint
@@ -94,6 +94,30 @@ object BookUi {
     private val look
         get() = Ui.look
 
+    private const val STARTED = "In progress"
+    private const val LIBRARY = "Library"
+    private const val SERIES = "Series"
+    private const val BROWSE = "Browse"
+
+    /** The part of Books showing, chosen on the bar along the bottom. */
+    private var part by mutableStateOf(LIBRARY)
+
+    /** Its parts along the bottom, as Music and Podcasts have theirs. */
+    @Composable
+    fun BottomBar() =
+        KueSettings.Bar(
+            listOf(
+                Triple(STARTED, STARTED, MoreIcons.HISTORY),
+                Triple(LIBRARY, LIBRARY, MoreIcons.BOOK),
+                Triple(SERIES, SERIES, MoreIcons.CHAPTERS),
+                Triple(BROWSE, BROWSE, KueSettings.Icons.SEARCH),
+            ),
+            part,
+            look,
+        ) {
+            part = it
+        }
+
     @Composable
     fun Home(back: () -> Unit, go: (Screen) -> Unit) {
         val scope = rememberCoroutineScope()
@@ -108,7 +132,12 @@ object BookUi {
         }
         val all = Books.books
         val audio = all.count { it.audio } + Audible.books.size
-        var part by rememberSaveable { mutableStateOf(if (Books.inProgress().isEmpty()) "Library" else "Continue") }
+        // Opened at the books you are in the middle of, when there are any; come back to, it is as it was left.
+        var opened by rememberSaveable { mutableStateOf(false) }
+        if (!opened) {
+            part = if (Books.inProgress().isEmpty() && Audible.started().isEmpty()) LIBRARY else STARTED
+            opened = true
+        }
         Column(Modifier.fillMaxSize()) {
             Front.SectionTop(
                 MoreIcons.BOOK,
@@ -127,26 +156,12 @@ object BookUi {
                 Modifier.fillMaxSize().padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Each chip as wide as its name, the row sliding sideways if they don't fit: four equal shares cut
-                // "Continue" to "Contin…".
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    for (p in listOf("Continue", "Library", "Series", "Browse")) KueSettings.SubChip(
-                        p,
-                        part == p,
-                        look,
-                    ) {
-                        part = p
-                    }
-                }
                 if (Books.looking) Ui.Words(Books.lookingWords + "…", 13, K.KueBlue)
                 Box(Modifier.weight(1f)) {
                     when (part) {
-                        "Continue" -> ContinuePart(go) { scope.launch { Books.findInDrive() } }
-                        "Library" -> LibraryPart(go) { scope.launch { Books.findInDrive() } }
-                        "Series" -> SeriesPart(go)
+                        STARTED -> StartedPart(go)
+                        LIBRARY -> LibraryPart(go) { scope.launch { Books.findInDrive() } }
+                        SERIES -> SeriesPart(go)
                         else -> BrowsePart(go)
                     }
                 }
@@ -226,7 +241,7 @@ object BookUi {
     }
 
     @Composable
-    private fun ContinuePart(go: (Screen) -> Unit, again: () -> Unit) {
+    private fun StartedPart(go: (Screen) -> Unit) {
         @Suppress("UNUSED_VARIABLE") val seen = Books.changes
         val going = Books.inProgress()
         var showMarks by remember { mutableStateOf(false) }
@@ -235,9 +250,11 @@ object BookUi {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (going.isEmpty() && Audible.current() == null) Ui.Words("Nothing started yet. Pick a book from Library or Browse.", 15, K.Soft)
+            val there = Audible.started()
+            if (going.isEmpty() && there.isEmpty())
+                Ui.Words("Nothing started yet. Pick a book from Library or Browse.", 15, K.Soft)
             for (b in going) BookRow(b, go, showPlay = true)
-            Audible.current()?.takeIf { !it.done }?.let { b -> AudibleUi.BookRow(b) { go(Screen.AudiblePlayer) } }
+            for (b in there) AudibleUi.BookRow(b) { go(Screen.AudiblePlayer) }
             val markCount = Books.books.sumOf { Books.marksOf(it.id).size } + Audible.marks.size
             Front.LinkRow(
                 MoreIcons.BOOKMARK,
@@ -253,7 +270,7 @@ object BookUi {
             val done = Books.finishedBooks()
             val doneThere = Audible.books.filter { it.done }
             Front.LinkRow(
-                MoreIcons.HISTORY,
+                KueSettings.Icons.TICK,
                 "Finished",
                 if (done.isEmpty() && doneThere.isEmpty()) "None yet"
                 else String.format("%,d", done.size + doneThere.size),
@@ -265,20 +282,6 @@ object BookUi {
                 for (b in doneThere) AudibleUi.BookRow(b) { go(Screen.AudiblePlayer) }
             }
             AudibleUi.Way { go(Screen.AudiblePage) }
-            PickFromPhone(go)
-            if (!Books.looking)
-                Front.LinkRow(
-                    KueSettings.Icons.SEARCH,
-                    "Look in your Drive again",
-                    "Folders called Audiobooks, Books or Ebooks",
-                    onClick = again,
-                )
-            val off = Books.takenOff().size
-            if (off > 0 && !Books.looking)
-                Front.LinkRow(MoreIcons.HISTORY, "Put back what I took off", if (off == 1) "1 book" else "$off books") {
-                    Books.putBack()
-                    again()
-                }
         }
     }
 
@@ -316,8 +319,8 @@ object BookUi {
                         }
                     }
                 }
-                // Books bought from Audible and Kindle are locked to Amazon's own apps: Audible plays its own, worked from
-                // here, and Kindle opens.
+                // Books bought from Audible and Kindle are locked to Amazon's own apps: Audible plays its own, worked
+                // from here, and Kindle opens.
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
                         KueSettings.GroupLabel("Bought from Amazon", look)
@@ -339,6 +342,13 @@ object BookUi {
                             "Folders called Audiobooks, Books or Ebooks",
                             onClick = again,
                         )
+                    }
+                if (Books.takenOff().isNotEmpty() && !Books.looking)
+                    item {
+                        Front.LinkRow(MoreIcons.HISTORY, "Put back what I took off") {
+                            Books.putBack()
+                            again()
+                        }
                     }
                 item { Spacer(Modifier.height(12.dp)) }
             }
@@ -373,8 +383,23 @@ object BookUi {
         }
     }
 
+    /** Off the list for good: its files stay in the Drive, and Library can put it back. */
+    private fun notABook(context: Context, b: Books.Book) {
+        Books.takeOff(b.id)
+        Toast.makeText(context, "Taken off. The files are still in your Drive.", Toast.LENGTH_LONG).show()
+    }
+
+    /** A book's row. An audiobook from the Drive that is no audiobook is swiped away, either way. */
     @Composable
     private fun BookRow(b: Books.Book, go: (Screen) -> Unit, showPlay: Boolean = false) {
+        if (!b.audio || b.from != "Drive") return RowOf(b, go, showPlay)
+        val context = LocalContext.current
+        val off = Motion.SwipeAct("Not an audiobook", KueSettings.Icons.CROSS, K.Soft) { notABook(context, b) }
+        Motion.SwipeBothWays(right = off, left = off) { RowOf(b, go, showPlay) }
+    }
+
+    @Composable
+    private fun RowOf(b: Books.Book, go: (Screen) -> Unit, showPlay: Boolean) {
         @Suppress("UNUSED_VARIABLE") val seen = Books.changes
         val f = Books.progress(b)
         Row(
@@ -818,8 +843,7 @@ object BookUi {
                     }
                     if (b.from == "Drive" && b.audio)
                         KueSettings.SubChip("Not an audiobook", false, look) {
-                            Books.takeOff(b.id)
-                            Toast.makeText(ctx, "Taken off. The files are still in your Drive.", Toast.LENGTH_LONG).show()
+                            notABook(ctx, b)
                             back()
                         }
                 }

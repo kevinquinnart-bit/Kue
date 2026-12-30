@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.30.3
 package art.kquinn.kuesounds
 
 import android.app.AlarmManager
@@ -155,6 +155,41 @@ class AudibleTest {
     }
 
     @Test
+    fun audibleGivesTheAuthorAsTheAlbum() {
+        val it = Triple("The Untethered Soul", "Michael A. Singer", "")
+        assertEquals(it, Audible.named("The Untethered Soul", "Michael A. Singer", "Michael A. Singer", ""))
+        // One of two authors.
+        val two = Audible.named("Good Omens", "Neil Gaiman", "Neil Gaiman, Terry Pratchett", "")
+        assertEquals("Good Omens", two.first)
+        // A book that only shares a word with its author.
+        assertEquals("Emma", Audible.named("Chapter 4", "Emma", "Emma Thompson", "").first)
+    }
+
+    @Test
+    fun whichChapterIsOn() {
+        val l = listOf("Opening Credits", "1. the voice inside your head", "2. your inner roommate")
+        val listed = l.mapIndexed { i, n -> Audible.Chapter(i + 10L, n) }
+        assertEquals(listed[1], Audible.chapterOn(listed, 11, 0, emptyList()))
+        assertEquals(listed[2], Audible.chapterOn(listed, -1, 0, listOf("2. your inner roommate")))
+        assertEquals(listed[0], Audible.chapterOn(listed, -1, 1, emptyList()))
+        assertNull(Audible.chapterOn(listed, -1, 0, emptyList()))
+        assertFalse(Audible.ofBooks(listed, 11, "The Untethered Soul") { false })
+        // Its library lined up instead.
+        val books = listOf("The Untethered Soul", "Rinsed").mapIndexed { i, n -> Audible.Chapter(i.toLong(), n) }
+        assertTrue(Audible.ofBooks(books, 0, "The Untethered Soul") { false })
+        assertTrue(Audible.ofBooks(books, -1, "Emma") { it == "Rinsed" || it == "The Untethered Soul" })
+    }
+
+    @Test
+    fun howFarThroughTheBook() {
+        val n = Audible.Now("Emma", lengthMs = 100, atMs = 50, part = 3, parts = 10)
+        assertEquals("Part 3 of 10", n.partWords)
+        assertEquals(0.25f, n.through, 0.001f)
+        assertEquals("", n.copy(part = 0).partWords)
+        assertEquals(0f, n.copy(part = 0).through, 0f)
+    }
+
+    @Test
     fun whatAnOlderVersionKeptIsRead() {
         val old = """{"books":[{"title":"Rinsed","author":"Geoff White","id":"B1","own":true,"link":"","cover":"",
             "share":0.4,"at":5}]}"""
@@ -284,8 +319,10 @@ class AudibleTest {
         )
         its.setMetadata(
             MediaMetadata.Builder()
-                .putString(MediaMetadata.METADATA_KEY_TITLE, "Chapter 4")
-                .putString(MediaMetadata.METADATA_KEY_ALBUM, "Rinsed")
+                .putString(MediaMetadata.METADATA_KEY_TITLE, "Rinsed")
+                .putString(MediaMetadata.METADATA_KEY_ALBUM, "Geoff White")
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Geoff White")
+                .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, "Chapter 4")
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, 600_000)
                 .build()
         )

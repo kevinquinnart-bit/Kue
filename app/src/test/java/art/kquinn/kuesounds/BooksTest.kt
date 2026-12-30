@@ -71,11 +71,12 @@ class BooksTest {
         val phone = Books.Book(id = "p:1", from = "Phone")
         val before = listOf(phone, heard("d:gone", "1"), heard("d:here", "2"))
         val found = listOf(heard("d:here", "2"), heard("d:new", "3"))
-        assertEquals(listOf("p:1", "d:here", "d:new"), Books.after(before, found, whole = true).map { it.id })
-        // An account that couldn't be reached may still have it.
+        assertEquals(listOf("p:1", "d:here", "d:new"), Books.after(before, found) { false }.map { it.id })
+        // An account that couldn't be reached may still have it; one that was reached hasn't.
+        val away = before + heard("d:away", "4")
         assertEquals(
-            listOf("p:1", "d:here", "d:new", "d:gone"),
-            Books.after(before, found, whole = false).map { it.id },
+            listOf("p:1", "d:here", "d:new", "d:away"),
+            Books.after(away, found) { it.id == "d:away" }.map { it.id },
         )
     }
 

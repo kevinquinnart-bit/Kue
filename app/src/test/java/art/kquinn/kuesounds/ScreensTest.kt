@@ -436,6 +436,8 @@ class ScreensTest : Pictures() {
                     can = can,
                     chapters = (1L..9L).map { Audible.Chapter(it, "Chapter $it") },
                     chapterId = 4,
+                    part = 4,
+                    parts = 9,
                     extras = listOf(Audible.Extra("clip", "Clip")),
                 ),
             at,

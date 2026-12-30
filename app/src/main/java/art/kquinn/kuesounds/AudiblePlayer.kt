@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -73,7 +73,12 @@ object AudiblePlayer {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Ui.Words(b.title, 20, bold = true, centre = true)
                     if (b.author.isNotEmpty()) Ui.Words(b.author, 15, K.Soft, centre = true)
-                    if (!n?.chapter.isNullOrEmpty()) Ui.Words(n.chapter, 15, K.KueBlue, centre = true)
+                    if (!n?.chapter.isNullOrEmpty()) Ui.Words(n.chapter, 15, K.KueBlue, bold = true, centre = true)
+                    if (n != null && n.part > 0) {
+                        val about = (n.through * 100).toInt()
+                        val far = if (n.through > 0f) " · about $about% of the book" else ""
+                        Ui.Words(n.partWords + far, 13, K.Soft, centre = true)
+                    }
                 }
                 Audible.stuck?.let { AudibleUi.Stuck(it) }
                 if (!allowed && Audible.door == Audible.Door.SHUT && !Audible.heard) AudibleUi.Allow()
@@ -417,6 +422,7 @@ object AudiblePlayer {
                     if (!n?.chapter.isNullOrEmpty()) {
                         Spacer(Modifier.height(8.dp))
                         Ui.Words(n.chapter, 20, K.KueBlue, centre = true)
+                        if (n.part > 0) Ui.Words(n.partWords, 17, K.Soft, centre = true)
                     }
                 }
                 Buttons(n, 132.dp, chapters = false)

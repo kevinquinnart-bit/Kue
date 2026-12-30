@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.30.3
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -129,6 +129,17 @@ object Books {
             books = books.filterNot(::isVaults)
             save()
         }
+        letNamelessGo()
+    }
+
+    /**
+     * Older versions made a book of a folder named only for books ("eBooks", "Audiobook"), with whatever its files
+     * were, and gave it some other book's author and cover. Those are taken off, once; Library can put them back.
+     */
+    private fun letNamelessGo() {
+        if (lookPrefs().getBoolean("nameless", false)) return
+        lookPrefs().edit().putBoolean("nameless", true).apply()
+        for (b in books.filter { it.audio && it.from == "Drive" && generic(it.title) }) takeOff(b.id)
     }
 
     private fun isVaults(b: Book): Boolean = b.audio && b.id.startsWith("d:") && VAULT in setOf(b.title, b.author)
@@ -151,7 +162,9 @@ object Books {
         if (!::app.isInitialized) emptySet() else lookPrefs().getStringSet("off", null).orEmpty()
 
     fun takeOff(id: String) {
-        lookPrefs().edit().putStringSet("off", takenOff() + id).apply()
+        // Its files too, so that none of them comes back as a book of its own.
+        val files = get(id)?.parts.orEmpty().map { "f:" + it.src.removePrefix("drive:") }
+        lookPrefs().edit().putStringSet("off", takenOff() + id + files).apply()
         remove(id)
     }
 
@@ -471,8 +484,10 @@ object Books {
             if (looking) return@withContext
             looking = true
             lookingWords = "Looking for books in your Drive"
-            // Everywhere was looked in. If not, what wasn't found stays on the list.
-            var whole = !Scanner.missed && Google.booksSignedIn()
+            // The accounts that couldn't be looked in: what was found in those before stays on the list.
+            val unread = Scanner.missedFrom + Google.booksSignedOut().map { "Google: $it" }
+            val lost = unread.toHashSet()
+            if (Scanner.data.tracks.isEmpty()) lost += Sources.mainName()
             try {
                 val d = Scanner.data
                 val inBooks = bookFolders(d)
@@ -574,6 +589,7 @@ object Books {
                             .ifEmpty { ft.takeUnless { generic(it) }.orEmpty() }
                             .ifEmpty { sharedName(files.map { it.title.ifBlank { it.fileName } }) }
                             .ifEmpty { sharedName(files.map { it.fileName }) }
+                            .ifEmpty { split(sorted.first().fileName).second }
                             .ifEmpty { "Audiobook" }
                     val ser = seriesFrom(bookTitle, f?.name.orEmpty(), parentName, author)
                     // Audiobooks usually carry the reader's name as the composer.
@@ -619,7 +635,7 @@ object Books {
                 }
                     .getOrElse {
                         Scanner.note("books: ebooks couldn't be read: " + (it.message ?: it.javaClass.simpleName))
-                        whole = false
+                        lost += Sources.mainName()
                         emptyList()
                     }
                 for (fi in files) {
@@ -662,7 +678,7 @@ object Books {
                         }
                     }
                         .onFailure {
-                            whole = false
+                            lost += "Google: $who"
                             Scanner.note("books: $who couldn't be read: " + (it.message ?: it.javaClass.simpleName))
                             Sources.record("Google: $who", "books", 0, it.message ?: it.javaClass.simpleName)
                         }
@@ -677,7 +693,7 @@ object Books {
                             }
                     }
                         .onFailure {
-                            whole = false
+                            lost += "OneDrive: " + a.label
                             Scanner.note(
                                 "books: OneDrive " +
                                     a.label +
@@ -697,7 +713,7 @@ object Books {
                             }
                     }
                         .onFailure {
-                            whole = false
+                            lost += "Dropbox: " + a.label
                             Scanner.note(
                                 "books: Dropbox " +
                                     a.label +
@@ -717,7 +733,7 @@ object Books {
                             }
                     }
                         .onFailure {
-                            whole = false
+                            lost += a.label
                             Scanner.note(
                                 "books: " + a.label + " couldn't be read: " + (it.message ?: it.javaClass.simpleName)
                             )
@@ -762,9 +778,14 @@ object Books {
                         chapterLook = if (keptParts === o.parts) o.chapterLook else null,
                     )
                 }
-                books = after(books, merged, whole)
+                val had = books.size
+                books = after(books, merged) { Sources.whereFrom(it) in lost }
                 save()
-                if (whole) lookPrefs().edit().putLong("at", System.currentTimeMillis()).putInt("by", BUILD).apply()
+                if (lost.isNotEmpty())
+                    Scanner.note("books: not looked in: " + lost.joinToString())
+                Scanner.note("books: $had before the look, " + books.size + " after")
+                if (lost.isEmpty())
+                    lookPrefs().edit().putLong("at", System.currentTimeMillis()).putInt("by", BUILD).apply()
                 Scanner.note(
                     "books: " +
                         merged.count { it.audio } +
@@ -830,14 +851,14 @@ object Books {
     }
 
     /**
-     * The books after a look: the Drive's are those [found], and also those had before when not everywhere was looked
-     * in ([whole]), as they may be where it wasn't.
+     * The books after a look: the Drive's are those [found], and also those had before in an account that couldn't be
+     * looked in ([unread]), as they may still be there.
      */
-    fun after(before: List<Book>, found: List<Book>, whole: Boolean): List<Book> {
+    fun after(before: List<Book>, found: List<Book>, unread: (Book) -> Boolean): List<Book> {
         val ids = found.map { it.id }.toSet()
         return before.filter { it.from != "Drive" } +
             found +
-            if (whole) emptyList() else before.filter { it.from == "Drive" && it.id !in ids }
+            before.filter { it.from == "Drive" && it.id !in ids && unread(it) }
     }
 
     private fun lookPrefs() = app.getSharedPreferences("book-looks", Context.MODE_PRIVATE)
@@ -1029,6 +1050,7 @@ object Books {
                 ft.takeUnless { generic(it) }
                     .orEmpty()
                     .ifEmpty { sharedName(files.map { it.name }) }
+                    .ifEmpty { split(sorted.first().name).second }
                     .ifEmpty { "Audiobook" }
             val ser = seriesFrom(title, fo?.name.orEmpty(), parentName, author)
             out +=

@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.30.3
 package art.kquinn.kuesounds
 
 import androidx.compose.foundation.clickable
@@ -153,6 +153,7 @@ object AudibleUi {
                     Ui.Words(n.title, 17, bold = true)
                     if (n.chapter.isNotEmpty()) Ui.Words(n.chapter, 13, K.KueBlue)
                     else if (n.author.isNotEmpty()) Ui.Words(n.author, 13, K.Soft)
+                    if (n.part > 0) Ui.Words(n.partWords, 12, K.Soft)
                 }
                 Box(
                     Modifier.size(56.dp).clip(CircleShape).clickable(
@@ -202,8 +203,16 @@ object AudibleUi {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Ui.Words(b.title, 15, bold = true)
                     if (b.author.isNotEmpty()) Ui.Words(b.author, 12, K.Soft)
+                    val n = Audible.now?.takeIf { mine }
+                    if (!n?.chapter.isNullOrEmpty())
+                        Ui.Words(
+                            listOf(n.chapter, n.partWords).filter { it.isNotEmpty() }.joinToString(" · "),
+                            12,
+                            K.KueBlue,
+                        )
                     Ui.Words(if (b.done) "Finished · From Audible" else "From Audible", 12, K.Soft)
-                    if (b.share > 0f && !b.done) Front.Progress(b.share)
+                    val far = n?.through?.takeIf { it > 0f } ?: b.share
+                    if (far > 0f && !b.done) Front.Progress(far)
                 }
                 Spacer(Modifier.width(8.dp))
                 Box(

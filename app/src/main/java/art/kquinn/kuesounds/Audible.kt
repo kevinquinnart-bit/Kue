@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.30.3
 package art.kquinn.kuesounds
 
 import android.content.ComponentName
@@ -117,8 +117,21 @@ object Audible {
         val can: Long = 0L,
         val chapters: List<Chapter> = emptyList(),
         val chapterId: Long = -1L,
+        /** Which part of the book it is in, and out of how many; 0 when Audible doesn't say. */
+        val part: Int = 0,
+        val parts: Int = 0,
         val extras: List<Extra> = emptyList(),
     ) {
+        /** Which part of the book it is in, in words; "" when Audible doesn't say. */
+        val partWords: String
+            get() = if (part <= 0) "" else if (parts >= part) "Part $part of $parts" else "Part $part"
+
+        /** How much of the book is behind it, by its parts, which aren't all as long; 0 when that isn't known. */
+        val through: Float
+            get() =
+                if (part <= 0 || parts < part) 0f
+                else (part - 1 + if (lengthMs > 0) positionMs().toFloat() / lengthMs else 0f) / parts
+
         fun positionMs(clock: Long = SystemClock.elapsedRealtime()): Long {
             val on = if (playing && seen > 0) ((clock - seen) * speed).toLong().coerceAtLeast(0L) else 0L
             return (atMs + on).coerceIn(0L, if (lengthMs > 0) lengthMs else Long.MAX_VALUE)
@@ -193,8 +206,10 @@ object Audible {
         app = context.applicationContext
         runCatching {
             val s = gson.fromJson(file().readText(), Saved::class.java)
-            // A chapter once taken for a book is let go.
-            books = s.books.orEmpty().filter { it.own || it.link.isNotEmpty() || !CHAPTER.matches(it.title) }
+            // A chapter or an author once taken for a book is let go.
+            books = s.books.orEmpty().filter {
+                it.own || it.link.isNotEmpty() || !(CHAPTER.matches(it.title) || same(it.title, it.author))
+            }
             marks = s.marks.orEmpty()
         }
     }
@@ -566,14 +581,34 @@ object Audible {
         val chapterFirst = CHAPTER.matches(title)
         val others = if (known(title)) emptyList() else listOf(album, below, artist)
         val sure = others.firstOrNull { it.isNotBlank() && known(it) }
+        // Audible gives the author as the album too.
+        val authors = (author.split(',', '&', ';') + author).map { Catalogue.compact(it) }
+        val byAuthor = author.isNotEmpty() && Catalogue.compact(album) in authors
         return when {
             sure != null -> Triple(sure.trim(), if (sure == artist) "" else author, title.trim())
-            album.isNotBlank() && !same(album, title) -> Triple(album.trim(), author, title.trim())
+            album.isNotBlank() && !byAuthor && !same(album, title) -> Triple(album.trim(), author, title.trim())
             chapterFirst && below.isNotBlank() && !CHAPTER.matches(below) -> Triple(below.trim(), author, title.trim())
             chapterFirst -> Triple("", author, title.trim())
             else -> Triple(title.trim(), author, below.trim().takeIf { CHAPTER.matches(it) }.orEmpty())
         }
     }
+
+    /**
+     * Which of the [listed] chapters is on: the one Audible points to by its id, or by a name it gives ([words]), or by
+     * its [number].
+     */
+    internal fun chapterOn(listed: List<Chapter>, id: Long, number: Int, words: List<String>): Chapter? =
+        listed.firstOrNull { id >= 0 && it.id == id }
+            ?: listed.firstOrNull { it.name.isNotEmpty() && it.name in words }
+            ?: listed.getOrNull(number - 1)
+
+    /** Whether what Audible lists is its books, and not the chapters of the one on, [title]. */
+    internal fun ofBooks(listed: List<Chapter>, id: Long, title: String, known: (String) -> Boolean): Boolean =
+        listed.count { known(it.name) } * 2 > listed.size ||
+            listed.none { CHAPTER.matches(it.name) } && listed.any { it.id == id && same(it.name, title) }
+
+    /** What the report was last told of the chapters, so it is told only of changes. */
+    private var told = ""
 
     private fun read() {
         val c = controller ?: return
@@ -600,15 +635,31 @@ object Audible {
             now = null
             return
         }
-        val listed = c.queue.orEmpty().map { Chapter(it.queueId, it.description.title?.toString().orEmpty().trim()) }
-        // A list of its books, and not of this one's chapters.
-        val ofBooks = listed.count { l -> books.any { same(it.title, l.name) } } * 2 > listed.size
+        val inLine = c.queue.orEmpty().map { Chapter(it.queueId, it.description.title?.toString().orEmpty().trim()) }
+        val at = s?.activeQueueItemId ?: -1L
+        val notChapters = ofBooks(inLine, at, title) { n -> books.any { it.own && same(it.title, n) } }
+        val listed = if (notChapters || inLine.size < 2) emptyList() else inLine
+        val number = m?.getLong(MediaMetadata.METADATA_KEY_TRACK_NUMBER)?.toInt() ?: 0
+        val outOf = m?.getLong(MediaMetadata.METADATA_KEY_NUM_TRACKS)?.toInt() ?: 0
+        // Whatever else it says that is neither the book nor its author may be the chapter.
+        val more =
+            (MORE_WORDS.map { words(it) } + c.queueTitle?.toString().orEmpty().trim()).filter {
+                it.isNotEmpty() && !same(it, title) && !same(it, author)
+            }
+        val on = chapterOn(listed, at, number, more + chapter)
+        val part = if (on != null) listed.indexOf(on) + 1 else number
+        val name = on?.name?.ifEmpty { null } ?: chapter.ifEmpty { more.firstOrNull { CHAPTER.matches(it) }.orEmpty() }
+        val said = "chapter \"$name\", part $part; lists ${inLine.size}, points to $at, number $number of $outOf"
+        if (said != told) {
+            told = said
+            note(said + (if (notChapters) ", a list of books" else "") + "; also says " + more.joinToString(" | "))
+        }
         if (playing && s != null && s.playbackSpeed > 0f) speed = s.playbackSpeed
         val n =
             Now(
                 title.ifEmpty { chapter },
                 author,
-                if (title.isEmpty()) "" else chapter,
+                if (title.isEmpty()) "" else name,
                 m?.getLong(MediaMetadata.METADATA_KEY_DURATION)?.coerceAtLeast(0L) ?: 0L,
                 s?.position?.coerceAtLeast(0L) ?: 0L,
                 s?.lastPositionUpdateTime ?: 0L,
@@ -616,8 +667,10 @@ object Audible {
                 playing,
                 state == PlaybackState.STATE_BUFFERING || state == PlaybackState.STATE_CONNECTING,
                 s?.actions ?: 0L,
-                if (ofBooks || listed.size < 2) emptyList() else listed.filter { it.name.isNotEmpty() },
-                s?.activeQueueItemId ?: -1L,
+                listed.filter { it.name.isNotEmpty() },
+                on?.id ?: at,
+                part,
+                if (listed.isNotEmpty()) listed.size else outOf,
                 s?.customActions.orEmpty().map { Extra(it.action, it.name.toString()) },
             )
         now = n
@@ -626,14 +679,21 @@ object Audible {
         arrive(n)
         AudibleSleep.heard(app, n)
         if (title.isEmpty()) return
+        // Bookmarks kept while the author was taken for the book.
+        val wrong = Catalogue.compact(author)
+        val right = Catalogue.compact(title)
+        if (wrong.isNotEmpty() && wrong != right && marks.any { it.key == wrong }) {
+            marks = marks.map { if (it.key == wrong) it.copy(key = right, title = title, chapter = name) else it }
+            save()
+        }
         val picture =
             m?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
                 ?: m?.getBitmap(MediaMetadata.METADATA_KEY_ART)
                 ?: m?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         val there = books.firstOrNull { same(it.title, title) }
         val cover = if (picture != null && there?.cover.isNullOrEmpty()) save(title, picture).orEmpty() else ""
-        val at = if (playing) System.currentTimeMillis() / MINUTE * MINUTE else 0L
-        keep(with(books, Book(title, author, cover = cover, at = at)))
+        val lately = if (playing) System.currentTimeMillis() / MINUTE * MINUTE else 0L
+        keep(with(books, Book(title, author, cover = cover, at = lately)))
         findCovers()
     }
 
@@ -642,6 +702,14 @@ object Audible {
         val n = now
         return if (n != null) books.firstOrNull { same(it.title, n.title) }
         else books.filter { it.at > 0 }.maxByOrNull { it.at }
+    }
+
+    /** Those begun and not finished, the last played first. */
+    fun started(): List<Book> {
+        val on = current()?.key
+        return books
+            .filter { !it.done && (it.key == on || it.at > 0 || it.share > 0f && it.share < 1f) }
+            .sortedByDescending { if (it.key == on && now != null) Long.MAX_VALUE else it.at }
     }
 
     /** The book the player is about: the one asked for, or the one on, by the name Audible gives it if need be. */
@@ -930,6 +998,16 @@ object Audible {
     private val AT_AUDIBLE = Regex("""^https?://(?:[\w-]+\.)*(?:adbl\.co|audible\.$COUNTRIES)(?=[/?]|$)""")
     private val AMAZON =
         Regex("""^https?://(?:[\w-]+\.)*(?:a\.co|amzn\.(?:to|eu)|amazon\.$COUNTRIES)(?=[/?]|$)""")
+
+    /** The other names a player can give, any of which may be the chapter. */
+    private val MORE_WORDS =
+        listOf(
+            MediaMetadata.METADATA_KEY_DISPLAY_TITLE,
+            MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE,
+            MediaMetadata.METADATA_KEY_DISPLAY_DESCRIPTION,
+            MediaMetadata.METADATA_KEY_WRITER,
+            MediaMetadata.METADATA_KEY_COMPOSER,
+        )
 
     private const val BROWSE = "android.media.browse.MediaBrowserService"
     private const val HOW_FAR = "androidx.media.MediaItem.Extras.COMPLETION_PERCENTAGE"
