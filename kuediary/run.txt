@@ -1,1 +1,2 @@
-2026-12-30 06:23:51.719 KueDiary[18946:59689] KueBack: listening on UIWindow
+2026-12-30 11:17:30.186 KueDiary[21666:68115] KueBack: listening on UIWindow
+art.kquinn.kuediary: 21666

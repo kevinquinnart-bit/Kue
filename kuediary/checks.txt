@@ -1,3 +1,3 @@
 Test Case '-[Checks.Checks testPages]' started.
-Test Case '-[Checks.Checks testPages]' passed (335.953 seconds).
+Test Case '-[Checks.Checks testPages]' passed (227.591 seconds).
 ** TEST EXECUTE SUCCEEDED **

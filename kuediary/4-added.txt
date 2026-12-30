@@ -4,11 +4,9 @@
 * Speak an entry
 * Add to the diary
 * Settings
-  Put your name on the cover.
-  Name or initials
-  Name or initials
-* Not now
-  Not now
+  Let KueDiary put your diary in the phone's calendar, so the Calendar app, its widgets and reminders show it.
+* Allow the calendar
+  Allow the calendar
 * Month before
 * December 2026
   December 2026
@@ -92,10 +90,10 @@
   3
   Wednesday 30 December
   Today
-* 07:00, Dentist, 08:00
-  07:00
-  Dentist
-  08:00
+* 12:00, Den, 13:00
+  12:00
+  Den
+  13:00
 * Diary
   Diary
 * Journal
