@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- v2026.12.26 -->
+<!-- v2026.12.30 -->
 <html lang="en-GB">
 <head>
 <!-- KueMoney's budget on a web page: a budget started here, or a joint one shared from KueMoney on Android. -->
@@ -393,11 +393,13 @@ const $ = id => document.getElementById(id);
 const ENTITIES = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"};
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ENTITIES[c]);
 const POUNDS = {minimumFractionDigits: 2, maximumFractionDigits: 2};
-const money = p => (p < 0 ? "-" : "") + "£" + (Math.abs(p) / 100).toLocaleString("en-GB", POUNDS);
+/** The budget's own money: "£", or what KueMoney on Android writes where it is used ("€", "kr "). */
+const coin = () => (S.doc?.sign || "£").replace(/\p{L}$/u, "$& ");
+const money = p => (p < 0 ? "-" : "") + esc(coin()) + (Math.abs(p) / 100).toLocaleString("en-GB", POUNDS);
 const monthly = l => Math.round(l.pence * (PER[l.every] ?? 1));
 /** The pence in a typed sum, or null when it isn't one. */
 function pence(typed) {
-  const t = String(typed).replace(/[£,\s]/g, "");
+  const t = String(typed).replace(coin().trim(), "").replace(/[£,\s]/g, "");
   return /^\d+(\.\d{1,2})?$|^\.\d{1,2}$/.test(t) ? Math.round(parseFloat(t) * 100) : null;
 }
 const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
@@ -927,7 +929,7 @@ function edit(line, section, name) {
   rise(line ? line.name : name || "Add to " + section.toLowerCase(), `<form id="ed">
     ${l.section === IN ? `<p class="soft">After tax: what lands in the account.</p>` : ""}
     <label for="eName">Name</label><input id="eName" value="${esc(l.name)}" required maxlength="60">
-    <label for="eAmt">Amount</label><input id="eAmt" inputmode="decimal" placeholder="£120" required
+    <label for="eAmt">Amount</label><input id="eAmt" inputmode="decimal" placeholder="${money(12000)}" required
       value="${l.pence ? (l.pence / 100).toFixed(2) : ""}">
     ${picker("eEvery", "How often", options(EVERY, l.every))}
     ${picker("eWho", "Belongs to", whoOptions(l.who))}
