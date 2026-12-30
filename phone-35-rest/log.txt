@@ -1,0 +1,34 @@
+   49  Android 15
+   49  screen 1080 2400 WebView Current WebView Update Service state
+   50  draws with ['skiagl']
+   76  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   79  parts ['rest']
+  111  web view Current WebView package (name, version): (com.google.android.webview, 124.0.6367.219) (2, 0.1739)
+  116  ok   arabic words are picked out
+  120  ok   and highlighted [{'at': 1798618947714, 'boxes': [], 'colour': 'blue', 'from': {'at': 239, 'line': 43}, 'id': '345343ec-fc37-41bf-a91c-a0fda1afa9f1', 'name': 'Commencer la lecture', 'note': '', 'part': 2, 'text': 'لكي', 'to': {'at': 242, 'line': 43}}]
+  160  ok   manga: a tap on the left goes on (1, 0.0)
+  194  ok   back leaves the book
+  194  ok   and the voice stops
+  287  random touches 3 ## Network stats: elapsed time=76100ms (0ms mobile, 0ms wifi, 76100ms not connected) | // Monkey finished
+  386  random touches 8 ## Network stats: elapsed time=79281ms (0ms mobile, 0ms wifi, 79281ms not connected) | // Monkey finished
+  388  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  390  ok   nothing fell over
+  390  Native Heap   101421   101376        0        0   105376   118064   108456     4900
+         Native Heap:   101376                         105376
+            Graphics:        0                              0
+           TOTAL PSS:   172737            TOTAL RSS:   361628      TOTAL SWAP (KB):        0
+  391  page errors 12-30 08:26:02.912  6290  6497 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/art.kquinn.kuebooks/cache/WebView/Default/HTTP Cache/Code Cache/js: No such file or directory (2)
+12-30 08:26:02.912  6290  6497 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-30 08:26:02.912  6290  6497 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/art.kquinn.kuebooks/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-30 08:26:02.912  6290  6497 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-30 08:26:03.029  6290  6290 E chromium: [ERROR:aw_browser_terminator.cc(154)] Renderer process (6485) crash detected (code -1).
+12-30 08:26:24.791  6290  6290 I chromium: [INFO:CONSOLE(1)] "Uncaught ReferenceError: Kue is not defined", source:  (1)
+12-30 08:26:25.305  6556  6574 E chromium: [ERROR:tile_manager.cc(982)] WARNING: tile memory limits exceeded, some content may not draw
+12-30 08:26:25.306  6556  6574 E chromium: [ERROR:tile_manager.cc(982)] WARNING: tile memory limits exceeded, some content may not draw
+  392  words by sight 12-30 08:24:42.640  1403  1403 W MlKitModuleManager: MlKitModuleManager.lambda$onCreate$0():52 MlKit modules are not available.
+12-30 08:24:42.738  1466  6155 I ChimeraConfigurator: Detected pending changes for urgent request: [vision.ocr]. Pending module sets: container:2423359190800+mlkit.ocr.common+vision.ocr,tflite_dynamite:2640104055100800+tflite_dynamite
+12-30 08:24:42.756  1466  6155 W ZappDownloader: No successful Zapp module downloads for requested modules [VisionOcr.optional:242335100000:permitMetered, MlkitOcrCommon.optional:242335100800:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered].
+12-30 08:24:42.756  1466  6155 I GmsDebugLogger: [30] [VisionOcr.optional:242335100000],[MlkitOcrCommon.optional:242335100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 08:24:43.043  1403  1403 W MlKitModuleManager: MlKitModuleManager$1.onInstallStatusUpdated():112 Modules download failed. Error code: 8
+12-30 08:24:43.044  1403  1403 I MlKitModuleManager: MlKitModuleManager.lambda$tryToInstallModules$2():85 Modules install request has been initiated.
+  392  === BAD 0

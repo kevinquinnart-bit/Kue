@@ -1,0 +1,48 @@
+   51  (a box of the phone's own put away: ["Pixel Launcher isn't responding"] )
+   57  Android 15
+   57  screen 1080 2400 WebView Current WebView Update Service state
+   59  draws with ['skiagl']
+   92  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   96  parts ['words', 'look']
+  118  contents ['Under a minute left in this chapter', '0%', '"Cover"', "Alice's Adventures in Wonderland", 'Close', 'Contents', 'Highlights', 'Bookmarks 1', 'Alice’s Adventures in Wonderland', 'THE MILLENNIUM FULCRUM EDITION 3.0', 'Contents', 'CHAPTER I. Down the Rabbit-Hole', 'CHAPTER II. The Pool of Tears', 'CHAPTER III. A Caucus-Race and a Long Tale']
+  127  ok   an old bookmark still leads to its page (5, 0.5385)
+  129  ok   a way back is there
+  134  back at (0, 0.0)
+  156  ok   a tap at the right edge goes on (3, 0.0) (3, 0.1)
+  159  ok   and at the left edge goes back (3, 0.0)
+  163  ok   a tap in the middle brings the bars
+  166  ok   and puts them away
+  172  ok   holding a word brings what can be done with it ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A', 'Close', 'Note', 'Read from here', 'Hear it']
+  176  ok   highlighted in green [{'at': 1798619013818, 'boxes': [], 'colour': 'green', 'from': {'at': 222, 'line': 1}, 'id': 'cc78ac81-182c-4147-95e9-c77a374bff7c', 'name': 'CHAPTER II. The Pool of Tears', 'note': '', 'part': 3, 'text': 'she', 'to': {'at': 225, 'line': 1}}]
+  177  lit at (458, 919, 533, 978)
+  180  ok   a tap on it opens it again ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A', 'Close', 'Note']
+  205  ok   its note is kept [{'at': 1798619013818, 'boxes': [], 'colour': 'green', 'from': {'at': 222, 'line': 1}, 'id': 'cc78ac81-182c-4147-95e9-c77a374bff7c', 'name': 'CHAPTER II. The Pool of Tears', 'note': 'Look at this again', 'part': 3, 'text': 'she', 'to': {'at': 225, 'line': 1}}]
+  213  ok   and shown when it is touched
+  216  ok   another colour
+  226  ok   underlined ['pink', 'line']
+  241  meaning ['CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'forgot', 'Close', 'Verb', '1. simple past of forget', '2. past participle of forget']
+  247  ok   back closes a panel, not the book ['6 min left in this chapter', '8%', 'CHAPTER II. The Pool of Tears', 'CHAPTER II. The Pool of Tears', 'Oh dear, what nonsense I’m talking!”', 'Highlight, Yellow']
+  247  the word still picked out True
+  250  ok   and then lets go of the word
+  261  ok   bookmarked [{'at': 1798619094497, 'frac': 0.0, 'name': 'CHAPTER II. The Pool of Tears, 8%', 'part': 3, 'spot': {'at': 0, 'line': 0}, 'words': 'CHAPTER II. The Pool of Tears'}]
+  268  ok   and not
+  321  ok   found ['Find in this book', '22 places']
+  328  ok   and lit on its page (2, 0.0)
+  330  ok   nothing fell over
+  413  ok   the chapter holds (3, 0.0) (3, 0.0)
+  413  looks <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="looks">{"awake":true,"edges":true,"leads":true,"letters":"literata","light":-1.0,"margin":1,"page":"sepia","pictures":"white","ruler":true,"size":220,"spacing":3,"straight":true,"volume":false,"whole":true}</string>
+</map>
+  446  NOT ON SCREEN: Reading ruler | CHAPTER II. The Pool of Tears / CHAPTER II. The Pool of Tears / “Curiouser and curiouser!” cried Alice (she was so much surprised, that for the moment she quite forgot how to speak good English); “now I’m opening out like the largest telescope that ever was! Good-bye, feet!” (for when she looked down at her feet, they seemed to be almost out of sight, they were getting so far off). “Oh, my poor li
+  463  ok   along the book by the line (3, 0.0) (12, 0.6667)
+  469  ok   and back (3, 0.0)
+  479  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  481  ok   nothing fell over
+  481  Native Heap    13072    13020        0        0    17132    27056    21025     1981
+         Native Heap:    13020                          17132
+            Graphics:        0                              0
+           TOTAL PSS:    32489            TOTAL RSS:   161764      TOTAL SWAP (KB):        0
+  481  page errors Segmentation fault
+  482  words by sight Segmentation fault
+  482  === BAD 0
