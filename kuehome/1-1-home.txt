@@ -1,6 +1,6 @@
   KueHome
-* KueHome
-  KueHome
+* Home
+  Home
 * Settings
   Bluetooth is off
 * Turn on
