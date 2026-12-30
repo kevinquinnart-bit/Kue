@@ -9,16 +9,29 @@ background = ['''android.content.pm.PackageManager.known += mapOf(
         )''']
 saved = ['Book', 'Place', 'Mark', 'Spot', 'Light', 'Looks']
 frameworks = ['PDFKit', 'Vision', 'MediaPlayer']
+# Comics packed as RAR, 7z or tar are opened by the iPhone's own library for such files.
+libraries = ['archive']
+swift = ['openUnpack']
+files = ['swift/Unpack.swift']
+everywhere = [('.append(c, from, n)', '.append(c.concatToString(from, from + n))')]
 parts = ['google']
 plist = {
     'KueGoogleScopes': 'https://www.googleapis.com/auth/drive.readonly',
     'CFBundleDocumentTypes': [
-        {'CFBundleTypeName': 'Book', 'LSHandlerRank': 'Alternate', 'LSItemContentTypes': ['org.idpf.epub-container', 'com.adobe.pdf', 'public.plain-text']},
-        {'CFBundleTypeName': 'Comic', 'LSHandlerRank': 'Alternate', 'LSItemContentTypes': ['art.kquinn.cbz']},
+        {'CFBundleTypeName': 'Book', 'LSHandlerRank': 'Alternate', 'LSItemContentTypes': [
+            'org.idpf.epub-container', 'com.adobe.pdf', 'public.plain-text', 'public.html', 'org.openxmlformats.wordprocessingml.document',
+            'art.kquinn.mobi', 'art.kquinn.fb2']},
+        {'CFBundleTypeName': 'Comic', 'LSHandlerRank': 'Alternate', 'LSItemContentTypes': ['art.kquinn.cbz', 'art.kquinn.cbr']},
     ],
     'UTImportedTypeDeclarations': [
         {'UTTypeIdentifier': 'art.kquinn.cbz', 'UTTypeDescription': 'Comic', 'UTTypeConformsTo': ['public.zip-archive'],
          'UTTypeTagSpecification': {'public.filename-extension': ['cbz'], 'public.mime-type': ['application/vnd.comicbook+zip']}},
+        {'UTTypeIdentifier': 'art.kquinn.cbr', 'UTTypeDescription': 'Comic', 'UTTypeConformsTo': ['public.data'],
+         'UTTypeTagSpecification': {'public.filename-extension': ['cbr', 'cb7', 'cbt'], 'public.mime-type': ['application/vnd.comicbook-rar']}},
+        {'UTTypeIdentifier': 'art.kquinn.mobi', 'UTTypeDescription': 'Kindle book', 'UTTypeConformsTo': ['public.data'],
+         'UTTypeTagSpecification': {'public.filename-extension': ['mobi', 'azw3', 'azw', 'prc'], 'public.mime-type': ['application/x-mobipocket-ebook']}},
+        {'UTTypeIdentifier': 'art.kquinn.fb2', 'UTTypeDescription': 'FB2 book', 'UTTypeConformsTo': ['public.data'],
+         'UTTypeTagSpecification': {'public.filename-extension': ['fb2', 'fbz'], 'public.mime-type': ['application/x-fictionbook+xml']}},
     ],
     'LSSupportsOpeningDocumentsInPlace': True,
     'UIBackgroundModes': ['audio'],
@@ -54,6 +67,19 @@ edits = {
         ('import android.media.AudioTrack\n', ''),
     ],
     'Meanings.kt': [('(Android reading app)', '(iPhone reading app)')],
+    'OtherBooks.kt': [('links[a.getValue("Id")]', 'links[a.getValue("Id").orEmpty()]')],
+    'Packed.kt': [
+        instead('unpack', '''    private fun unpack(file: File, dir: File): List<String> {
+        val taken =
+            (Swift.ask("unpack", file.path, dir.path, "jpg,jpeg,png,webp") as? List<*>).orEmpty().map {
+                it.toString().substringBeforeLast('\\t') to it.toString().substringAfterLast('\\t')
+            }
+        return taken.sortedBy { Rules.natural(it.first) }.map { it.second }
+    }'''),
+        ('import me.zhanghai.android.libarchive.Archive\nimport me.zhanghai.android.libarchive.ArchiveEntry\n', 'import kue.base.Swift\n'),
+        ('import android.os.ParcelFileDescriptor\n', ''),
+        ('    private const val BLOCK = 65_536L\n', ''),
+    ],
     'PageWords.kt': [
         ('of(page: PdfRenderer.Page): PageWords? = if (Build.VERSION.SDK_INT >= 35) told(page) else null', 'of(page: PdfRenderer.Page): PageWords? = pageWords(page)'),
         (re.compile(r'        @RequiresApi\(35\)\n.*?(?=        /\*\* The words seen in the)', re.S), ''),
@@ -78,6 +104,12 @@ edits = {
         init {
             quiet = true
         }
+
+        var deaf = false
+            set(on) {
+                field = on
+                native.userInteractionEnabled = !on
+            }
     }'''),
         *[(f'import android.view.{i}\n', '') for i in ('ActionMode', 'Menu', 'MenuItem')],
         # The first web page an iPhone app opens starts a program of its own, which can take a while.

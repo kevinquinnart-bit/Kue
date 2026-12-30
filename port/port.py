@@ -196,7 +196,7 @@ def settings(app):
     """What apps/APP/app.py says about the app."""
     said = dict(name=app, page=0xFF0E1626, light=False, skip=[], edits={}, saved=[], parts=[], plist={}, colour='#0E1626',
                 activity='MainActivity', application=None, everywhere=[], keep=[], background=[], schemes=[], queries=[],
-                frameworks=[], entitlements={}, files=[], swift=[], packages=[], fetched={}, given=[],
+                frameworks=[], libraries=[], entitlements={}, files=[], swift=[], packages=[], fetched={}, given=[],
                 cut=cut, drop=drop, without=without, instead=instead, gone=gone, re=re)
     path = os.path.join(HERE, 'apps', app, 'app.py')
     if os.path.exists(path):
@@ -681,7 +681,7 @@ def project(app, said, out, kept):
                     'FRAMEWORK_SEARCH_PATHS': ['$(inherited)', '$(SRCROOT)/../../entry/build/bin/$(KUE_TARGET)/$(KUE_KIND)Framework'],
                     'KUE_TARGET[sdk=iphoneos*]': 'iosArm64', 'KUE_TARGET[sdk=iphonesimulator*][arch=arm64]': 'iosSimulatorArm64',
                     'KUE_TARGET[sdk=iphonesimulator*][arch=x86_64]': 'iosX64',
-                    'OTHER_LDFLAGS': ['$(inherited)', '-framework', 'KueCode', '-lsqlite3', '-lz'] + sum((['-framework', f] for f in said['frameworks']), [])},
+                    'OTHER_LDFLAGS': ['$(inherited)', '-framework', 'KueCode', '-lsqlite3', '-lz'] + ['-l' + n for n in said['libraries']] + sum((['-framework', f] for f in said['frameworks']), [])},
                     'configs': {'Debug': {'KUE_KIND': 'debug'}, 'Release': {'KUE_KIND': 'release'}}},
                 **({'entitlements': {'path': said['name'] + '.entitlements', 'properties': said['entitlements']}} if said['entitlements'] else {}),
             },

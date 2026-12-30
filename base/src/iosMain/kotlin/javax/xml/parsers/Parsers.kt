@@ -5,9 +5,12 @@ import java.io.InputStream
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Words
+import org.xml.sax.Attributes
 import org.xml.sax.EntityResolver
 import org.xml.sax.ErrorHandler
+import org.xml.sax.InputSource
 import org.xml.sax.SAXException
+import org.xml.sax.helpers.DefaultHandler
 import org.xmlpull.v1.XmlPullParser
 
 class DocumentBuilderFactory private constructor() {
@@ -47,5 +50,44 @@ class DocumentBuilder internal constructor() {
             }
         }
         return Document(root?.takeIf { open.isEmpty() } ?: throw SAXException("not a whole XML file"))
+    }
+}
+
+class SAXParserFactory private constructor() {
+    var isNamespaceAware = false
+    var isValidating = false
+
+    fun setFeature(name: String, on: Boolean) {}
+
+    fun newSAXParser(): SAXParser = SAXParser()
+
+    companion object {
+        fun newInstance(): SAXParserFactory = SAXParserFactory()
+    }
+}
+
+/** Reads an XML file through once, telling of what it comes to. Nothing it points at outside itself is ever fetched. */
+class SAXParser internal constructor() {
+    fun parse(from: InputStream, to: DefaultHandler) = parse(InputSource(from), to)
+
+    fun parse(from: InputSource, to: DefaultHandler) {
+        val x = XmlPullParser()
+        x.setInput(from.characterStream)
+        var any = false
+        to.startDocument()
+        while (true) {
+            when (x.next()) {
+                XmlPullParser.START_TAG -> {
+                    any = true
+                    val said = Attributes((0 until x.attributeCount).map { x.getAttributeName(it) to x.getAttributeValue(it) })
+                    to.startElement("", "", x.name, said)
+                }
+                XmlPullParser.TEXT -> x.text.toCharArray().let { to.characters(it, 0, it.size) }
+                XmlPullParser.END_TAG -> to.endElement("", "", x.name)
+                XmlPullParser.END_DOCUMENT -> break
+            }
+        }
+        if (!any) throw SAXException("not an XML file")
+        to.endDocument()
     }
 }

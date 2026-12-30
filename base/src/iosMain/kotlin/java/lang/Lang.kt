@@ -210,6 +210,8 @@ object Integer {
 
     fun highestOneBit(x: Int): Int = x.takeHighestOneBit()
 
+    fun numberOfTrailingZeros(x: Int): Int = x.countTrailingZeroBits()
+
     fun compare(a: Int, b: Int): Int = a.compareTo(b)
 }
 
