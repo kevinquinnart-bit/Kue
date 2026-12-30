@@ -1,4 +1,4 @@
-// v2026.12.29.5
+// v2026.12.30
 package art.kquinn.kuebooks
 
 import android.content.Context
@@ -23,6 +23,8 @@ import java.io.File
 import java.text.Normalizer
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -106,17 +108,43 @@ object Rules {
         )
 
     /**
-     * Whether a file found by looking through [folders], the names of all it is in, is a book. Ebooks and comics always
-     * are. PDFs and text files are in a folder named for books, unless their name says they are papers. The rest are
-     * letters, bills and the like, and belong in KueVault's Documents.
+     * Whether a file found by looking through [folders], the names of all it is in with the nearest first, is a book.
+     * Ebooks and comics always are. PDFs and text files are in a folder named for books, or in one of their own
+     * ([hasOwnFolder]), unless their name says they are papers. The rest are letters, bills and the like, and belong in
+     * KueVault's Documents. [forBooks]: the place looked through is itself kept for books. [beside]: the names of what
+     * else is known to lie in the nearest folder.
      */
-    fun isBook(name: String, folders: List<String>): Boolean =
-        when (kindOf(name)) {
+    fun isBook(
+        name: String,
+        folders: List<String>,
+        forBooks: Boolean = false,
+        beside: List<String> = emptyList(),
+        kind: String? = kindOf(name),
+    ): Boolean =
+        when (kind) {
             null -> false
             "epub",
             "cbz" -> true
-            else -> folders.any { bookFolder(it) } && !isPaper(name, folders)
+            else ->
+                !isPaper(name, folders) &&
+                    (folders.any { bookFolder(it) } || hasOwnFolder(name, folders, forBooks, beside))
         }
+
+    /**
+     * Whether the folder a file is in holds that one book: it is named as the book is, by author and title; or, where
+     * books are kept, by either, or it holds nothing else to read and has a picture for the cover.
+     */
+    private fun hasOwnFolder(name: String, folders: List<String>, forBooks: Boolean, beside: List<String>): Boolean {
+        val folder = folders.firstOrNull() ?: return false
+        val (own, its) =
+            listOf(titleOf(name), folder).map { n ->
+                bare(n).split(' ').filter { it.isNotEmpty() && !it.matches(YEAR) }.toSet()
+            }
+        val (few, many) = if (own.size < its.size) own to its else its to own
+        val same = few.sumOf { it.length } > 3 && many.containsAll(few)
+        if (same && (forBooks || few.size > 2 && " - " in name && " - " in folder)) return true
+        return forBooks && beside.any { isPicture(it) } && beside.count { kindOf(it) !in setOf(null, "txt") } <= 1
+    }
 
     /** A name that begins with a whole date, as letters and statements are filed; a magazine's may too. */
     private fun isPaper(name: String, folders: List<String>): Boolean =
@@ -198,10 +226,10 @@ object Rules {
 
     /**
      * Which picture in a book's folder is its cover; null when none is sure to be. [names]: every file in the folder.
-     * One named after the book is; and in a folder with only this book in it, one that says it is a cover, or, unless
-     * [sure] is wanted, the only picture there.
+     * One named after the book is; and in a folder with only this book in it, one that says it is a cover, or the only
+     * picture there.
      */
-    fun coverBeside(title: String, author: String, names: List<String>, sure: Boolean = false): String? {
+    fun coverBeside(title: String, author: String, names: List<String>): String? {
         val pictures = names.filter { isPicture(it) && !it.lowercase().substringBeforeLast('.').endsWith("back") }
         fun close(t: String) = bare(t).replace(" ", "")
         val own = (listOf(title, mainTitle(title)) + namesOf(title, author).map { it.first }).map(::close).toSet()
@@ -225,7 +253,7 @@ object Rules {
             ?.let {
                 return it
             }
-        return pictures.singleOrNull()?.takeIf { !sure }
+        return pictures.singleOrNull()
     }
 
     /** A title without what follows its colon, semicolon or bracket. */
@@ -261,8 +289,7 @@ object Rules {
 
     /** Whether two books go by the same name; one with no author given may be anyone's. */
     fun sameName(a: Book, b: Book): Boolean =
-        bare(a.title) == bare(b.title) &&
-            (a.author.isBlank() || b.author.isBlank() || bare(a.author) == bare(b.author))
+        bare(a.title) == bare(b.title) && (a.author.isBlank() || b.author.isBlank() || bare(a.author) == bare(b.author))
 
     /** The id of a Kindle book, made from its name. */
     fun kindleId(title: String, author: String): String =
@@ -313,7 +340,7 @@ object Shelf {
     private lateinit var app: Context
 
     /** Goes up when what counts as a book changes, for everything to be looked in again. */
-    private const val RULES = 2
+    private const val RULES = 3
 
     fun ready() = ::app.isInitialized
 
@@ -325,6 +352,15 @@ object Shelf {
         turns = p.getBoolean("turns", true)
         lookUp = p.getBoolean("lookUp", true)
         onlyBooks = p.getBoolean("onlyBooks", true)
+        leftOff =
+            runCatching {
+                gson.fromJson<Map<String, List<Book>>>(
+                    p.getString("leftOff", null),
+                    object : TypeToken<Map<String, List<Book>>>() {}.type,
+                )
+            }
+                .getOrNull()
+                .orEmpty()
         if (p.getInt("rules", 0) < RULES) p.edit().remove("looked").putInt("rules", RULES).apply()
         Covers.init(app)
         Audiobooks.init(app)
@@ -408,6 +444,31 @@ object Shelf {
         add(listOf(b))
     }
 
+    /** What the last look left off the shelf: PDFs and texts that aren't taken for books, by where they are. */
+    var leftOff by mutableStateOf<Map<String, List<Book>>>(emptyMap())
+        private set
+
+    private fun setLeftOff(where: String, files: List<Book>) {
+        leftOff = leftOff + (where to files.sortedBy { it.title.lowercase() }.take(MOST_LEFT))
+        saveLeftOff()
+    }
+
+    private fun saveLeftOff() = prefs().edit().putString("leftOff", gson.toJson(leftOff)).apply()
+
+    /** The most files left off that are told of for one place. */
+    private const val MOST_LEFT = 200
+
+    /** Puts [b], which was left off, on the shelf; later looks leave it there. */
+    fun putOn(b: Book) {
+        prefs().edit().putStringSet("wanted", wanted() + b.id).apply()
+        leftOff = leftOff.mapValues { (_, files) -> files.filter { it.id != b.id } }
+        saveLeftOff()
+        put(b)
+    }
+
+    /** The books put on by hand that a look would leave off. */
+    private fun wanted(): Set<String> = prefs().getStringSet("wanted", emptySet()).orEmpty()
+
     /** Takes books off the shelf that came from [account] or folder [from] and are no longer there. */
     fun keepOnly(account: String, from: String?, ids: Set<String>) {
         val gone = books.filter { it.account == account && (from == null || it.uri.startsWith(from)) && it.id !in ids }
@@ -484,9 +545,11 @@ object Shelf {
         .getOrDefault("A folder")
 
     /** Every book in a folder picked on the phone, inside folders too. Call off the main thread. */
-    fun scanFolder(tree: String): List<Book> {
+    fun scanFolder(tree: String): Drive.Found {
         val root = Uri.parse(tree)
         val out = ArrayList<Book>()
+        val left = ArrayList<Book>()
+        val wanted = wanted()
         // Answers whether there is something to listen to in the folder. [above]: its name and those it is in.
         fun walk(docId: String, above: List<String>): Boolean {
             if (above.size > 12) return false
@@ -520,9 +583,8 @@ object Shelf {
             for ((id, name) in inside) if (walk(id, above + name) && Rules.isPartFolder(name)) sound = true
             for ((id, name, size) in files) {
                 val kind = Rules.kindOf(name) ?: continue
-                if (onlyBooks && (!Rules.isBook(name, above) || Rules.isAbout(name, size, names, sound))) continue
                 val uri = DocumentsContract.buildDocumentUriUsingTree(root, id).toString()
-                out +=
+                val book =
                     Book(
                         "p:" + uri.hashCode().toUInt().toString(16) + ":" + name.hashCode().toUInt().toString(16),
                         Rules.titleOf(name),
@@ -531,12 +593,18 @@ object Shelf {
                         size = size,
                         added = System.currentTimeMillis(),
                     )
+                when {
+                    !onlyBooks || book.id in wanted -> out += book
+                    Rules.isAbout(name, size, names, sound) -> continue
+                    Rules.isBook(name, above.asReversed(), forBooks = true, beside = names) -> out += book
+                    else -> left += book
+                }
             }
             return here
         }
         runCatching { walk(DocumentsContract.getTreeDocumentId(root), folderName(tree).split('/')) }
             .onFailure { Report.note("folder couldn't be read: " + it.message) }
-        return out
+        return Drive.Found(out, left)
     }
 
     /**
@@ -748,14 +816,22 @@ object Shelf {
     // Google accounts
 
     /** Looks in every Google account added for books; [force] looks even if it did within six hours. */
-    suspend fun lookInDrive(force: Boolean = false) {
+    suspend fun lookInDrive(force: Boolean = false) = oneLook.withLock { look(force) }
+
+    private val oneLook = Mutex()
+
+    /** So that opening it again and again doesn't look each time. */
+    private const val BETWEEN_LOOKS = 10 * 60_000L
+
+    private suspend fun look(force: Boolean) {
         val last = prefs().getLong("looked", 0)
-        if (!force && System.currentTimeMillis() - last < 6 * 3600_000L) return
+        if (!force && System.currentTimeMillis() - last < BETWEEN_LOOKS) return
         for (who in Google.accounts()) {
             withContext(Dispatchers.Main) { doing = "Looking in $who" }
-            runCatching { Drive.findBooks(who, onlyBooks) }
-                .onSuccess { found ->
+            runCatching { Drive.findBooks(who, onlyBooks, wanted()) }
+                .onSuccess { (found, left) ->
                     withContext(Dispatchers.Main) {
+                        setLeftOff(who, left)
                         val new = add(found)
                         keepOnly(who, null, found.map { it.id }.toSet())
                         if (new > 0) told = (if (new == 1) "1 book" else "$new books") + " found in $who."
@@ -771,8 +847,9 @@ object Shelf {
                 }
         }
         for (tree in folders()) {
-            val found = withContext(Dispatchers.IO) { scanFolder(tree) }
+            val (found, left) = withContext(Dispatchers.IO) { scanFolder(tree) }
             withContext(Dispatchers.Main) {
+                setLeftOff(tree, left)
                 add(found)
                 keepOnly("", tree, found.map { it.id }.toSet())
             }

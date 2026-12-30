@@ -1,4 +1,4 @@
-// v2026.12.29.4
+// v2026.12.30
 package art.kquinn.kuebooks
 
 import android.content.Context
@@ -155,7 +155,7 @@ object Covers {
             when (b.kind) {
                 "epub" -> ebook(b)
                 "cbz" -> peek(b)?.use { z -> firstPicture(z.zip)?.let(::decoded) }
-                "pdf" -> beside(b, sure = true) ?: firstPage(b)
+                "pdf" -> beside(b) ?: firstPage(b)
                 Kindle.KIND -> byName(b.title, b.author, "")
                 else -> beside(b) ?: byName(b.title, b.author, "")
             }
@@ -186,10 +186,10 @@ object Covers {
     }
 
     /** The cover that lies in the same folder as the book, in its Drive or in a folder on this phone. */
-    private suspend fun beside(b: Book, sure: Boolean = false): Bitmap? {
+    private suspend fun beside(b: Book): Bitmap? {
         if (b.account.isNotEmpty()) {
             val files = Drive.beside(b.account, b.uri)
-            val name = Rules.coverBeside(b.title, b.author, files.map { it.name }, sure) ?: return null
+            val name = Rules.coverBeside(b.title, b.author, files.map { it.name }) ?: return null
             return decoded(Drive.bytes(b.account, files.first { it.name == name }.id))
         }
         val book = Uri.parse(b.uri)
@@ -208,7 +208,7 @@ object Covers {
                 null,
             )
             ?.use { c -> while (c.moveToNext()) files[c.getString(0).orEmpty()] = c.getString(1).orEmpty() }
-        val name = Rules.coverBeside(b.title, b.author, files.keys.toList(), sure) ?: return null
+        val name = Rules.coverBeside(b.title, b.author, files.keys.toList()) ?: return null
         val picture = DocumentsContract.buildDocumentUriUsingTree(book, files[name])
         return app.contentResolver.openInputStream(picture)?.use { it.readBytes() }?.let(::decoded)
     }

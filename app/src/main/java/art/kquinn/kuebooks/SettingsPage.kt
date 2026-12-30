@@ -1,4 +1,4 @@
-// v2026.12.29.4
+// v2026.12.30
 package art.kquinn.kuebooks
 
 import android.Manifest
@@ -174,7 +174,7 @@ object SettingsPage {
                         { flip("app|Where books come from") },
                     ) {
                         KueSettings.Note(
-                            "Your Google accounts and phone folders are looked in each time KueBooks opens, at most every six hours.",
+                            "Your Google accounts and phone folders are looked in each time KueBooks opens.",
                             look,
                         )
                         KueSettings.Toggle(

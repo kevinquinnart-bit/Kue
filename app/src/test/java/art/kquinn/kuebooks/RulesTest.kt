@@ -1,4 +1,4 @@
-// v2026.12.29.3
+// v2026.12.30
 package art.kquinn.kuebooks
 
 import org.junit.Assert.assertEquals
@@ -163,5 +163,51 @@ class RulesTest {
                 Drive.FileInfo("c", "Track 1", "audio/mpeg", 5, "stray"),
             )
         assertEquals(setOf("short", "beside", "above"), Drive.aboutIn(texts, all, lying))
+    }
+
+    @Test
+    fun booksInFoldersOfTheirOwn() {
+        fun kept(name: String, folder: String, forBooks: Boolean = false, vararg beside: String) =
+            Rules.isBook(name, listOf(folder, "Archive"), forBooks, beside.toList())
+        assertTrue("author and title", kept("Edouard Lanteri - Horse anatomy.pdf", "Edouard Lanteri - Horse anatomy"))
+        assertTrue("the same turned round", kept("Emma - Jane Austen - 1815.pdf", "Jane Austen - 1815 - Emma"))
+        assertFalse("a bill", kept("Council Tax.pdf", "Council Tax"))
+        assertTrue("where books are kept", kept("Emma.pdf", "Emma", forBooks = true))
+        assertFalse("loose among others", kept("Emma.pdf", "Letters", forBooks = true))
+        assertTrue("with its cover", kept("em-1815.pdf", "Austen", true, "em-1815.pdf", "front.jpg"))
+        assertFalse("one of many", kept("a1.pdf", "Austen", true, "a1.pdf", "b2.pdf", "front.jpg"))
+        assertFalse(
+            "a letter, wherever it is",
+            kept("2026-07-21 Response - Care.pdf", "2026-07-21 Response - Care", true, "logo.jpg"),
+        )
+    }
+
+    /** One book that is read and two that are heard, each in a folder of its own, with letters lying loose. */
+    @Test
+    fun aDriveOfThreeBooks() {
+        val folder = "application/vnd.google-apps.folder"
+        fun file(id: String, name: String, mime: String, size: Long, parent: String) =
+            Drive.FileInfo(id, name, mime, size, parent)
+        val all =
+            listOf(
+                file("a", "Geoff White - 2024 - Rinsed", folder, 0, "root"),
+                file("b", "Edouard Lanteri - horse anatomy", folder, 0, "root"),
+                file("c", "The Artist's Way - Julia Cameron", folder, 0, "root"),
+                file("a1", "Rinsed - Geoff White - 2024.txt", "text/plain", 9_000, "a"),
+                file("b1", "Edouard Lanteri - horse anatomy.pdf", "application/pdf", 90_000_000, "b"),
+                file("l1", "2026-07-21 Response.pdf", "application/pdf", 90_000, "root"),
+                file("l2", "Bill.pdf", "application/pdf", 90_000, "root"),
+            )
+        for (who in listOf("readerbooks@example.com", "reader@example.com")) {
+            val found = Drive.sorted(all, who, true, emptyList(), emptySet())
+            assertTrue(who, "g:b1" in found.books.map { it.id })
+            assertEquals(who, listOf("g:l1", "g:l2"), found.left.map { it.id })
+        }
+        val lying = listOf(file("a2", "Rinsed.mp3", "audio/mpeg", 5, "a"))
+        assertEquals(setOf("a1"), Drive.aboutIn(all.filter { it.id == "a1" }, all, lying))
+        assertEquals(
+            listOf("g:b1", "g:l2"),
+            Drive.sorted(all, "readerbooks@example.com", true, emptyList(), setOf("g:l2")).books.map { it.id } - "g:a1",
+        )
     }
 }

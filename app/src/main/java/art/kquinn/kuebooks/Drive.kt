@@ -1,4 +1,4 @@
-// v2026.12.29.4
+// v2026.12.30
 package art.kquinn.kuebooks
 
 import com.google.gson.JsonParser
@@ -50,7 +50,34 @@ object Drive {
      * are worked out from the folder list. Without [only], everything that can be read in a folder named for books or,
      * when the account is named for them, anywhere.
      */
-    fun booksIn(all: List<FileInfo>, account: String, only: Boolean = true): List<Book> {
+    fun booksIn(all: List<FileInfo>, account: String, only: Boolean = true): List<Book> =
+        sorted(all, account, only, emptyList(), emptySet()).books
+
+    /** What a look found: the [books], and the PDFs and texts [left] off as something else. */
+    data class Found(val books: List<Book>, val left: List<Book>)
+
+    /** Whether [account] is named for books, so kept for them. */
+    private fun forBooks(account: String) = Rules.bookFolder(account.substringBefore('@'))
+
+    /** What kind of book [f] is: by its name's ending, else by what the Drive takes it for. */
+    private fun kindOf(f: FileInfo): String? =
+        Rules.kindOf(f.name)
+            ?: when (f.mime) {
+                "application/pdf" -> "pdf"
+                "application/epub+zip" -> "epub"
+                else -> null
+            }
+
+    /**
+     * [lying]: what lies in the folders that were asked about. [wanted]: the ids of those to have whatever they are.
+     */
+    fun sorted(
+        all: List<FileInfo>,
+        account: String,
+        only: Boolean,
+        lying: List<FileInfo>,
+        wanted: Set<String>,
+    ): Found {
         val folders = all.filter { it.mime == FOLDER }.associateBy { it.id }
         fun above(f: FileInfo): List<String> {
             val names = ArrayList<String>()
@@ -63,24 +90,27 @@ object Drive {
             }
             return names
         }
-        val named = Rules.bookFolder(account.substringBefore('@'))
+        val named = forBooks(account)
+        val beside = lying.groupBy({ it.parent }, { it.name })
         fun counts(f: FileInfo): Boolean {
             val folders = above(f)
-            return Rules.isBook(f.name, folders) ||
-                (!only && Rules.kindOf(f.name) != null && (named || folders.any { Rules.bookFolder(it) }))
+            return "g:" + f.id in wanted ||
+                Rules.isBook(f.name, folders, named, beside[f.parent].orEmpty(), kindOf(f)) ||
+                (!only && (named || folders.any { Rules.bookFolder(it) }))
         }
-        return all.filter { it.mime != FOLDER && counts(it) }
-            .map { f ->
-                Book(
-                    "g:" + f.id,
-                    Rules.titleOf(f.name),
-                    kind = Rules.kindOf(f.name)!!,
-                    account = account,
-                    uri = f.id,
-                    size = f.size,
-                    added = System.currentTimeMillis(),
-                )
-            }
+        val (books, left) = all.filter { it.mime != FOLDER && kindOf(it) != null }.partition(::counts)
+        fun shelved(files: List<FileInfo>) = files.map { f ->
+            Book(
+                "g:" + f.id,
+                Rules.titleOf(f.name),
+                kind = kindOf(f)!!,
+                account = account,
+                uri = f.id,
+                size = f.size,
+                added = System.currentTimeMillis(),
+            )
+        }
+        return Found(shelved(books), shelved(left))
     }
 
     private const val QUERY =
@@ -88,27 +118,37 @@ object Drive {
             "name contains '.cbz' or name contains '.txt' or mimeType = 'application/epub+zip' or mimeType = 'application/pdf')"
 
     /**
-     * Every book in [account]'s Drive; with [only], without the text files that only tell of one. Off the main thread.
+     * Every book in [account]'s Drive; with [only], without papers and the text files that only tell of a book. Off the
+     * main thread.
      */
-    suspend fun findBooks(account: String, only: Boolean = true): List<Book> =
+    suspend fun findBooks(account: String, only: Boolean = true, wanted: Set<String> = emptySet()): Found =
         withContext(Dispatchers.IO) {
             val all = list(account, QUERY)
-            val found = booksIn(all, account, only)
-            if (!only) return@withContext found
-            val texts = found.filter { it.kind == "txt" }.map { it.uri }.toSet()
-            // What lies with a text is asked for only when its length doesn't tell.
-            val unsure =
-                foldersOf(
-                    all.filter { it.id in texts && it.size !in 1..Rules.FEW_PAGES && it.size <= Rules.ABOUT },
-                    all,
-                )
+            if (!only) return@withContext Found(booksIn(all, account, false), emptyList())
+            val texts = all.filter { kindOf(it) == "txt" }
+            // What lies with a file is asked for only when nothing else tells: a text by its length, a PDF by the names
+            // of its folders.
+            val besideTexts =
+                foldersOf(texts.filter { it.size !in 1..Rules.FEW_PAGES && it.size <= Rules.ABOUT }, all)
+                    .values
+                    .flatten()
+            val folders = all.filter { it.mime == FOLDER }.map { it.id }.toSet()
+            val besidePdfs =
+                if (!forBooks(account)) emptyList()
+                else {
+                    val had = booksIn(all, account).map { it.uri }.toSet()
+                    all.filter { kindOf(it) == "pdf" && it.id !in had }
+                        .mapNotNull { it.parent }
+                        .filter { it in folders }
+                }
             val lying =
-                unsure.values.flatten().distinct().chunked(FOLDERS_AT_ONCE).flatMap { some ->
+                (besideTexts + besidePdfs).distinct().take(MOST_ASKED).chunked(FOLDERS_AT_ONCE).flatMap { some ->
                     val inside = some.joinToString(" or ") { "'$it' in parents" }
                     list(account, "trashed = false and mimeType != '$FOLDER' and ($inside)")
                 }
-            val about = aboutIn(all.filter { it.id in texts }, all, lying)
-            found.filter { it.uri !in about }
+            val about = aboutIn(texts, all, lying).map { "g:$it" }.toSet() - wanted
+            val (books, left) = sorted(all, account, true, lying, wanted)
+            Found(books.filter { it.id !in about }, left.filter { it.id !in about })
         }
 
     /**
@@ -137,6 +177,9 @@ object Drive {
 
     /** How many folders one question to a Drive names. */
     private const val FOLDERS_AT_ONCE = 25
+
+    /** The most folders asked about in one look. */
+    private const val MOST_ASKED = 500
 
     /** Everything in [account]'s Drive that [question] asks for, page after page. */
     private suspend fun list(account: String, question: String): List<FileInfo> {
