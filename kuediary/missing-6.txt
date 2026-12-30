@@ -1,3 +1,0 @@
-  KueDiary
-* Your diary, closed
-  Tap or swipe to open

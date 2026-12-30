@@ -1,3 +1,15 @@
   KueDiary
-* Your diary, closed
-  Tap or swipe to open
+* Diary
+  Diary
+* Settings
+  Breathe in
+* Begin
+  Begin
+* Too much to carry alone?
+  Too much to carry alone?
+* Diary
+  Diary
+* Journal
+  Journal
+* Mindfulness
+  Mindfulness

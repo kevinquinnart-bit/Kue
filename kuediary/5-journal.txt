@@ -1,3 +1,20 @@
   KueDiary
-* Your diary, closed
-  Tap or swipe to open
+* Diary
+  Diary
+* Search the journal
+* Settings
+  30
+* Wednesday, December 2026
+  Wednesday
+  December 2026
+* Day before
+* Day after
+  What surprised you today?
+  What surprised you today?
+* Speak
+* Diary
+  Diary
+* Journal
+  Journal
+* Mindfulness
+  Mindfulness

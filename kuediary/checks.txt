@@ -1,12 +1,3 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:186: error: -[Checks.Checks testPages] : failed - step 1: no "Allow the calendar" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:186: error: -[Checks.Checks testPages] : failed - step 6: no "Add to the diary" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:186: error: -[Checks.Checks testPages] : failed - step 8: no "What's on" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:186: error: -[Checks.Checks testPages] : failed - step 8: no "What's on" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:186: error: -[Checks.Checks testPages] : failed - step 8: no "What's on" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:186: error: -[Checks.Checks testPages] : failed - step 8: no "a keyboard for Dentist" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:186: error: -[Checks.Checks testPages] : failed - step 9: no "Save" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:186: error: -[Checks.Checks testPages] : failed - step 12: no "Journal" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:186: error: -[Checks.Checks testPages] : failed - step 14: no "Daily" on the page
-Test Case '-[Checks.Checks testPages]' failed (312.245 seconds).
-** TEST EXECUTE FAILED **
+Test Case '-[Checks.Checks testPages]' passed (335.953 seconds).
+** TEST EXECUTE SUCCEEDED **
