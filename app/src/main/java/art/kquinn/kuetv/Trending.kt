@@ -1,4 +1,4 @@
-// v2026.12.27.5
+// v2026.12.30
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -355,7 +355,7 @@ object Launcher {
             ),
             TvSetting(
                 "Apps",
-                KueSettings.Icons.APP,
+                KueSettings.Icons.KUE,
                 "Installed apps, their storage and permissions",
                 listOf(way(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)),
             ),

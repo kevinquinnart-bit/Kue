@@ -1,4 +1,4 @@
-// v2026.12.27.2
+// v2026.12.30
 package art.kquinn.kuetv
 
 import android.graphics.Bitmap
@@ -162,6 +162,12 @@ internal fun KueLogo(size: Dp, modifier: Modifier = Modifier) {
 @Composable
 internal fun KueMark(size: Dp) {
     Image(drawn(R.drawable.kuetv_mark, size), contentDescription = null, modifier = Modifier.size(size))
+}
+
+/** Another Kue app's logo. */
+@Composable
+internal fun AppLogo(logo: Int, size: Dp) {
+    Image(drawn(logo, size), contentDescription = null, modifier = Modifier.size(size))
 }
 
 /** A picture drawn by the device itself, [tall] high, as wide as its shape asks. */

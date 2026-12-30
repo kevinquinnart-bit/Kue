@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.30
 package art.kquinn.kuetv
 
 import android.os.SystemClock
@@ -130,6 +130,8 @@ internal fun FocusRow(
     icon: Glyph? = null,
     /** A drawn Kue icon by its lines (KueSettings.Icons), for the settings groups and profile pictures. */
     drawn: String? = null,
+    /** A Kue app's logo in front of the words. */
+    logo: Int? = null,
     /** Settings, as in KueSounds and KueVault: the drawn icon sits in a rounded box of its own. */
     boxed: Boolean = false,
     /** An arrow at the end of the row: pointing right (false) for something that opens, down (true) when it is open. */
@@ -148,7 +150,7 @@ internal fun FocusRow(
     tag: String = "",
 ) {
     if (LocalSettingLines.current && look == Look.OTHER && leading == null) {
-        SettingLine(text, onClick, modifier, onFocus, onHold, below, drawn, icon, switch, value, arrow, bold)
+        SettingLine(text, onClick, modifier, onFocus, onHold, below, drawn, logo, icon, switch, value, arrow, bold)
         return
     }
     var focused by remember { mutableStateOf(false) }
@@ -158,7 +160,9 @@ internal fun FocusRow(
     val lines =
         drawn
             ?: mark?.lines
-            ?: if (LocalSettingIcons.current && icon == null && leading == null) SettingIcons.forLabel(words) else null
+            ?: if (LocalSettingIcons.current && icon == null && logo == null && leading == null)
+                SettingIcons.forLabel(words)
+            else null
     val phoneRow = LocalPhone.current
     val button = if (phoneRow) look else Look.ROW
     // A button or a setting shows all its words, on more lines where it needs them. A row in a long list on the TV
@@ -199,6 +203,7 @@ internal fun FocusRow(
             if (button == Look.MAIN) Arrangement.Center else Arrangement.spacedBy(if (narrow) 10.dp else 14.dp),
     ) {
         leading?.invoke()
+        if (logo != null) AppLogo(logo, if (phoneRow) 42.dp else 46.dp)
         if (icon != null)
             KueIcon(
                 icon,
@@ -330,6 +335,7 @@ private fun SettingLine(
     onHold: (() -> Unit)?,
     below: String?,
     drawn: String?,
+    logo: Int?,
     icon: Glyph?,
     switch: Boolean?,
     value: String?,
@@ -362,7 +368,8 @@ private fun SettingLine(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (icon != null) KueIcon(icon, sign, Modifier.size(22.dp))
+        if (logo != null) AppLogo(logo, 32.dp)
+        else if (icon != null) KueIcon(icon, sign, Modifier.size(22.dp))
         else if (lines != null) KueSettings.Icon(lines, 22.dp, sign, 2f, filled = drawn == null && mark?.filled == true)
         Column(Modifier.weight(1f)) {
             Text(

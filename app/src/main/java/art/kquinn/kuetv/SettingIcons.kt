@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.30
 package art.kquinn.kuetv
 
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -50,7 +50,8 @@ object SettingIcons {
             listOf("mirroring") to KueSettings.Icons.CAST,
             listOf("guide") to KueSettings.Icons.VIEW_LIST,
             listOf("tv's settings", "all settings") to KueSettings.Icons.GEAR,
-            listOf("apps", "player") to KueSettings.Icons.APP,
+            listOf("player") to KueSettings.Icons.VIDEO,
+            listOf("apps") to KueSettings.Icons.KUE,
             listOf("spare buttons", "remote") to TvSettingIcons.REMOTE,
             listOf("small tv") to TvSettingIcons.TV,
             listOf("outline") to KueSettings.Icons.BOX,

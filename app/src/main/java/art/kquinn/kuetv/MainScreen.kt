@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2026.12.30
 package art.kquinn.kuetv
 
 import android.content.Intent
@@ -2040,7 +2040,7 @@ internal fun MainScreen(
                                                                 )
                                                         },
                                                         look = Look.OTHER,
-                                                        drawn = KueSettings.Icons.APP,
+                                                        logo = app.logo,
                                                         boxed = true,
                                                         bold = true,
                                                         arrow = false,

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.30
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -21,32 +21,33 @@ import androidx.compose.ui.unit.Dp
 
 /** What KueTV shares with the other Kue apps: the icons drawn for all of them, and the list of the apps. */
 object KueSettings {
-    /** A Kue app: its name, its package and where it is downloaded from. */
-    data class KueApp(val name: String, val pkg: String, val download: String)
+    /** A Kue app: its name, its package, where it is downloaded from and its logo. */
+    data class KueApp(val name: String, val pkg: String, val download: String, val logo: Int)
 
     /** Every Kue app, in the order they all list them. Only the first three are any use on a TV. */
-    private val names =
+    private val apps =
         listOf(
-            "KueTV",
-            "KueSounds",
-            "KueVault",
-            "KuePhotos",
-            "KuePhone",
-            "KueHome",
-            "KueCar",
-            "KueBooks",
-            "KueMoney",
-            "KueHealth",
-            "KueTools",
-            "KueDiary",
-            "KueGo",
+            "KueTV" to R.drawable.kue_app_tv,
+            "KueSounds" to R.drawable.kue_app_sounds,
+            "KueVault" to R.drawable.kue_app_vault,
+            "KuePhotos" to R.drawable.kue_app_photos,
+            "KuePhone" to R.drawable.kue_app_phone,
+            "KueHome" to R.drawable.kue_app_home,
+            "KueCar" to R.drawable.kue_app_car,
+            "KueBooks" to R.drawable.kue_app_books,
+            "KueMoney" to R.drawable.kue_app_money,
+            "KueHealth" to R.drawable.kue_app_health,
+            "KueTools" to R.drawable.kue_app_tools,
+            "KueDiary" to R.drawable.kue_app_diary,
+            "KueGo" to R.drawable.kue_app_go,
         )
 
     /** The other Kue apps to offer here: all of them on a [phone], those that work on a TV on a TV. */
     fun others(phone: Boolean): List<KueApp> =
-        names.drop(1).take(if (phone) names.size else 2).map { name ->
+        apps.drop(1).take(if (phone) apps.size else 2).map { (name, logo) ->
             val id = name.lowercase()
-            KueApp(name, "art.kquinn.$id", "https://github.com/kevinquinnart-bit/Kue/releases/download/$id/$name.apk")
+            val download = "https://github.com/kevinquinnart-bit/Kue/releases/download/$id/$name.apk"
+            KueApp(name, "art.kquinn.$id", download, logo)
         }
 
     /**
@@ -55,7 +56,6 @@ object KueSettings {
      */
     object Icons {
         const val ACCOUNT = "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"
-        const val APP = "M5 4h14v16H5zM9.5 9v6M9.5 12l4-3M11 12l3 3"
         /** Look and feel: an artist's palette with four dabs of paint. */
         const val LOOK =
             "M12 3a9 9 0 0 0 0 18c1.2 0 2-.8 2-1.9 0-.5-.2-.9-.5-1.3-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z" +
