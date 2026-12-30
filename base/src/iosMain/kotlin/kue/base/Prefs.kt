@@ -15,7 +15,7 @@ internal class Prefs private constructor(private val file: File) : SharedPrefere
     init {
         val from = if (file.exists()) file else File(file.path + ".new")
         if (from.exists())
-            for (line in from.readText().split('\n')) {
+            for (line in housed(from.readText()).split('\n')) {
                 val p = line.split('\t')
                 if (p.size != 3) continue
                 val key = plain(p[1])

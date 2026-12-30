@@ -194,7 +194,7 @@ def quiet(text):
 
 def settings(app):
     """What apps/APP/app.py says about the app."""
-    said = dict(name=app, page=0xFF0E1626, light=False, skip=[], edits={}, saved=[], parts=[], plist={}, colour='#0E1626',
+    said = dict(name=app, page=0xFF0E1626, light=False, skip=[], edits={}, saved=[], unkept=[], parts=[], plist={}, colour='#0E1626',
                 activity='MainActivity', application=None, everywhere=[], keep=[], background=[], schemes=[], queries=[],
                 frameworks=[], libraries=[], entitlements={}, files=[], swift=[], packages=[], fetched={}, given=[],
                 cut=cut, drop=drop, without=without, instead=instead, gone=gone, re=re)
@@ -328,7 +328,10 @@ def unsaid(files, names):
         inside = code[m.end():closing(code, m.end() - 1)]
         for v in re.finditer(r'\bva[lr] \w+\s*:\s*([\w<>,?. ]+)', inside):
             out |= {w for w in re.findall(r'[A-Z]\w+', v.group(1)) if w in own and w not in names}
-    return out
+    # And those written or read as they are: one that isn't named closes the app as it is kept.
+    asked = re.findall(r'fromJson\([^;{}]{0,160}?\b(\w+)::class\.java', code) + re.findall(r'toJson\(\s*([A-Z]\w*)\(', code)
+    asked += [w for t in re.findall(r'TypeToken<([^()]*?)>\(', code) for w in re.findall(r'[A-Z]\w*', t)]
+    return out | {w for w in asked if w in own and w not in names}
 
 
 def pieces(text):
@@ -512,7 +515,7 @@ def main():
     if unknown:
         sys.exit(f'{app}: edits for files that are not there: {unknown}')
     files = {n: ported(t, app, said, n) for n, t in files.items()}
-    left = unsaid(files, said['saved'])
+    left = unsaid(files, said['saved']) - set(said['unkept'])
     if left:
         sys.exit(f'{app}: kept as JSON but not named in saved: {sorted(left)}')
     # The replacements for every app and then the app's own, whose files win.

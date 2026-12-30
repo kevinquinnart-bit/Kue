@@ -7,6 +7,8 @@ skip = ['HomeGuard', 'Vpn', 'VpnPage', 'Torrents', 'TorrentPart', 'Dlna', 'AutoS
         'TvHome', 'TvDebugging']
 given = ['DRIVE_CLIENT_ID', 'DRIVE_CLIENT_SECRET']
 saved = []
+# Lists as an older KueTV for Android kept them, which no iPhone has.
+unkept = ['Kept']
 plist = {
     'NSMicrophoneUsageDescription': 'To search by voice.',
     'NSSpeechRecognitionUsageDescription': 'To turn what you say into a search.',

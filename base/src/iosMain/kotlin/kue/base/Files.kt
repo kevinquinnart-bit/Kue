@@ -51,7 +51,7 @@ fun File.writeBytes(bytes: ByteArray) = outputStream().use { it.write(bytes) }
 
 fun File.appendBytes(bytes: ByteArray) = FileOutputStream(this, true).use { it.write(bytes) }
 
-fun File.readText(charset: Charset = Charsets.UTF_8): String = charset.decode(readBytes())
+fun File.readText(charset: Charset = Charsets.UTF_8): String = housed(charset.decode(readBytes()))
 
 fun File.writeText(text: String, charset: Charset = Charsets.UTF_8) = writeBytes(charset.encode(text))
 

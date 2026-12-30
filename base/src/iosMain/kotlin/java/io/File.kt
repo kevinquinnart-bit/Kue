@@ -11,6 +11,7 @@ import kotlinx.cinterop.pointed
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
+import kue.base.housed
 import platform.Foundation.NSDate
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileModificationDate
@@ -204,7 +205,7 @@ open class File(path: String) : Comparable<File> {
         const val pathSeparator = ":"
 
         private fun tidy(path: String): String {
-            var p = path
+            var p = housed(path)
             while ("//" in p) p = p.replace("//", "/")
             return if (p.length > 1) p.trimEnd('/').ifEmpty { "/" } else p
         }

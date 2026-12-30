@@ -7,7 +7,7 @@ background = ['''android.content.pm.PackageManager.known += mapOf(
             "com.amazon.kindle" to "kindle://",
             "com.audible.application" to "audible://",
         )''']
-saved = ['Book', 'Place', 'Mark', 'Spot', 'Light', 'Looks']
+saved = ['Book', 'Place', 'Mark', 'Spot', 'Light', 'Looks', 'Kept']
 frameworks = ['PDFKit', 'Vision', 'MediaPlayer']
 # Comics packed as RAR, 7z or tar are opened by the iPhone's own library for such files.
 libraries = ['archive']

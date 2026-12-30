@@ -177,6 +177,7 @@ jobs:
             rm -rf checks.xcresult
             xcodebuild -project "made/$APP/$NAME.xcodeproj" -scheme "$NAME" -destination "id=$UDID" \
               -derivedDataPath build -resultBundlePath checks.xcresult CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- test-without-building > checks.log 2>&1 || true
+            grep -oE "Timed out while[^:]*|.{60}busy for [0-9.]+s.*" checks.log | sort | uniq -c | sort -rn | head -5 || true
             grep -q "Test Case" checks.log && ! grep -qE "Timed out while|busy for [0-9.]+s" checks.log && break
           done
           kill $WATCH || true
