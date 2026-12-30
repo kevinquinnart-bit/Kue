@@ -1,0 +1,30 @@
+gut-search.xml 200 59558 0.657233 application/atom+xml; charset=UTF-8
+gut-top.xml 200 56445 0.450681 application/atom+xml; charset=UTF-8
+gut-top2.xml 200 56699 0.456089 application/atom+xml; charset=UTF-8
+gut-11.xml 200 11164 0.294671 application/atom+xml; charset=UTF-8
+gut-11.epub 200 189251 0.048202 application/epub+zip
+gut-11.jpg 200 21413 0.022572 image/jpeg
+gut-11.kf8 200 255536 0.045175 application/x-mobipocket-ebook
+gut-11.mobi 200 241000 0.041172 application/x-mobipocket-ebook
+gut-1342.kf8 200 1940532 0.073797 application/x-mobipocket-ebook
+gutendex.json 000 0 40.002394 
+gutendex.json failed 28
+se-new.xml 401 7714 0.287690 application/xhtml+xml; charset=utf-8
+se-all.xml 401 7701 0.219671 application/xhtml+xml; charset=utf-8
+se-search.html 200 19535 0.332936 application/xhtml+xml; charset=utf-8
+robots.txt 200 92 0.261533 text/plain
+total 2824
+-rw-r--r-- 1 runner runner  189251 Dec 30 05:52 gut-11.epub
+-rw-r--r-- 1 runner runner   21413 Dec 30 05:52 gut-11.jpg
+-rw-r--r-- 1 runner runner  255536 Dec 30 05:52 gut-11.kf8
+-rw-r--r-- 1 runner runner  241000 Dec 30 05:52 gut-11.mobi
+-rw-r--r-- 1 runner runner   11164 Dec 30 05:52 gut-11.xml
+-rw-r--r-- 1 runner runner 1940532 Dec 30 05:52 gut-1342.kf8
+-rw-r--r-- 1 runner runner   59558 Dec 30 05:52 gut-search.xml
+-rw-r--r-- 1 runner runner   56445 Dec 30 05:52 gut-top.xml
+-rw-r--r-- 1 runner runner   56699 Dec 30 05:52 gut-top2.xml
+-rw-r--r-- 1 runner runner     851 Dec 30 05:53 list.txt
+-rw-r--r-- 1 runner runner      92 Dec 30 05:53 robots.txt
+-rw-r--r-- 1 runner runner    7701 Dec 30 05:53 se-all.xml
+-rw-r--r-- 1 runner runner    7714 Dec 30 05:53 se-new.xml
+-rw-r--r-- 1 runner runner   19535 Dec 30 05:53 se-search.html
