@@ -1,0 +1,52 @@
+   50  Android 15
+   65  ok   no KueSounds: With KueSounds on this phone, its audiobooks are on this shelf too.
+   68  the KueSounds on the download now Performing Streamed Install
+Success
+   82  with that KueSounds: On this shelf too. Listen plays one in KueSounds, from where you left it.
+   99  ok   told of it once
+   99  seen on the way ['Emma', 'Gone from its Drive', 'Persuasion', 'The Time Machine']
+   99  ok   folders of papers are never on the shelf ['Emma', 'Gone from its Drive', 'Persuasion', 'The Time Machine']
+   99  KueSounds looked by itself: 30 Dec 10:18:54 books: not looked in: Google: your Drive
+30 Dec 10:18:54 books: 6 before the look, 5 after
+30 Dec 10:18:54 books: 0 audiobooks and 0 ebooks in the Drive
+   99  ok   gone from KueSounds as well, never opened
+  100  ok   the audiobooks are on the shelf ['The Time Machine', 'Emma', 'Persuasion']
+  100  ok   cover from KueSounds
+  100  ok   kept here ['f86a5582-1384-3f2c-a44c-06c8380bbcfd.jpg', 's_l_two.jpg']
+  100  cover from the web: https://covers.openlibrary.org/b/id/9009316-L.jpg
+  100  ok   none has none
+  105  ok   the red cover is the one shown (174, 29, 26)
+  107  ok   carry on, and how far ['Books', 'Carry on listening', 'Persuasion', 'Jane Austen', '55%', 'Add books', '3 audiobooks', 'All', 'Reading', 'Ebooks', 'Audiobooks', 'PDFs', 'Comics', 'Finished', 'By last read', 'Show covers', 'Persuasion', 'Jane Austen', 'Audiobook · 55% · KueSounds', 'Listen', 'The Time Machine', 'H. G. Wells', 'Audiobook · New · KueSounds', 'Listen', 'Emma', 'Jane Austen', 'Audiobook · Finished · KueSounds', 'Listen']
+  107  ok   counted
+  107  ok   one finished
+  113  ok   shown by themselves
+  118  ok   and not among the PDFs
+  121  ok   refused: the shell Error while accessing provider:art.kquinn.kuesounds.books java.lang.SecurityException: Kue apps only 	at android.os.Parc
+  122  ok   refused: root Error while accessing provider:art.kquinn.kuesounds.books java.lang.SecurityException: Kue apps only 	at android.os.Parc
+  123  ok   its covers too Error while accessing provider:art.kquinn.kuesounds.books
+java.lang.SecurityException: Kue apps only
+  133  ok   KueSounds opened art.kquinn.kuesounds
+  139  ok   plays from where it was left (True, 60.622, 'Chapter 2, Persuasion, Jane Austen')
+  159  two steps back: art.kquinn.kuebooks
+  168  ok   pressed again while it plays: it plays on 75 (True, 89.327, 'Chapter 2, Persuasion, Jane Austen')
+  179  ok   another, from its beginning, from cold (True, 1.224, 'The Time Machine, Audiobook, H. G. Wells')
+  191  ok   from the recent apps it does not start by itself (False, 0.0, '') art.kquinn.kuesounds
+  199  ok   one that has gone ['Books. Pull down to go back', 'Books', '3 audiobooks · 2 to read', 'The Time Machine', 'H. G. Wells · 10 min', 'From On this phone', 'Persuasion', 'Jane Austen · 20 min', 'From Google: your Drive', 'My bookmarks', 'None yet', 'Finished']
+  206  ok   back on the shelf
+  212  ok   its words on one line {'text': 'Remove', 'b': [611, 1740, 770, 1796], 'click': False, 'pkg': 'art.kquinn.kuebooks'}
+  216  ok   taken off ['The Time Machine', 'Persuasion']
+  223  ok   and stays off ['The Time Machine', 'Persuasion']
+  237  ok   switch off: none []
+  241  ok   on again: all of them ['The Time Machine', 'Emma', 'Persuasion']
+  241  KueBooks report 30 Dec 10:18:29  audiobooks: Kue apps only
+  241  KueSounds notes 30 Dec 10:20:06 books: ebooks couldn't be read: signed out
+30 Dec 10:20:06 books: not looked in: Google: your Drive
+30 Dec 10:20:06 books: 5 before the look, 5 after
+30 Dec 10:20:06 books: 0 audiobooks and 0 ebooks in the Drive
+30 Dec 10:20:19 books: ebooks couldn't be read: signed out
+30 Dec 10:20:19 books: not looked in: Google: your Drive
+30 Dec 10:20:19 books: 5 before the look, 5 after
+30 Dec 10:20:19 books: 0 audiobooks and 0 ebooks in the Drive
+  242  ok   kuebooks did not fall over
+  243  ok   kuesounds did not fall over
+  243  === BAD 0
