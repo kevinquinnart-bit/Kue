@@ -2,12 +2,13 @@
 * Books
   Books
 * Settings
-* Carry on reading, low-water, 33%
+* Carry on reading, Low water, café edition, Kue Tests, 0%
   Carry on reading
-  low-water
-  33%
-* 3 min today
-  3 min today
+  Low water, café edition
+  Kue Tests
+  0%
+* 5 min today
+  5 min today
 * Add books
   Add books
   4 books
@@ -26,13 +27,13 @@
 * By last read
   By last read
 * Show covers
-* Low Water & Other Tests, Kue Tests, Ebook · 100% · on this phone
-  Low Water & Other Tests
-  Kue Tests
-  Ebook · 100% · on this phone
-* More for Low Water & Other Tests
-* Low water, café edition, Kue Tests, Ebook · New · on this phone
+* Low water, café edition, Kue Tests, Ebook · 0% · on this phone
   Low water, café edition
   Kue Tests
-  Ebook · New · on this phone
+  Ebook · 0% · on this phone
 * More for Low water, café edition
+* Low Water & Other Tests, Kue Tests, Ebook · 0% · on this phone
+  Low Water & Other Tests
+  Kue Tests
+  Ebook · 0% · on this phone
+* More for Low Water & Other Tests

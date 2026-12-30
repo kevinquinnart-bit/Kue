@@ -1,2 +1,11 @@
   KueBooks
-  This book couldn't be opened. It may have been moved or deleted.
+  1 min left in this chapter
+  15%
+* Back a sentence
+* Pause
+* On a sentence
+* 1×
+  1×
+* Sleep timer
+* Choose a voice
+* Stop reading aloud

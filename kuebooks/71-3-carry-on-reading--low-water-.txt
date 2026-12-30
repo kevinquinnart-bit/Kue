@@ -1,15 +1,14 @@
   KueBooks
-  Page 2
-  low-water
-  Page 2 of 3
-* Highlights and bookmarks
+  Low water, café edition
+  The café
+* Contents, highlights and bookmarks
 * Find in this book
 * How the page looks
 * Read aloud
 * Bookmark this page
-  Page 2
+  The café, 0%
 * Back a chapter
-  Page 2 of 3
-  Place in the book, Page 2
+  Under a minute left in this chapter
+  Place in the book, The café, 0%
 * On a chapter
-  67%
+  0%
