@@ -18,7 +18,7 @@ Went through its pages. Builds for a real iPhone.
 
 Went through its pages. Builds for a real iPhone.
 
-<img src="kuephone/1-hello.png" width="24%" alt="KuePhone"> <img src="kuephone/5-home.png" width="24%" alt="KuePhone"> <img src="kuephone/9-keypad.png" width="24%" alt="KuePhone"> <img src="kuephone/29-5-sunday-27-december--nothing-.png" width="24%" alt="KuePhone">
+<img src="kuephone/light.png" width="24%" alt="KuePhone"> <img src="kuephone/4-done.png" width="24%" alt="KuePhone"> <img src="kuephone/8-phone.png" width="24%" alt="KuePhone"> <img src="kuephone/29-4-saturday-2-january--nothing-.png" width="24%" alt="KuePhone">
 
 ## [KuePhotos](kuephotos)
 
