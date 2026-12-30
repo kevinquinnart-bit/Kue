@@ -1,0 +1,53 @@
+   50  Android 15
+   50  screen 1080 2400 WebView Current WebView Update Service state
+   50  draws with ['skiagl']
+   76  BAD  covers without opening 9 of 15 ['f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_kindle-new.jpg', 'f_kindle-old.jpg', 'f_pdf.jpg', 'f_russian.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   79  parts ['kinds'] ['chapters.txt', 'comic-7z.cb7', 'comic-rar5.cbr', 'comic-tar.cbt', 'comic.cbz', 'g11.epub', 'g98.epub', 'kindle-new.azw3', 'kindle-old.mobi', 'page.html', 'pdf.pdf', 'russian.fb2', 'word.docx', 'words-pdf.pdf', 'words.txt']
+  105  ok   azw3 opened in 76 parts ['Under a minute left in this chapter', '0%', 'Pride and Prejudice', 'Part 1', 'Contents, highlights and bookmarks']
+  105  ok   azw3 is read
+  112  ok   azw3 its pages turn (2, 0.0)
+  127  ok   azw3 its contents lead there (5, 0.0) (7, 0.0)
+  127  azw3 named Pride and Prejudice by Jane Austen cover - 1 u0_a209 u0_a209 213462 2026-12-30 06:25 f_kindle-new.jpg
+  144  BAD  mobi opened in None parts ['Under a minute left in this chapter', '0%', "Alice's Adventures in Wonderland", 'Part 1', 'Contents, highlights and bookmarks']
+  144  ok   mobi is read
+  151  BAD  mobi its pages turn (0, 0)
+  163  BAD  mobi its contents lead there (0, 0) (0, 0)
+  164  mobi named Alice's Adventures in Wonderland by Lewis Carroll cover - 1 u0_a209 u0_a209  84792 2026-12-30 06:25 f_kindle-old.jpg
+  193  ok   fb2 opened in 3 parts ['Under a minute left in this chapter', '0%', 'The Steppe', 'One', 'Contents, highlights and bookmarks']
+  193  ok   fb2 is read
+  199  ok   fb2 its pages turn (1, 1.0)
+  212  ok   fb2 its contents lead there (1, 1.0) (1, 0.0)
+  225  ok   fb2 words are found ['24 places']
+  229  fb2 named The Steppe by Anton Chekhov cover ---- 1 u0_a209 u0_a209   6255 2026-12-30 06:25 f_russian.jpg
+  262  ok   docx opened in 3 parts ['Under a minute left in this chapter', '0%', 'The report', 'A report', 'Contents, highlights and bookmarks']
+  262  ok   docx is read
+  269  ok   docx its pages turn (1, 0.6667)
+  281  ok   docx its contents lead there (1, 0.6667) (2, 0.0)
+  292  ok   docx words are found ['72 places']
+  296  docx named The report by Maeve cover ------ 1 u0_a209 u0_a209  28114 2026-12-30 06:25 f_words.jpg
+  329  ok   html opened in 1 parts ['Under a minute left in this chapter', '0%', 'A web page', 'Saved from the web', 'Contents, highlights and bookmarks']
+  329  ok   html is read
+  336  ok   html its pages turn (0, 1.0)
+  350  BAD  html words are found []
+  354  html named A web page by  cover 
+  377  ok   txt opened in 4 parts ['Under a minute left in this chapter', '0%', 'chapters', 'Chapter 1', 'Contents, highlights and bookmarks']
+  377  ok   txt is read
+  384  ok   txt its pages turn (1, 1.0)
+  396  ok   txt its contents lead there (1, 1.0) (2, 0.0)
+  407  ok   txt words are found ['192 places']
+  411  txt named chapters by  cover 
+  432  ok   cbr opened, five pages {'at': 1798612293182, 'done': False, 'far': 0.0, 'frac': 0.0, 'part': 0, 'parts': 5}
+  437  ok   cbr turns (2, 0.0)
+  462  ok   cb7 opened, five pages {'at': 1798612322809, 'done': False, 'far': 0.0, 'frac': 0.0, 'part': 0, 'parts': 5}
+  466  ok   cb7 turns (2, 0.0)
+  491  ok   cbt opened, five pages {'at': 1798612352177, 'done': False, 'far': 0.0, 'frac': 0.0, 'part': 0, 'parts': 5}
+  495  ok   cbt turns (2, 0.0)
+  557  random touches ## Network stats: elapsed time=45782ms (0ms mobile, 0ms wifi, 45782ms not connected) | // Monkey finished
+  559  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  561  ok   nothing fell over
+  561  === BAD 5
+  561    - covers without opening 9 of 15 ['f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_kindle-new.jpg', 'f_kindle-old.jpg', 'f_pdf.jpg', 'f_russian.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+  561    - mobi opened in None parts ['Under a minute left in this chapter', '0%', "Alice's Adventures in Wonderland", 'Part 1', 'Contents, highlights and bookmarks']
+  561    - mobi its pages turn (0, 0)
+  561    - mobi its contents lead there (0, 0) (0, 0)
+  561    - html words are found []
