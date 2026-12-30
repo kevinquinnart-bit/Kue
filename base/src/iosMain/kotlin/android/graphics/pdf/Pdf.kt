@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package android.graphics.pdf
 
 import android.graphics.Bitmap
@@ -6,6 +6,7 @@ import android.graphics.Matrix
 import android.graphics.Rect
 import android.os.ParcelFileDescriptor
 import java.io.Closeable
+import java.io.File
 import java.io.IOException
 import java.lang.SecurityException
 import kotlin.math.PI
@@ -60,14 +61,17 @@ class PdfRenderer(from: ParcelFileDescriptor) : Closeable {
 
     val pageCount: Int = CGPDFDocumentGetNumberOfPages(doc).toInt()
 
-    fun openPage(at: Int): Page = Page(doc, at)
+    private val file = from.file
+
+    fun openPage(at: Int): Page = Page(doc, at, file)
 
     override fun close() {
         doc?.let { CGPDFDocumentRelease(it) }
         doc = null
     }
 
-    class Page internal constructor(doc: CGPDFDocumentRef?, val index: Int) : Closeable {
+    /** One page of [file]. */
+    class Page internal constructor(doc: CGPDFDocumentRef?, val index: Int, val file: File) : Closeable {
         private val page = CGPDFDocumentGetPage(doc, (index + 1).convert())
         private val turn = ((CGPDFPageGetRotationAngle(page) % 360) + 360) % 360
         private val box = CGPDFPageGetBoxRect(page, kCGPDFCropBox)

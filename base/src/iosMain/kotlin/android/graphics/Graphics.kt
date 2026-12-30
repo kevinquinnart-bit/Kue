@@ -553,6 +553,23 @@ data class Rect(var left: Int = 0, var top: Int = 0, var right: Int = 0, var bot
 }
 
 data class RectF(var left: Float = 0f, var top: Float = 0f, var right: Float = 0f, var bottom: Float = 0f) {
+    constructor(of: RectF) : this(of.left, of.top, of.right, of.bottom)
+
+    val isEmpty: Boolean
+        get() = left >= right || top >= bottom
+
+    fun contains(x: Float, y: Float): Boolean = !isEmpty && x >= left && x < right && y >= top && y < bottom
+
+    /** Made large enough to hold [other] too. */
+    fun union(other: RectF) {
+        if (other.isEmpty) return
+        val none = isEmpty
+        left = if (none) other.left else minOf(left, other.left)
+        top = if (none) other.top else minOf(top, other.top)
+        right = if (none) other.right else maxOf(right, other.right)
+        bottom = if (none) other.bottom else maxOf(bottom, other.bottom)
+    }
+
     fun centerX(): Float = (left + right) / 2
 
     fun centerY(): Float = (top + bottom) / 2

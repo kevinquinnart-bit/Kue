@@ -11,6 +11,7 @@ class KeyEvent(val action: Int = ACTION_DOWN, val keyCode: Int = 0, val repeatCo
     val eventTime: Long = nowMillis()
     val downTime: Long = eventTime
     val isCanceled = false
+    val isShiftPressed = false
 
     companion object {
         const val ACTION_DOWN = 0
@@ -26,9 +27,12 @@ class KeyEvent(val action: Int = ACTION_DOWN, val keyCode: Int = 0, val repeatCo
         const val KEYCODE_DPAD_CENTER = 23
         const val KEYCODE_VOLUME_UP = 24
         const val KEYCODE_VOLUME_DOWN = 25
+        const val KEYCODE_SPACE = 62
         const val KEYCODE_ENTER = 66
         const val KEYCODE_MENU = 82
         const val KEYCODE_MEDIA_PLAY_PAUSE = 85
+        const val KEYCODE_PAGE_UP = 92
+        const val KEYCODE_PAGE_DOWN = 93
         const val KEYCODE_NUMPAD_0 = 144
         const val KEYCODE_NUMPAD_9 = 153
         const val KEYCODE_GUIDE = 172

@@ -1,11 +1,13 @@
-// v2026.12.25
+// v2026.12.30
 package android.speech.tts
 
 import android.content.Context
 import android.os.Bundle
 import android.os.Handler
 import java.util.Locale
+import kotlinx.cinterop.CValue
 import kotlinx.cinterop.ObjCSignatureOverride
+import kotlinx.cinterop.useContents
 import kue.base.Phone
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
@@ -16,6 +18,7 @@ import platform.AVFAudio.AVSpeechSynthesizer
 import platform.AVFAudio.AVSpeechSynthesizerDelegateProtocol
 import platform.AVFAudio.AVSpeechUtterance
 import platform.AVFAudio.setActive
+import platform.Foundation.NSRange
 import platform.darwin.NSObject
 
 abstract class UtteranceProgressListener {
@@ -33,14 +36,19 @@ abstract class UtteranceProgressListener {
 }
 
 class Voice internal constructor(internal val of: AVSpeechSynthesisVoice) {
+    /** Its own, as nothing else is called. */
     val name: String
+        get() = of.identifier
+
+    /** What an iPhone calls it on the screen: "Daniel", "Serena (Premium)". */
+    val called: String
         get() = of.name
 
     val locale: Locale
         get() = Locale.forLanguageTag(of.language)
 
     val quality: Int
-        get() = if (of.quality == AVSpeechSynthesisVoiceQualityEnhanced) QUALITY_VERY_HIGH else QUALITY_NORMAL
+        get() = if (of.quality >= AVSpeechSynthesisVoiceQualityEnhanced) QUALITY_VERY_HIGH else QUALITY_NORMAL
 
     val isNetworkConnectionRequired: Boolean
         get() = false
@@ -81,7 +89,15 @@ class TextToSpeech(context: Context, private val ready: OnInitListener) {
 
     val voices: Set<Voice>
         get() =
-            AVSpeechSynthesisVoice.speechVoices().filterIsInstance<AVSpeechSynthesisVoice>().map { Voice(it) }.toSet()
+            AVSpeechSynthesisVoice.speechVoices()
+                .filterIsInstance<AVSpeechSynthesisVoice>()
+                .filter { v -> TOYS.none { v.identifier.startsWith(it) } }
+                .map { Voice(it) }
+                .toSet()
+
+    /** The one it reads with when none is chosen. */
+    val defaultVoice: Voice?
+        get() = AVSpeechSynthesisVoice.voiceWithLanguage(tongue)?.let { Voice(it) }
 
     val isSpeaking: Boolean
         get() = mouth.speaking
@@ -127,7 +143,7 @@ class TextToSpeech(context: Context, private val ready: OnInitListener) {
             val u = AVSpeechUtterance.speechUtteranceWithString(words.toString())
             u.voice = voice?.of ?: AVSpeechSynthesisVoice.voiceWithLanguage(tongue)
             // Half is an ordinary pace here, and what is over it runs away much faster.
-            u.rate = if (rate <= 1f) 0.5f * rate else (0.5f + (rate - 1f) * 0.13f).coerceAtMost(0.75f)
+            u.rate = if (rate <= 1f) 0.5f * rate else (0.5f + (rate - 1f) * 0.13f).coerceAtMost(0.85f)
             u.pitchMultiplier = pitch.coerceIn(0.5f, 2f)
             names[u] = name
             mouth.speakUtterance(u)
@@ -162,11 +178,32 @@ class TextToSpeech(context: Context, private val ready: OnInitListener) {
             val name = names.remove(didFinishSpeechUtterance)
             told?.onDone(name)
         }
+
+        override fun speechSynthesizer(
+            synthesizer: AVSpeechSynthesizer,
+            willSpeakRangeOfSpeechString: CValue<NSRange>,
+            utterance: AVSpeechUtterance,
+        ) {
+            if (utterance !in names) return
+            willSpeakRangeOfSpeechString.useContents {
+                told?.onRangeStart(names[utterance], location.toInt(), (location + length).toInt(), 0)
+            }
+        }
+    }
+
+    object Engine {
+        const val KEY_FEATURE_NOT_INSTALLED = "notInstalled"
     }
 
     companion object {
+        /** Bells, whispers and robots, and the small voices of the screen reader: none to read a book with. */
+        private val TOYS = listOf("com.apple.speech.synthesis.voice.", "com.apple.eloquence.")
+
         const val SUCCESS = 0
         const val ERROR = -1
+        const val ERROR_NETWORK = -6
+        const val ERROR_NETWORK_TIMEOUT = -7
+        const val ERROR_NOT_INSTALLED_YET = -9
         const val QUEUE_FLUSH = 0
         const val QUEUE_ADD = 1
         const val LANG_AVAILABLE = 0

@@ -237,6 +237,8 @@ object Character {
             charArrayOf((0xD800 + (c shr 10)).toChar(), (0xDC00 + (c and 0x3FF)).toChar())
         }
 
+    fun isValidCodePoint(code: Int): Boolean = code in 0..0x10FFFF
+
     fun charCount(code: Int): Int = if (code >= 0x10000) 2 else 1
 
     const val MIN_HIGH_SURROGATE = '\uD800'

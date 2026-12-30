@@ -6,6 +6,9 @@ final class Checks: XCTestCase {
     private struct Step: Decodable {
         var tap: String?
         var hold: String?
+        /// A spot on the screen, "0.5 0.4" being half way over and a little above the middle: tapped, or held.
+        var touch: String?
+        var press: String?
         var type: String?
         var into: String?
         var swipe: String?
@@ -172,6 +175,11 @@ final class Checks: XCTestCase {
         }
     }
 
+    private func spot(_ at: String) -> XCUICoordinate {
+        let n = at.split(separator: " ").compactMap { Double($0) }
+        return app.coordinate(withNormalizedOffset: CGVector(dx: n[0], dy: n[1]))
+    }
+
     private func goBack() {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
         from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
@@ -191,6 +199,14 @@ final class Checks: XCTestCase {
         }
         if let name = s.hold {
             if let e = find(name) { e.press(forDuration: 0.9) } else { missing(name) }
+            usleep(900_000)
+        }
+        if let at = s.touch {
+            spot(at).tap()
+            usleep(900_000)
+        }
+        if let at = s.press {
+            spot(at).press(forDuration: 1.2)
             usleep(900_000)
         }
         if let text = s.type {

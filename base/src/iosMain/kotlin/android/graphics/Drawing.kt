@@ -8,6 +8,8 @@ import androidx.compose.ui.graphics.asSkiaPath
 import androidx.compose.ui.graphics.nativeCanvas as skiaCanvas
 import org.jetbrains.skia.BlendMode
 import org.jetbrains.skia.Canvas as SkiaCanvas
+import org.jetbrains.skia.ColorFilter
+import org.jetbrains.skia.ColorMatrix as SkiaColours
 import org.jetbrains.skia.FilterMipmap
 import org.jetbrains.skia.FilterMode
 import org.jetbrains.skia.FilterTileMode
@@ -201,6 +203,12 @@ class Paint(flags: Int = 0) {
             skia.shader = to?.skia
         }
 
+    var colorFilter: ColorMatrixColorFilter? = null
+        set(to) {
+            field = to
+            skia.colorFilter = to?.skia
+        }
+
     init {
         skia.isAntiAlias = isAntiAlias
         skia.color = color
@@ -210,6 +218,17 @@ class Paint(flags: Int = 0) {
         const val ANTI_ALIAS_FLAG = 1
         const val FILTER_BITMAP_FLAG = 2
     }
+}
+
+/** How each colour is made of the red, green, blue and alpha there were: four rows of five numbers. */
+class ColorMatrix(internal val rows: FloatArray)
+
+class ColorMatrixColorFilter(of: ColorMatrix) {
+    // Android adds a row's last number in steps of 255, Skia as a part of one.
+    internal val skia =
+        ColorFilter.makeMatrix(
+            SkiaColours(*FloatArray(20) { if (it % 5 == 4) of.rows[it] / 255f else of.rows[it] })
+        )
 }
 
 /** A line drawn point by point, open or closed. */

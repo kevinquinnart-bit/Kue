@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package android.media
 
 import android.content.Context
@@ -182,6 +182,8 @@ class AudioManager {
     }
 
     companion object {
+        /** Never told of here: a reader or player listens for headphones pulled out itself. */
+        const val ACTION_AUDIO_BECOMING_NOISY = "android.media.AUDIO_BECOMING_NOISY"
         private const val STEPS = 16
         const val STREAM_VOICE_CALL = 0
         const val STREAM_SYSTEM = 1

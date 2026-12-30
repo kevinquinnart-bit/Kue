@@ -10,6 +10,7 @@ import android.view.View
 import com.google.gson.JsonPrimitive
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
+import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.cValue
 import kotlinx.cinterop.useContents
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -127,7 +128,7 @@ class WebSettings internal constructor() {
 open class WebView(context: Context) : View(context) {
     private val door = Door()
     private val way = WKWebViewConfiguration()
-    private val web: WKWebView
+    private val web: Page
     private val ears = Ears()
     val settings = WebSettings()
     var webViewClient = WebViewClient()
@@ -288,6 +289,13 @@ open class WebView(context: Context) : View(context) {
             web.scrollView.showsVerticalScrollIndicator = on
         }
 
+    /** Words picked out bring up no menu of the phone's: the page has its own. */
+    var quiet: Boolean
+        get() = web.quiet
+        set(on) {
+            web.quiet = on
+        }
+
     /** Whether a finger scrolls it. */
     var scrolls: Boolean
         get() = web.scrollView.scrollEnabled
@@ -316,6 +324,10 @@ open class WebView(context: Context) : View(context) {
     private class Page(way: WKWebViewConfiguration, private val laid: (Int, Int) -> Unit) :
         WKWebView(cValue<platform.CoreGraphics.CGRect>(), way) {
         private var last = 0 to 0
+        var quiet = false
+
+        override fun canPerformAction(action: COpaquePointer?, withSender: Any?): Boolean =
+            !quiet && super.canPerformAction(action, withSender)
 
         override fun layoutSubviews() {
             super.layoutSubviews()

@@ -12,8 +12,9 @@ own branch as it is built, so a change to the app reaches both phones.
 - `port/port.py`: readies one app's code. `python3 port/port.py kuecar ../KueCar` puts it in `made/kuecar`.
 - `ios/`: the few lines of Swift every app opens with, and its checks on a simulated iPhone.
 - `.github/workflows/check.yml` builds the code; `iphone.yml` builds the apps on a Mac and runs them.
-- `tests/`: a channel list and a book of our own, for those checks.
+- `tests/`: a channel list and a book of our own, as an ebook and as a PDF, for those checks.
 
 Left out on an iPhone, as Apple lets no app do it: reading other apps' notices and messages, recording calls, other apps'
-widgets, working Audible or Spotify from KueSounds, KueSounds' audiobooks on KueBooks' shelf, and KueTV's tools for a TV.
+widgets, working Audible or Spotify from KueSounds, KueSounds' audiobooks on KueBooks' shelf, turning
+KueBooks' pages with the volume buttons, and KueTV's tools for a TV.
 New versions come by the App Store, so the apps have no updater there.
