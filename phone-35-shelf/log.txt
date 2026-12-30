@@ -1,0 +1,20 @@
+   49  Android 15
+   50  screen 1080 2400 WebView Current WebView Update Service state
+   50  draws with ['skiagl']
+   79  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   82  parts ['shelf'] ['arabic.epub', 'comic.cbz', 'g11.epub', 'g98.epub', 'manga.epub', 'pdf.pdf', 'words-pdf.pdf', 'words.txt']
+   94  ok   the time read and the days in a row ['12 min today · 4 days in a row']
+  105  ok   a goal ['12 of 20 min today · 4 days in a row']
+  117  ok   sorted by title
+  121  order ["Alice's Adventures in Wonderland", 'comic', 'Dracula - Bram Stoker - 1897', 'Le Vrai Régime anti-cancer', 'pdf', 'A Tale of Two Cities', 'words-pdf']
+  128  ok   covers side by side
+  146  ok   a cover held brings what can be done with it ['Lewis Carroll', 'comic', 'Dracula - Bram Stoker - 1897', "Alice's Adventures in Wonderland", 'Mark finished', 'Collections', 'Remove', 'Le Vrai Régime anti-cancer', 'Pr David Khayat', 'pdf', 'A Tale of Two Cities', 'Charles Dickens']
+  162  ok   a collection is made {'Holiday': ['f:g11']}
+  190  in it ["Alice's Adventures in Wonderland"]
+  194  ok   and taken away {}
+  208  ok   kept for next time
+  220  ok   a book opens from the sorted shelf
+  277  random touches ## Network stats: elapsed time=47641ms (0ms mobile, 0ms wifi, 47641ms not connected) | // Monkey finished
+  278  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  281  ok   nothing fell over
+  281  === BAD 0

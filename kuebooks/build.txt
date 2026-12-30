@@ -1,0 +1,61 @@
+> Task :app:mergePlayReleaseStartupProfile
+> Task :app:mergePlayReleaseJniLibFolders
+> Task :app:writePlayReleaseAppMetadata
+> Task :app:mergePlayReleaseNativeLibs
+> Task :app:collectPlayReleaseDependencies
+> Task :app:configurePlayReleaseDependencies
+
+> Task :app:stripPlayReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libarchive-jni.so. Run with --info option to learn more.
+
+> Task :app:parsePlayReleaseIntegrityConfig
+> Task :app:extractPlayReleaseNativeSymbolTables
+> Task :app:validateSigningPlayRelease
+> Task :app:processPlayReleaseResources
+> Task :app:compilePlayReleaseKotlin
+> Task :app:compilePlayReleaseJavaWithJavac
+> Task :app:mergePlayReleaseGeneratedProguardFiles
+> Task :app:processPlayReleaseJavaRes
+> Task :app:generatePlayReleaseLintVitalReportModel
+> Task :app:mergePlayReleaseJavaResource
+> Task :app:expandPlayReleaseArtProfileWildcards
+> Task :app:producePlayReleaseComposeMapping
+> Task :app:reportPlayReleaseComposeMappingErrors
+> Task :app:lintVitalAnalyzePlayRelease
+> Task :app:minifyPlayReleaseWithR8
+> Task :app:lintVitalReportPlayRelease
+> Task :app:lintVitalPlayRelease
+> Task :app:buildPlayReleasePreBundle
+> Task :app:mergePlayReleaseComposeMapping
+> Task :app:compilePlayReleaseArtProfile
+> Task :app:packagePlayReleaseBundle
+> Task :app:signPlayReleaseBundle
+> Task :app:producePlayReleaseBundleIdeListingFile
+> Task :app:createPlayReleaseBundleListingFileRedirect
+> Task :app:bundlePlayRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798618612725.json
+
+BUILD SUCCESSFUL in 1m 45s
+52 actionable tasks: 51 executed, 1 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html
+  adding: manifest.json (stored 0%)
+total 13964
+-rw-r--r-- 1 runner runner 3755734 Dec 30 08:18 KueBooks-arm64-v8a.apk
+-rw-r--r-- 1 runner runner 3731622 Dec 30 08:18 KueBooks-armeabi-v7a.apk
+-rw-r--r-- 1 runner runner 6798923 Dec 30 08:18 KueBooks.apk
+-rw-r--r-- 1 runner runner    5427 Dec 30 08:18 KueBooks.dm
+BUILT AS PUBLISHED
+total 24104
+-rw-r--r-- 1 runner runner  3755734 Dec 30 08:18 KueBooks-arm64-v8a.apk
+-rw-r--r-- 1 runner runner  3731622 Dec 30 08:18 KueBooks-armeabi-v7a.apk
+-rw-r--r-- 1 runner runner 10373922 Dec 30 08:18 KueBooks-play.aab
+-rw-r--r-- 1 runner runner  6798923 Dec 30 08:18 KueBooks.apk
+-rw-r--r-- 1 runner runner     5427 Dec 30 08:18 KueBooks.dm
+-rw-r--r-- 1 runner runner       27 Dec 30 08:18 NOTES.md
+-rw-r--r-- 1 runner runner       24 Dec 30 08:18 version.txt
+uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'
+uses-permission: name='android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION'
+store's manifest: app/build/intermediates/merged_manifests/playRelease/processPlayReleaseManifest/AndroidManifest.xml: 0 of those permissions, UpdateReceiver 0
+total 6648
+-rw-r--r-- 1 runner runner 6798923 Dec 30 08:18 kuebooks.apk
+-rw-r--r-- 1 runner runner    5427 Dec 30 08:18 kuebooks.dm
