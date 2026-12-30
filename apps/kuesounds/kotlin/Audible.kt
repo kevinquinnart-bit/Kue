@@ -27,6 +27,8 @@ object Audible {
 
     fun current(): Book? = null
 
+    fun started(): List<Book> = emptyList()
+
     fun shared(context: Context, text: String): Boolean = false
 }
 
