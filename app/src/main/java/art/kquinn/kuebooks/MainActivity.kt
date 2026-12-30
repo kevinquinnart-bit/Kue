@@ -3,8 +3,10 @@ package art.kquinn.kuebooks
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +15,7 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         Report.init(this)
         KueSettings.init(this)
         Google.init(this)
@@ -47,6 +50,25 @@ class MainActivity : ComponentActivity() {
             val ids = Shelf.addFiles(listOf(uri))
             if (ids.isNotEmpty()) Ui.opening = ids.first() else Shelf.told = "That isn't a book KueBooks reads."
         }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val volume = event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
+        val turn = if (volume) Ui.onVolume else Ui.onKeys
+        val by =
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_VOLUME_DOWN,
+                KeyEvent.KEYCODE_PAGE_DOWN,
+                KeyEvent.KEYCODE_DPAD_RIGHT -> 1
+                KeyEvent.KEYCODE_VOLUME_UP,
+                KeyEvent.KEYCODE_PAGE_UP,
+                KeyEvent.KEYCODE_DPAD_LEFT -> -1
+                KeyEvent.KEYCODE_SPACE -> if (event.isShiftPressed) -1 else 1
+                else -> 0
+            }
+        if (by == 0 || turn == null || (volume && Voice.speaking && !Voice.paused)) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN) turn(by)
+        return true
     }
 
     override fun onResume() {

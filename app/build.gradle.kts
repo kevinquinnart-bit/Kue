@@ -114,6 +114,8 @@ dependencies {
     implementation("com.google.code.gson:gson:2.13.1")
     // Google sign-in, with the phone's own Google accounts, to read books in Drive.
     implementation("com.google.android.gms:play-services-auth:21.6.0")
+    // Reads the words on a scanned page, on the phone. Its reader comes with Play services, not in the download.
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
     testImplementation("junit:junit:4.13.2")
 }

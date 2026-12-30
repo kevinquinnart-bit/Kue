@@ -52,10 +52,21 @@ data class Place(
     val parts: Int = 0,
     val at: Long = 0,
     val done: Boolean = false,
+    /** How far through the whole book, 0 to 1, when its words have been counted; else 0. */
+    val far: Float = 0f,
 )
 
 /** A bookmark. */
-data class Mark(val part: Int, val frac: Float, val name: String, val at: Long)
+data class Mark(
+    val part: Int = 0,
+    val frac: Float = 0f,
+    val name: String = "",
+    val at: Long = 0,
+    /** The first letter that showed. */
+    val spot: Spot? = null,
+    /** The first words that showed. */
+    val words: String = "",
+)
 
 /** The plain-Kotlin rules, so the checks can test them. */
 object Rules {
@@ -194,6 +205,7 @@ object Rules {
     /** How far through: 0 to 1. */
     fun progress(kind: String, p: Place): Float {
         if (p.done) return 1f
+        if (p.far > 0) return p.far.coerceAtMost(1f)
         if (p.parts <= 0) return 0f
         return if (kind == "pdf" || kind == "cbz") ((p.part + 1f) / p.parts).coerceIn(0f, 1f)
         else ((p.part + p.frac) / p.parts).coerceIn(0f, 1f)
@@ -365,6 +377,8 @@ object Shelf {
         if (p.getInt("rules", 0) < RULES) p.edit().remove("looked").putInt("rules", RULES).apply()
         Covers.init(app)
         Audiobooks.init(app)
+        ReadLook.init(app)
+        Voice.init(app)
         runCatching {
             val list: List<Book>? = gson.fromJson(p.getString("books", null), object : TypeToken<List<Book>>() {}.type)
             books.addAll(list.orEmpty().filter { it.id.isNotEmpty() })

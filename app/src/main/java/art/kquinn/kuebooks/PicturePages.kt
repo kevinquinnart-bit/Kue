@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.30.2
 package art.kquinn.kuebooks
 
 import android.graphics.Bitmap
@@ -53,6 +53,45 @@ class PictureBook(kind: String, file: File) {
             }
         }
 
+    private val words = HashMap<Int, PageWords>()
+
+    /**
+     * The words on page [i]: those a PDF has in it or, on a scan or a comic, those that can be seen on it. Null when
+     * they can't be read now, as before the phone has what reads scans.
+     */
+    suspend fun words(i: Int): PageWords? {
+        words[i]?.let {
+            return it
+        }
+        if (i !in 0 until count) return null
+        val own =
+            withContext(Dispatchers.IO) {
+                lock.withLock {
+                    runCatching { pdf?.openPage(i)?.use { PageWords.of(it) } }
+                        .onFailure { Report.note("a PDF didn't give its words: $it") }
+                        .getOrNull()
+                }
+            }
+        val found =
+            if (own != null && own.text.count { it.isLetter() } > FEW) own
+            else {
+                val picture = page(i, SEEN_WIDE) ?: return null
+                runCatching { PageWords.seen(picture) }
+                    .onFailure { Report.note("a page's words couldn't be read: $it") }
+                    .getOrNull() ?: return null
+            }
+        words[i] = found
+        return found
+    }
+
+    private companion object {
+        /** A scan may have a stamp or a page number in it as words, and all the rest as a picture. */
+        const val FEW = 24
+
+        /** How wide a page is made for its words to be seen. */
+        const val SEEN_WIDE = 1_700
+    }
+
     private fun drawn(pdf: PdfRenderer, i: Int, wide: Int, tall: Int): Bitmap =
         pdf.openPage(i).use { p ->
             val by = minOf(wide.toFloat() / p.width, tall.toFloat() / p.height)
@@ -89,6 +128,8 @@ class PicturePages(
     private val scope: CoroutineScope,
     private val book: PictureBook,
     start: Int,
+    /** Finishes the picture of a page: its colour, and the highlights on it. */
+    private val finish: (Int, Bitmap) -> Bitmap,
     private val onEnd: () -> Unit,
 ) : Leaves {
     /** The page that shows. */
@@ -118,6 +159,16 @@ class PicturePages(
         lookAhead()
     }
 
+    /** Makes the pictures again: how they are to look has changed. */
+    fun again() {
+        turner.drop()
+        made.clear()
+        lookAhead()
+    }
+
+    /** Told when a finger turned the page. */
+    var onRest: (byHand: Boolean) -> Unit = {}
+
     override val steady: Boolean
         get() = room != IntSize.Zero
 
@@ -133,7 +184,8 @@ class PicturePages(
         }
         val size = room
         if (i !in 0 until book.count || size == IntSize.Zero) return null
-        val p = book.page(i, size.width, size.height) ?: return null
+        val p = withContext(Dispatchers.Default) { book.page(i, size.width, size.height)?.let { finish(i, it) } }
+        if (p == null) return null
         if (size != room) return null
         val by = minOf(size.width.toFloat() / p.width, size.height.toFloat() / p.height)
         val w = p.width * by
@@ -149,6 +201,7 @@ class PicturePages(
     override fun turned(step: Int, byHand: Boolean) {
         page = (page + step).coerceIn(0, book.count - 1)
         lookAhead()
+        onRest(byHand)
     }
 
     override suspend fun settled() {

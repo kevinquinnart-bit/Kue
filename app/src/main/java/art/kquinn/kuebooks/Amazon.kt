@@ -47,8 +47,7 @@ object Amazon {
     private val http by lazy { Net.http.newBuilder().followRedirects(false).build() }
 
     /** Whether the app of [shop] is on this phone. */
-    fun here(context: Context, shop: Shop): Boolean =
-        context.packageManager.getLaunchIntentForPackage(shop.pkg) != null
+    fun here(context: Context, shop: Shop): Boolean = context.packageManager.getLaunchIntentForPackage(shop.pkg) != null
 
     /** The book that shared [text] tells of; null when it tells of none. */
     fun told(text: String, subject: String = ""): Told? {

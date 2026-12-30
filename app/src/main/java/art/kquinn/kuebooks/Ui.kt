@@ -1,7 +1,9 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuebooks
 
 import android.Manifest
+import android.app.Activity
+import android.graphics.drawable.ColorDrawable
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,22 +17,28 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,9 +48,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.Font
@@ -54,6 +65,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import art.kquinn.kuebooks.KueSettings.surface
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -117,6 +129,15 @@ object BookIcons {
     const val ALOUD = "M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"
     const val HEADPHONES = "M4 15v-3a8 8 0 0 1 16 0v3M4 15h3.5v5H4zM16.5 15H20v5h-3.5z"
     const val BOOKMARK = "M7 3.5h10V21l-5-3.5L7 21z"
+    const val RIBBON = "M7 0h10v20l-5-4-5 4z"
+    const val SENTENCE_BACK = "M18 6l-8 6 8 6zM6 6v12"
+    const val SENTENCE_ON = "M6 6l8 6-8 6zM18 6v12"
+    const val PAUSE = "M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"
+    const val VOICES =
+        "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M17 8a4 4 0 0 1 0 6M19.5 5.5a8 8 0 0 1 0 11"
+    const val COPY = "M9 8h11v12H9zM5 16H4V4h11v1"
+    const val SHARE = "M12 15V4M8 7.5L12 3.5l4 4M6 11H5v9.5h14V11h-1"
+    const val RETURN = "M8 7l-4 4 4 4M4 11h10a5 5 0 0 1 0 10h-3"
     const val PREVIOUS = "M15 5l-7 7 7 7"
     const val NEXT = "M9 5l7 7-7 7"
     const val FOLDER =
@@ -312,9 +333,33 @@ object Ui {
     /** A book handed over by another app ("Open with KueBooks"), to open as soon as it is added. */
     var opening by mutableStateOf("")
 
+    /** The colour of the whole screen, to its very edges, while only a page shows; else null. */
+    var behind by mutableStateOf<Color?>(null)
+
+    /**
+     * Turns a page of the open book for a volume button: on (1) or back (-1). Null when those are for loudness alone.
+     */
+    var onVolume: ((Int) -> Unit)? = null
+
+    /** The same for the keys of a keyboard or a page-turner; null while they are for writing. */
+    var onKeys: ((Int) -> Unit)? = null
+
+    @OptIn(ExperimentalLayoutApi::class)
     @Composable
     fun App() {
-        KueSettings.Bars()
+        KueSettings.Bars(clear = true)
+        // The strips along the top and foot are the app's to draw, and the signs on them show on what is under them.
+        val view = LocalView.current
+        val under = behind ?: K.Page
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val bright = under.luminance() > 0.4f
+            WindowCompat.getInsetsController(window, view).run {
+                isAppearanceLightStatusBars = bright
+                isAppearanceLightNavigationBars = bright
+            }
+            window.setBackgroundDrawable(ColorDrawable(under.toArgb()))
+        }
         // The "KueBooks … is on" notice needs Android's yes (13 on). Asked once, the first time it opens.
         val noticeContext = LocalContext.current
         val askNotices =
@@ -346,8 +391,10 @@ object Ui {
         // Settings › Look and feel › Text size: every word drawn bigger or smaller.
         val dens = LocalDensity.current
         CompositionLocalProvider(LocalDensity provides Density(dens.density, dens.fontScale * KueSettings.textScale)) {
-            Box(Modifier.fillMaxSize().background(K.Page)) {
-                Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            Box(Modifier.fillMaxSize().background(behind ?: K.Page)) {
+                // As much room whether the phone's own bars are there or away, so that a page stays as it was cut.
+                val edges = WindowInsets.safeDrawing.union(WindowInsets.systemBarsIgnoringVisibility)
+                Column(Modifier.fillMaxSize().windowInsetsPadding(edges)) {
                     val told =
                         @Composable {
                             KueMotion.Told(Shelf.told, K.look)

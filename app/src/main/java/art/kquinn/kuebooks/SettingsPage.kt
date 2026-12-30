@@ -36,6 +36,12 @@ object SettingsPage {
         listOf(
             KueSettings.Place("account", "Account", null, "Google accounts"),
             KueSettings.Place("app", "KueBooks", "Reading", "Swipe to turn the page"),
+            KueSettings.Place("app", "KueBooks", "Reading", "Tap the edges to turn"),
+            KueSettings.Place("app", "KueBooks", "Reading", "Volume buttons turn the page"),
+            KueSettings.Place("app", "KueBooks", "Reading", "Full screen"),
+            KueSettings.Place("app", "KueBooks", "Reading", "Keep the screen on"),
+            KueSettings.Place("app", "KueBooks", "Reading aloud", "Speed"),
+            KueSettings.Place("app", "KueBooks", "Reading aloud", "Voice"),
             KueSettings.Place("app", "KueBooks", "Covers", "Look up missing covers"),
             KueSettings.Place("app", "KueBooks", "Phone space", "Clear Drive books not read for a month"),
             KueSettings.Place("app", "KueBooks", "Where books come from", "Only books on the shelf"),
@@ -140,6 +146,20 @@ object SettingsPage {
                         KueSettings.Toggle("Swipe to turn the page", "Off, the words scroll.", Shelf.turns, look) {
                             Shelf.chooseTurns(it)
                         }
+                        ReaderParts.Ways()
+                    }
+                    KueSettings.Section(
+                        "Reading aloud",
+                        sectionOpen("app|Reading aloud"),
+                        look,
+                        { flip("app|Reading aloud") },
+                        note = ReaderParts.speedWords(Voice.rate) + ", " + Voice.name(),
+                    ) {
+                        KueSettings.Note(
+                            "Touch the speaker at the top of a book to hear it. It reads on with the screen off.",
+                            look,
+                        )
+                        ReaderParts.Sounds()
                     }
                     KueSettings.Section("Covers", sectionOpen("app|Covers"), look, { flip("app|Covers") }) {
                         KueSettings.Toggle(
@@ -264,7 +284,7 @@ object SettingsPage {
                     { toggle("backup") },
                 ) {
                     KueSettings.Note(
-                        "Android's own backup keeps your shelf, where you are in each book, bookmarks and these settings, and brings them back on a new phone. The books themselves stay where they are.",
+                        "Android's own backup keeps your shelf, where you are in each book, your highlights, notes and bookmarks, and these settings, and brings them back on a new phone. The books themselves stay where they are.",
                         look,
                     )
                 }
@@ -279,7 +299,7 @@ object SettingsPage {
                     { toggle("privacy") },
                 ) {
                     KueSettings.Note(
-                        "There is no KueBooks server. Books come straight from your Drive to this phone, and KueBooks checks for a newer KueBooks. The title and author of an ebook with no cover inside go to Open Library, to find one: a switch in KueBooks, Covers. A book shared from Kindle or Audible has its link followed at Amazon, to open it there. What you read stays on this phone.",
+                        "There is no KueBooks server. Books come straight from your Drive to this phone, and KueBooks checks for a newer KueBooks. The title and author of an ebook with no cover inside go to Open Library, to find one: a switch in KueBooks, Covers. A book shared from Kindle or Audible has its link followed at Amazon, to open it there. Words you pick out go to Wiktionary for Meaning and to Google for Translate, only when you ask. A reading voice marked \"needs the internet\" is sent the words it reads; the others work on the phone. What you read, highlight and write stays on this phone.",
                         look,
                     )
                     Button("Device permissions") { KueSettings.openPermissions(context) }

@@ -15,7 +15,20 @@
     <!-- Opening again by itself after an update pressed by hand, the same in every Kue app ("Display over other apps"). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
+    <!-- A book read aloud goes on with the screen off or in another app. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
     <queries>
+        <!-- The phone's voices, for reading aloud. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- Words picked out in a book are handed to a translator or a dictionary. -->
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT" />
+            <data android:mimeType="text/plain" />
+        </intent>
         <!-- Settings › Your Kue apps: which other Kue apps are on this phone, to open them. -->
         <package android:name="art.kquinn.kuetv" />
         <package android:name="art.kquinn.kuediary" />
@@ -74,6 +87,14 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Keeps a book being read aloud going, with its buttons on the lock screen. -->
+        <service
+            android:name=".ReadingService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <!-- The words on a scanned page are read by the phone itself. -->
+        <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr" />
 
         <!-- Hears back from the phone's installer when a newer KueBooks is put on. -->
         <receiver android:name=".UpdateReceiver" android:exported="false" />

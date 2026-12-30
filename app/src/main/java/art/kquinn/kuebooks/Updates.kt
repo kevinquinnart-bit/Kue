@@ -353,7 +353,7 @@ object Updates {
     /** What KueBooks is in the middle of, which closing it would cut off; null when nothing. */
     fun busy(): String? =
         when {
-            Voice.speaking -> "it is reading aloud"
+            Voice.speaking && !Voice.paused -> "it is reading aloud"
             Shelf.doing.isNotEmpty() -> "it is looking for books"
             else -> null
         }

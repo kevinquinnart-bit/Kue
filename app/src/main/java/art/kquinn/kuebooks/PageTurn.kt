@@ -1,4 +1,4 @@
-// v2026.12.29.3
+// v2026.12.30
 package art.kquinn.kuebooks
 
 import android.graphics.Bitmap
@@ -195,13 +195,13 @@ class Turner(private val scope: CoroutineScope, private val book: Leaves) {
         finish = scope.launch { over(s, go) }
     }
 
-    /** Turns a page with no finger on it. */
-    fun turn(way: Int) {
+    /** Turns a page with no swipe. [byHand]: a finger asked for it all the same, by a touch. */
+    fun turn(way: Int, byHand: Boolean = false) {
         if (!book.steady || (way < 0 && !book.has(-1))) return
         begin(way, GRIP)
         step = 0
         val waiting = make?.isActive == true
-        if (waiting) owed = way else moveOn(way, false)
+        if (waiting) owed = way else moveOn(way, byHand)
         finish = scope.launch { over(way, true) }
     }
 
