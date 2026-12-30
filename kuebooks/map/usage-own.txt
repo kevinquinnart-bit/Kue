@@ -1,0 +1,92 @@
+art.kquinn.kuebooks.Book:
+    static void <clinit>()
+art.kquinn.kuebooks.BookText$Hit:
+    static void <clinit>()
+art.kquinn.kuebooks.ChapterView$Laid:
+    static void <clinit>()
+art.kquinn.kuebooks.Chosen:
+    static void <clinit>()
+art.kquinn.kuebooks.Curl$Hold:
+    static void <clinit>()
+art.kquinn.kuebooks.Drive$FileInfo:
+    static void <clinit>()
+art.kquinn.kuebooks.Drive$Found:
+    static void <clinit>()
+art.kquinn.kuebooks.Drive$SignedOut:
+    static void <clinit>()
+art.kquinn.kuebooks.Google$Start$Failed:
+    static void <clinit>()
+art.kquinn.kuebooks.Google$Start$Ready:
+    static void <clinit>()
+art.kquinn.kuebooks.Google$Start$ShowGoogle:
+    static void <clinit>()
+art.kquinn.kuebooks.Google$Start:
+    static void <clinit>()
+art.kquinn.kuebooks.Kindle$Told:
+    static void <clinit>()
+art.kquinn.kuebooks.KueMotion$Entrance:
+    static void <clinit>()
+art.kquinn.kuebooks.KueMotion$Page:
+    static void <clinit>()
+art.kquinn.kuebooks.KueSettings$Colours:
+    static void <clinit>()
+art.kquinn.kuebooks.KueSettings$KueApp:
+    static void <clinit>()
+art.kquinn.kuebooks.KueSettings$Look:
+    static void <clinit>()
+art.kquinn.kuebooks.KueSettings$Opener:
+    static void <clinit>()
+art.kquinn.kuebooks.KueSettings$Place:
+    static void <clinit>()
+art.kquinn.kuebooks.Light:
+    static void <clinit>()
+art.kquinn.kuebooks.Lights$Ink:
+    static void <clinit>()
+art.kquinn.kuebooks.Looks:
+    static void <clinit>()
+art.kquinn.kuebooks.Meanings$Found:
+    static void <clinit>()
+art.kquinn.kuebooks.Opf$Item:
+    static void <clinit>()
+art.kquinn.kuebooks.PageWords$Word:
+    static void <clinit>()
+art.kquinn.kuebooks.PanelRow:
+    static void <clinit>()
+art.kquinn.kuebooks.Place:
+    static void <clinit>()
+art.kquinn.kuebooks.ReadLook$Letters:
+    static void <clinit>()
+art.kquinn.kuebooks.ReadLook$Paper:
+    static void <clinit>()
+art.kquinn.kuebooks.ReaderParts$Entry:
+    static void <clinit>()
+art.kquinn.kuebooks.Screen$Read:
+    static void <clinit>()
+art.kquinn.kuebooks.Screen:
+    static void <clinit>()
+art.kquinn.kuebooks.Sheet:
+    static void <clinit>()
+art.kquinn.kuebooks.Speech$Found:
+    static void <clinit>()
+art.kquinn.kuebooks.Speech$Kind:
+    static void <clinit>()
+art.kquinn.kuebooks.Speech$Piece:
+    static void <clinit>()
+art.kquinn.kuebooks.Spot:
+    static void <clinit>()
+art.kquinn.kuebooks.TextReader$Open$Find:
+    static void <clinit>()
+art.kquinn.kuebooks.TextReader$Open$Footnote:
+    static void <clinit>()
+art.kquinn.kuebooks.TextReader$Open$Meaning:
+    static void <clinit>()
+art.kquinn.kuebooks.Turner$Turn:
+    static void <clinit>()
+art.kquinn.kuebooks.UpdateReceiver:
+    static void <clinit>()
+art.kquinn.kuebooks.UpdatedReceiver:
+    static void <clinit>()
+art.kquinn.kuebooks.Updates$Latest:
+    static void <clinit>()
+art.kquinn.kuebooks.ZipPeek$Entry:
+    static void <clinit>()
