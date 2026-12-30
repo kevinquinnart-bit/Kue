@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuesounds
 
 import java.io.ByteArrayOutputStream
@@ -89,6 +89,42 @@ class BooksTest {
         assertTrue("after an update", Books.due(now - hour, by - 1, now))
         assertTrue("never yet", Books.due(0, 0, now))
         assertTrue("the phone's clock was put back", Books.due(now + hour, by, now))
+    }
+
+    @Test
+    fun onlySoundMakesAnAudiobook() {
+        val octet = "application/octet-stream"
+        for ((name, mime) in
+            listOf(
+                "Rinsed.m4b" to "audio/mp4",
+                "Rinsed.m4b" to octet,
+                "01.mp3" to "audio/mpeg",
+                "Track 1" to "audio/mpeg",
+            )) assertTrue("$name $mime", Books.isSound(name, mime))
+        // All of these a Drive finds for ".m4b" in the name, or calls audio.
+        for ((name, mime) in
+            listOf(
+                "The Book Thief.m4b.jpg" to "image/jpeg",
+                "Flyte m4b.pdf" to "application/pdf",
+                "Flyte.m4b" to "application/vnd.google-apps.folder",
+                "Flyte.m4b" to "application/vnd.google-apps.shortcut",
+                "Flyte.m4b.txt" to "text/plain",
+                "playlist.m3u" to "audio/x-mpegurl",
+                "Flyte.aax" to "audio/vnd.audible.aax",
+            )) assertFalse("$name $mime", Books.isSound(name, mime))
+    }
+
+    @Test
+    fun aFolderOnlyNamedForBooksIsNoBook() {
+        for (name in listOf("eBooks", "Books", "Audiobook", "Audio Books")) assertTrue(name, Books.generic(name))
+        for (name in listOf("The Book Thief", "Rinsed", "Books of Blood")) assertFalse(name, Books.generic(name))
+        assertTrue(Books.eachABook("eBooks", listOf("Rinsed.mp3", "Emma.mp3")))
+        assertFalse("one book's parts", Books.eachABook("eBooks", listOf("Rinsed 1.mp3", "Rinsed 2.mp3")))
+        val two = listOf("One.mp3", "Two.mp3")
+        assertFalse("one book by its tags", Books.eachABook("eBooks", two, listOf("Emma", "Emma")))
+        assertTrue(Books.eachABook("eBooks", two, listOf("Emma", "Rinsed")))
+        assertFalse("a book's own folder", Books.eachABook("Rinsed", listOf("Start.mp3", "End.mp3")))
+        assertFalse(Books.eachABook("eBooks", listOf("Rinsed.mp3")))
     }
 
     @Test

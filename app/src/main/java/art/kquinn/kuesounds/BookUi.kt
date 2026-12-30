@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.30
 package art.kquinn.kuesounds
 
 import android.annotation.SuppressLint
@@ -181,6 +181,20 @@ object BookUi {
         }
     }
 
+    /** Opens [name], one of Amazon's own apps, where the books bought there play; its Play page when it isn't here. */
+    @Composable
+    private fun FromAmazon(name: String) {
+        val context = LocalContext.current
+        val app = Books.Apps.all.first { it.name == name }
+        Front.LinkRow(
+            if (name == "Audible") MoreIcons.HEADPHONES else MoreIcons.BOOK,
+            name,
+            app.what + if (Books.Apps.installed(context, app)) "" else " · get it on Google Play",
+        ) {
+            Books.Apps.open(context, app)
+        }
+    }
+
     @Composable
     private fun PickFromPhone(go: (Screen) -> Unit) {
         val pick =
@@ -235,6 +249,7 @@ object BookUi {
                 showDone = !showDone
             }
             if (showDone) for (b in done) BookRow(b, go)
+            FromAmazon("Audible")
             PickFromPhone(go)
             if (!Books.looking)
                 Front.LinkRow(
@@ -243,6 +258,12 @@ object BookUi {
                     "Folders called Audiobooks, Books or Ebooks",
                     onClick = again,
                 )
+            val off = Books.takenOff().size
+            if (off > 0 && !Books.looking)
+                Front.LinkRow(MoreIcons.HISTORY, "Put back what I took off", if (off == 1) "1 book" else "$off books") {
+                    Books.putBack()
+                    again()
+                }
         }
     }
 
@@ -271,7 +292,6 @@ object BookUi {
                 // Books bought from Audible and Kindle are locked to Amazon's own apps, so KueSounds can't play or show
                 // them; these open those apps.
                 item {
-                    val ctxA = LocalContext.current
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
                         KueSettings.GroupLabel("Bought from Amazon", look)
                         Ui.Words(
@@ -279,20 +299,8 @@ object BookUi {
                             13,
                             K.Soft,
                         )
-                        for ((name, pkg) in
-                            listOf("Audible" to "com.audible.application", "Kindle" to "com.amazon.kindle")) {
-                            Front.LinkRow(if (name == "Audible") MoreIcons.HEADPHONES else MoreIcons.BOOK, name) {
-                                val open =
-                                    ctxA.packageManager.getLaunchIntentForPackage(pkg)
-                                        ?: Intent(
-                                            Intent.ACTION_VIEW,
-                                            Uri.parse("https://play.google.com/store/apps/details?id=$pkg"),
-                                        )
-                                runCatching {
-                                    ctxA.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                                }
-                            }
-                        }
+                        FromAmazon("Audible")
+                        FromAmazon("Kindle")
                     }
                 }
                 item { PickFromPhone(go) }
@@ -760,17 +768,28 @@ object BookUi {
                     )
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { for (f in facts) Ui.Words(f, 13, K.Soft) }
             }
-            // Tags of your own on the book.
+            // Tags of your own on the book; and one taken for an audiobook by mistake is taken off, its files left be.
             item {
                 @Suppress("UNUSED_VARIABLE") val seenTags = Sync.entries
                 var tagging by remember { mutableStateOf(false) }
                 val tags = Tags.of("book:" + b.id)
-                KueSettings.SubChip(
-                    if (tags.isEmpty()) "Tag this book" else "Tags: " + tags.joinToString(", "),
-                    tags.isNotEmpty(),
-                    look,
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    tagging = true
+                    KueSettings.SubChip(
+                        if (tags.isEmpty()) "Tag this book" else "Tags: " + tags.joinToString(", "),
+                        tags.isNotEmpty(),
+                        look,
+                    ) {
+                        tagging = true
+                    }
+                    if (b.from == "Drive" && b.audio)
+                        KueSettings.SubChip("Not an audiobook", false, look) {
+                            Books.takeOff(b.id)
+                            Toast.makeText(ctx, "Taken off. The files are still in your Drive.", Toast.LENGTH_LONG).show()
+                            back()
+                        }
                 }
                 if (tagging) ExtrasUi.TagBox("book:" + b.id, b.title) { tagging = false }
             }

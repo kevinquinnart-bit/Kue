@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -144,6 +144,19 @@ object Books {
         books = books.filter { it.id != b.id } + b
         save()
     }
+
+    // Drive books taken off by hand: not audiobooks, whatever their files are. Later looks leave them off.
+
+    fun takenOff(): Set<String> =
+        if (!::app.isInitialized) emptySet() else lookPrefs().getStringSet("off", null).orEmpty()
+
+    fun takeOff(id: String) {
+        lookPrefs().edit().putStringSet("off", takenOff() + id).apply()
+        remove(id)
+    }
+
+    /** All of them can be found again. */
+    fun putBack() = lookPrefs().edit().remove("off").apply()
 
     fun remove(id: String) {
         books
@@ -392,7 +405,30 @@ object Books {
             "disc",
         )
 
-    fun generic(name: String): Boolean = name.trim().lowercase() in GENERIC
+    /** Whether [name] is no book's name: one of those words, or a name for a folder of books. */
+    fun generic(name: String): Boolean = name.trim().lowercase() in GENERIC || isBookFolderName(name)
+
+    /** Endings of files that go by "audio" but hold none KueSounds can play: lists, tunes, Audible's locked ones. */
+    private val NOT_SOUND = setOf("m3u", "m3u8", "pls", "cue", "lrc", "mid", "midi", "aa", "aax", "aaxc")
+
+    /**
+     * Whether a file is sound for an audiobook. A search of a Drive by name brings back folders, papers and pictures
+     * too, so each file found is looked at by its own kind and ending.
+     */
+    fun isSound(name: String, mime: String): Boolean =
+        !mime.startsWith("application/vnd.google-apps") &&
+            Library.ending(name) !in NOT_SOUND &&
+            Library.isMusic(name, mime)
+
+    /**
+     * Whether the [files] of a [folder] are each a book of their own: they lie loose in one only named for books, and
+     * neither their names nor the [albums] they are tagged with say they belong together.
+     */
+    fun eachABook(folder: String, files: List<String>, albums: List<String> = emptyList()): Boolean =
+        files.size > 1 &&
+            generic(folder) &&
+            sharedName(files).isEmpty() &&
+            albums.map { clean(it) }.filterNot { it.isBlank() || generic(it) }.distinct().size != 1
 
     /**
      * The name the files of a book share ("Flyte 01", "Flyte 02" → "Flyte"), with part, disc and track words and
@@ -449,11 +485,21 @@ object Books {
                 // Audiobooks: one book per .m4b file, else one per folder (CD 1, CD 2... folders join their parent's
                 // book).
                 val vault = vaultFolders(d.folders)
-                val audio = d.tracks.filter { isBookTrack(it, inBooks) && it.folderId !in vault }
+                val audio = d.tracks.filter {
+                    isBookTrack(it, inBooks) && it.folderId !in vault && isSound(it.fileName, it.mime)
+                }
                 for (t in audio) sounds[t.id] = SoundFile(t.fileName, t.mime, t.size)
+                val loose =
+                    audio
+                        .groupBy { it.folderId }
+                        .filter { (id, files) ->
+                            eachABook(byId[id]?.name.orEmpty(), files.map { it.fileName }, files.map { it.album })
+                        }
+                        .keys
                 val (single, inFolders) =
                     audio.partition {
-                        it.fileName.lowercase().endsWith(".m4b") &&
+                        it.folderId in loose ||
+                            it.fileName.lowercase().endsWith(".m4b") &&
                             audio.count { o -> o.folderId == it.folderId } == 1 ||
                             it.fileName.lowercase().endsWith(".m4b") && it.durationMs > 3 * 3_600_000L
                     }
@@ -693,8 +739,11 @@ object Books {
                 found += filled
                 // Keep what was found before (looked-up covers and details), drop Drive books no longer there.
                 val before = books.associateBy { it.id }
-                val merged = found.map { n ->
+                val off = takenOff()
+                val merged = found.filter { it.id !in off }.map { n ->
                     val o = before[n.id] ?: return@map n.copy(added = System.currentTimeMillis())
+                    // What a look-up made of a folder's name ("eBooks") was some other book.
+                    if (generic(o.title)) return@map n.copy(added = o.added)
                     // The name as read now, with what a look-up found kept. A look-up that found nothing is tried again
                     // with the cleaner
                     // name. Chapters found inside a one-file book are kept, as the scan only sees the one file.
@@ -921,12 +970,28 @@ object Books {
     ): List<Book> {
         val byId = folders.associateBy { it.id }
         val vault = vaultFolders(folders.map { Folder(it.id, it.name, it.parent) })
-        val audio = allAudio.filter { it.parent !in vault }
+        val (audio, others) =
+            allAudio.filter { it.parent !in vault }.partition { isSound(it.name, it.mime) }
+        if (others.isNotEmpty())
+            Scanner.note(
+                "books: " +
+                    others.size +
+                    " files aren't sound: " +
+                    others.take(6).joinToString { it.name + " " + it.mime }
+            )
         for (f in audio) sounds[f.id] = SoundFile(f.name, f.mime, f.size)
         for (f in audio + ebooks) f.parent?.let { parentOf[f.id] = it }
         val out = ArrayList<Book>()
+        val loose =
+            audio
+                .groupBy { it.parent }
+                .filter { (id, files) -> eachABook(byId[id]?.name.orEmpty(), files.map { it.name }) }
+                .keys
         val (single, rest) =
-            audio.partition { it.name.lowercase().endsWith(".m4b") && audio.count { o -> o.parent == it.parent } == 1 }
+            audio.partition {
+                it.parent in loose ||
+                    it.name.lowercase().endsWith(".m4b") && audio.count { o -> o.parent == it.parent } == 1
+            }
         for (f in single) {
             val (a, ti) = split(f.name)
             val parentName = f.parent?.let { byId[it] }?.name.orEmpty()
@@ -1157,6 +1222,8 @@ object Books {
     /** Looks a book up in Google Books, then Open Library: its cover, author, year and what it is about. */
     suspend fun lookUp(b: Book): Book =
         withContext(Dispatchers.IO) {
+            // A name that is no book's finds some other book.
+            if (generic(b.title)) return@withContext b.copy(looked = true).also { if (get(b.id) != null) put(it) }
             val title = b.title.replace(Regex("\\s*[(\\[].*?[)\\]]"), "").trim()
             var cover = ""
             var about = ""
