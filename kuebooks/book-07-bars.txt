@@ -6,9 +6,9 @@
 * How the page looks
 * Read aloud
 * Bookmark this page
-  Low water, 0%
+  Low water, 15%
 * Back a chapter
-  2 min left in this chapter
-  Place in the book, Low water, 0%
+  1 min left in this chapter
+  Place in the book, Low water, 15%
 * On a chapter
-  0%
+  15%
