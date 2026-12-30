@@ -5,12 +5,15 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.View
 import com.google.gson.JsonPrimitive
 import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 import kotlinx.cinterop.COpaquePointer
+import kotlinx.cinterop.ObjCSignatureOverride
 import kotlinx.cinterop.cValue
 import kotlinx.cinterop.useContents
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -160,11 +163,13 @@ open class WebView(context: Context) : View(context) {
     fun loadUrl(address: String) {
         url = address
         if (address == "about:blank") {
+            seen = false
             web.loadHTMLString("", null)
             return
         }
         val at = NSURL.URLWithString(address) ?: return
         if (!at.fileURL) {
+            seen = false
             web.loadRequest(NSURLRequest(at))
             return
         }
@@ -172,6 +177,29 @@ open class WebView(context: Context) : View(context) {
         val room = NSURL.fileURLWithPath(Phone.app.cacheDir.path)
         val inside = at.path?.startsWith(Phone.app.cacheDir.path) == true
         web.loadFileURL(at, if (inside) room else at.URLByDeletingLastPathComponent ?: at)
+        seen = false
+        look(++loads, address.substringAfterLast('/'))
+    }
+
+    private var loads = 0
+
+    /** The end of this load has been told of, before the iPhone said it. */
+    private var seen = false
+
+    /** Asks load [mine] of a file, whose name ends so, whether it is there yet: the iPhone doesn't always say. */
+    private fun look(mine: Int, name: String) {
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (mine == loads && !seen)
+                web.evaluateJavaScript("document.readyState+' '+location.href") { out, _ ->
+                    val now = out?.toString().orEmpty()
+                    if (mine != loads || seen) return@evaluateJavaScript
+                    if (now.startsWith("complete") && now.endsWith(name)) {
+                        told("seen: $name")
+                        seen = true
+                        webViewClient.onPageFinished(this, url)
+                    } else look(mine, name)
+                }
+        }, 200)
     }
 
     fun loadUrl(address: String, headers: Map<String, String>) = loadUrl(address)
@@ -192,6 +220,7 @@ open class WebView(context: Context) : View(context) {
         val at = Regex("(?i)<head[^>]*>").find(html)?.range?.last
         val whole =
             if (at == null) head.toString() + html else html.substring(0, at + 1) + head + html.substring(at + 1)
+        seen = false
         web.loadHTMLString(own(whole), base?.let { NSURL.URLWithString(it) })
     }
 
@@ -272,6 +301,7 @@ open class WebView(context: Context) : View(context) {
     fun clearHistory() {}
 
     fun destroy() {
+        seen = true
         web.stopLoading()
         web.navigationDelegate = null
         way.userContentController.removeScriptMessageHandlerForName("kue")
@@ -363,18 +393,34 @@ open class WebView(context: Context) : View(context) {
             val taken =
                 tapped &&
                     webViewClient.shouldOverrideUrlLoading(this@WebView, WebResourceRequest(Uri.parse(to), main, true))
-            if (tapped && !taken && main) url = to
+            told("asked: " + to.substringAfterLast('/'))
+            if (tapped && !taken && main) {
+                url = to
+                seen = false
+            }
             decisionHandler(
                 if (taken) WKNavigationActionPolicy.WKNavigationActionPolicyCancel
                 else WKNavigationActionPolicy.WKNavigationActionPolicyAllow
             )
         }
 
+        @ObjCSignatureOverride
+        override fun webView(webView: WKWebView, didCommitNavigation: WKNavigation?) =
+            told("begun: " + url?.substringAfterLast('/'))
+
+        @ObjCSignatureOverride
         override fun webView(webView: WKWebView, didFinishNavigation: WKNavigation?) {
             told("here: " + url?.substringAfterLast('/'))
+            if (seen) return
+            seen = true
             webViewClient.onPageFinished(this@WebView, url)
         }
 
+        @ObjCSignatureOverride
+        override fun webView(webView: WKWebView, didFailNavigation: WKNavigation?, withError: NSError) =
+            told("stopped: " + withError.localizedDescription)
+
+        @ObjCSignatureOverride
         override fun webView(webView: WKWebView, didFailProvisionalNavigation: WKNavigation?, withError: NSError) {
             val asked = WebResourceRequest(Uri.parse(url.orEmpty()), true, false)
             told("not here: " + withError.localizedDescription)

@@ -1,4 +1,4 @@
-# v2026.12.25
+# v2026.12.30
 # Whether each app's code builds for the iPhone: quick, on an ordinary machine, with no Mac and no simulated iPhone.
 name: Check the code for iPhone
 
@@ -57,9 +57,16 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew :entry:compileKotlinIosX64 -Papp=${{ matrix.app }} --console=plain 2>&1 | tee all.log | grep -vE "^(> Task|w:|Download)" | head -400
+      - name: Try its patterns
+        run: |
+          python3 port/patterns.py ${{ matrix.app }}
+          K=$(ls -d ~/.konan/kotlin-native-prebuilt-linux-x86_64-*/bin | tail -1)
+          "$K/kotlinc-native" "made/${{ matrix.app }}/patterns.kt" -o patterns -target linux_x64 > patterns.log 2>&1 || { tail -30 patterns.log; exit 1; }
+          ./patterns.kexe
       - name: What is wrong
         if: failure()
         run: |
+          touch errors.txt all.log
           grep -E "^e: " all.log | sed -E 's#file://[^ ]*/kotlin/##' | sort -u > errors.txt || true
           wc -l errors.txt
           cut -c1-260 errors.txt

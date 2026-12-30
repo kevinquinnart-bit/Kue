@@ -11,6 +11,7 @@ own branch as it is built, so a change to the app reaches both phones.
 - `apps/`: for each app, its icon and the files an iPhone needs another way.
 - `port/port.py`: readies one app's code. `python3 port/port.py kuecar ../KueCar` puts it in `made/kuecar`.
 - `ios/`: the few lines of Swift every app opens with, and its checks on a simulated iPhone.
+- `port/patterns.py`: tries each of an app's text patterns, as an iPhone's Kotlin reads some otherwise than Android.
 - `.github/workflows/check.yml` builds the code; `iphone.yml` builds the apps on a Mac and runs them.
 - `tests/`: a channel list and a book of our own, as an ebook and as a PDF, for those checks.
 

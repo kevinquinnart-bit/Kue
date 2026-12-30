@@ -375,6 +375,36 @@ def doors(text):
         at = m.end()
 
 
+def patterns(text):
+    """Characters named by number in a pattern, put so that an iPhone's patterns know them: they take no \\x{…}, and
+    find nothing by a range of pictures or flags, or by the two halves of one, only by a list of them."""
+    def one(n):
+        return f'\\\\u{n:04X}' if n < 0x10000 else pair(n)
+
+    def pair(n):
+        return f'\\u{0xD800 + (n - 0x10000 >> 10):04X}\\u{0xDC00 + (n - 0x10000 & 0x3FF):04X}'
+
+    def whole(high, low):
+        return 0x10000 + (int(high, 16) - 0xD800 << 10) + int(low, 16) - 0xDC00
+
+    def spread(a, b):
+        return ''.join(map(pair, range(a, b + 1))) if a >= 0x10000 and b - a <= 64 else one(a) + '-' + one(b)
+
+    high, low, any_one = r'\\\\u(D[89AB]\w\w)', r'\\\\u(D[C-F]\w\w)', r'\\\\x\{(\w+)\}'
+    text = re.sub(rf'\[{high}\]\[{low}-{low}\]', lambda m: '[' + spread(whole(m[1], m[2]), whole(m[1], m[3])) + ']', text, flags=re.I)
+    text = re.sub(high + low, lambda m: pair(whole(m[1], m[2])), text, flags=re.I)
+    text = re.sub(rf'{any_one}-{any_one}', lambda m: spread(int(m[1], 16), int(m[2], 16)), text)
+    text = re.sub(any_one, lambda m: one(int(m[1], 16)), text)
+
+    # "Neither a letter nor one of these" goes wrong there too, so it is said as "no letter, and none of these".
+    def neither(m):
+        kinds = re.findall(r'(\\{1,2})p\{(\w+)\}', m[1])
+        rest = re.sub(r'\\{1,2}p\{\w+\}', '', m[1])
+        return '[' + ''.join(f'{s}P{{{k}}}&&' for s, k in kinds) + f'[^{rest}]]' if kinds and rest else m[0]
+
+    return re.sub(r'\[\^((?:[^\[\]\\\n"]|\\\\.|\\.)+)\]', neither, text)
+
+
 def ported(text, app, said, name):
     for one in said['edits'].get(name, []) + said['everywhere'] + WORDS + [quiet]:
         if callable(one):
@@ -392,6 +422,7 @@ def ported(text, app, said, name):
     text = re.sub(r'@Throws\([^)]*\)\s*', '', text)
     if 'com.google.gson' in text:
         text = sure(lists(pieces(text)))
+    text = patterns(text)
     text = locked(text)
     text = typed(text)
     if '@JavascriptInterface' in text:

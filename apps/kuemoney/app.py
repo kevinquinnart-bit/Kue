@@ -50,6 +50,7 @@ edits = {
         ('"Not on this phone. A statement from any of them can still be brought in."', '"A statement from any of them can be brought in."'),
         (cut('                    Button("Check Android lets its notifications through"', '                }\n                if (bank?.isWallet'), ''),
         without('Known'),
+        ('"It is read each time you open KueMoney, and when Starling notifies you of a payment."', '"It is read each time you open KueMoney."'),
         ('Banks.icon(context, a)?.toBitmap(144, 144)?.asImageBitmap()', 'null as ImageBitmap?'),
     ] + drop('androidx.core.graphics.drawable.toBitmap'),
     'ImportPage.kt': [

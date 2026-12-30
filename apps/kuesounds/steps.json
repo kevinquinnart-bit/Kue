@@ -31,6 +31,7 @@
   {"wait": 4},
   {"shot": "9-player"},
   {"tap": "Look and feel", "maybe": true},
+  {"tap": "Theme", "maybe": true},
   {"tap": "Same as the phone", "maybe": true},
   {"look": "light"},
   {"wait": 2},

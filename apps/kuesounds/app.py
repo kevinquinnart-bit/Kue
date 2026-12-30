@@ -6,7 +6,7 @@ parts = ['google', 'media', 'sounds', 'convert', 'tags', 'speech', 'microphone',
          'pictures']
 saved = ['Saved', 'Mark', 'Book', 'Account', 'Where', 'Clip', 'List', 'LibraryData', 'Named', 'Found', 'Station', 'Seen',
          'Stored', 'Show', 'Episode', 'Result', 'Entry', 'Track', 'Folder', 'AlbumFacts', 'BetterHome', 'Part', 'Rule']
-skip = ['KueSoundsApp', 'KueWidget', 'KueWidgets', 'CastServer', 'BookShelfProvider', 'AudibleUi']
+skip = ['KueSoundsApp', 'KueWidget', 'KueWidgets', 'CastServer', 'BookShelfProvider', 'AudibleUi', 'AudiblePlayer', 'AudibleSleep']
 plist = {
     # Radio stations that still send their sound the old, open way.
     'NSAppTransportSecurity': {'NSAllowsArbitraryLoads': True},
@@ -65,6 +65,10 @@ edits = {
          '                            }\n'
          '                            m4bChapters(read, f.length())\n'
          '                        }\n'),
+    ],
+    'InfoUi.kt': [
+        # Audible's own player isn't worked from here.
+        (cut('/** An Audible book over its cover', '/** An album over its cover'), ''),
     ],
     'BookUi.kt': [
         (' · get it on Google Play', ' · get it on the App Store'),

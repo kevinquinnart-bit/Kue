@@ -7,12 +7,16 @@ import androidx.compose.ui.platform.LocalContext
 
 /** An iPhone lets no app work another's player or ask it for its books, so Audible's stay in Audible, a tap away. */
 object Audible {
-    class Book(val title: String, val author: String = "") {
+    class Book(val title: String, val author: String = "", val done: Boolean = false) {
         val key: String
             get() = Catalogue.compact(title)
     }
 
+    /** A spot kept in one of them. */
+    class Mark(val key: String)
+
     val books: List<Book> = emptyList()
+    val marks: List<Mark> = emptyList()
     const val on = false
 
     fun init(context: Context) {}
@@ -43,5 +47,13 @@ object AudibleUi {
 
     @Composable internal fun BookRow(b: Audible.Book, onPlay: () -> Unit = {}) {}
 
-    @Composable internal fun Page(back: () -> Unit) {}
+    @Composable internal fun Page(back: () -> Unit, go: (Screen) -> Unit) {}
+}
+
+object AudiblePlayer {
+    @Composable internal fun MarkRow(m: Audible.Mark, named: Boolean, went: () -> Unit) {}
+
+    @Composable internal fun Page(back: () -> Unit, go: (Screen) -> Unit) {}
+
+    @Composable internal fun Car(back: () -> Unit) {}
 }
