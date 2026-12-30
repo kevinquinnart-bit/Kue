@@ -2,7 +2,30 @@
 * Books
   Books
 * Settings
-  No books yet
-  Ebooks, PDFs and comics from this phone or your Google Drive.
+* Carry on reading, Low Water & Other Tests, Kue Tests, 100%
+  Carry on reading
+  Low Water & Other Tests
+  Kue Tests
+  100%
+* 1 min today
+  1 min today
 * Add books
   Add books
+  1 book
+* All
+  All
+* Reading
+  Reading
+* Ebooks
+  Ebooks
+* PDFs
+  PDFs
+* Comics
+  Comics
+* Finished
+  Finished
+* Low Water & Other Tests, Kue Tests, Ebook · 100% · on this phone
+  Low Water & Other Tests
+  Kue Tests
+  Ebook · 100% · on this phone
+* More for Low Water & Other Tests

@@ -1,8 +1,8 @@
   KueBooks
   Settings
-* KueBooks, 2 books
+* KueBooks, 4 books
   KueBooks
-  2 books
+  4 books
 * Look and feel, Text size 3 of 5
   Look and feel
   Text size 3 of 5
@@ -21,9 +21,9 @@
 * Backup and sync, Kept by the iPhone's own backup
   Backup and sync
   Kept by the iPhone's own backup
-* Privacy and storage, Only names of ebooks with no cover
+* Privacy and storage, Names of ebooks with no cover, and what you look up
   Privacy and storage
-  Only names of ebooks with no cover
+  Names of ebooks with no cover, and what you look up
 * Your Kue apps, 0 of 12 on this phone
   Your Kue apps
   0 of 12 on this phone

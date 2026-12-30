@@ -2,13 +2,15 @@
 * Books
   Books
 * Settings
-* Carry on reading, low-water, 100%
+* Carry on reading, low-water, 33%
   Carry on reading
   low-water
-  100%
+  33%
+* 3 min today
+  3 min today
 * Add books
   Add books
-  2 books
+  4 books
 * All
   All
 * Reading
@@ -21,12 +23,19 @@
   Comics
 * Finished
   Finished
+* By last read
+  By last read
+* Show covers
+* low-water, Comic · 33% · on this phone
+  low-water
+  Comic · 33% · on this phone
+* More for low-water
 * low-water, PDF · 100% · on this phone
   low-water
   PDF · 100% · on this phone
 * More for low-water
-* Low Water & Other Tests, Kue Tests, Ebook · 0% · on this phone
+* Low Water & Other Tests, Kue Tests, Ebook · 100% · on this phone
   Low Water & Other Tests
   Kue Tests
-  Ebook · 0% · on this phone
+  Ebook · 100% · on this phone
 * More for Low Water & Other Tests

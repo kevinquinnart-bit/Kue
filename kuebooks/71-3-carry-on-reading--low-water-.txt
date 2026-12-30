@@ -1,15 +1,15 @@
   KueBooks
-  Page 3
+  Page 2
   low-water
-  Page 3 of 3
+  Page 2 of 3
 * Highlights and bookmarks
 * Find in this book
 * How the page looks
 * Read aloud
 * Bookmark this page
-  Page 3
+  Page 2
 * Back a chapter
-  Page 3 of 3
-  Place in the book, Page 3
+  Page 2 of 3
+  Place in the book, Page 2
 * On a chapter
-  100%
+  67%
