@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Log
 import android.view.View
 import com.google.gson.JsonPrimitive
 import kotlin.coroutines.resume
@@ -22,6 +23,7 @@ import platform.Foundation.NSString
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequest
 import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.NSUserDefaults
 import platform.Foundation.create
 import platform.Foundation.setValue
 import platform.UIKit.UIColor
@@ -201,7 +203,10 @@ open class WebView(context: Context) : View(context) {
         }
 
     fun evaluateJavascript(script: String, then: ValueCallback<String>?) {
-        web.evaluateJavaScript(own(script)) { out, _ -> then?.onReceiveValue(json(out)) }
+        web.evaluateJavaScript(own(script)) { out, wrong ->
+            if (wrong != null) told("a script: " + (wrong.userInfo["WKJavaScriptExceptionMessage"] ?: wrong.localizedDescription))
+            then?.onReceiveValue(json(out))
+        }
     }
 
     private fun json(what: Any?): String =
@@ -354,11 +359,13 @@ open class WebView(context: Context) : View(context) {
         }
 
         override fun webView(webView: WKWebView, didFinishNavigation: WKNavigation?) {
+            told("here: " + url?.substringAfterLast('/'))
             webViewClient.onPageFinished(this@WebView, url)
         }
 
         override fun webView(webView: WKWebView, didFailProvisionalNavigation: WKNavigation?, withError: NSError) {
             val asked = WebResourceRequest(Uri.parse(url.orEmpty()), true, false)
+            told("not here: " + withError.localizedDescription)
             val why = WebResourceError(withError.code.toInt(), withError.localizedDescription)
             webViewClient.onReceivedError(this@WebView, asked, why)
         }
@@ -367,6 +374,11 @@ open class WebView(context: Context) : View(context) {
             webViewClient.onRenderProcessGone(this@WebView, RenderProcessGoneDetail(true))
         }
     }
+}
+
+/** For the checks on a simulated iPhone: what the pages are doing. */
+private fun told(what: String) {
+    if (NSUserDefaults.standardUserDefaults.boolForKey("kueChecks")) Log.i("KueWeb", what)
 }
 
 object CookieManager {

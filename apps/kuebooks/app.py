@@ -40,6 +40,8 @@ edits = {
         ('"They open in their own apps. Quickest: share a book from there to KueBooks."', '"They open in their own apps."'),
     ],
     'TextPages.kt': [
+        # The first web page an iPhone app opens starts a program of its own, which can take a while.
+        ('const val LONGEST = 10_000L', 'const val LONGEST = 40_000L'),
         ("""        view.isVerticalScrollBarEnabled = layout == Layout.SCROLLED
 """, """        view.isVerticalScrollBarEnabled = layout == Layout.SCROLLED
         view.scrolls = layout == Layout.SCROLLED
