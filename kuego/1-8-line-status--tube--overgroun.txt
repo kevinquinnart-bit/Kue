@@ -1,10 +1,6 @@
   KueGo
 * Look again
   Line status
-* District, Part Closure, Boxing Day, 26 December to New Years Day, 1 January, no service between Earls Court and · tap fo
-  District
-  Part Closure
-  Boxing Day, 26 December to New Years Day, 1 January, no service between Earls Court and · tap for more
 * Elizabeth line, Part Closure, From Sunday 27 December until Sunday 3 January, no service between Stratford and Romford ·
   Elizabeth line
   Part Closure
@@ -25,6 +21,9 @@
 * DLR, Good Service
   DLR
   Good Service
+* District, Good Service
+  District
+  Good Service
 * Hammersmith & City, Good Service
   Hammersmith & City
   Good Service
@@ -36,5 +35,8 @@
   Good Service
 * Lioness, Good Service
   Lioness
+  Good Service
+* Metropolitan, Good Service
+  Metropolitan
   Good Service
   Buses: live times are in Near me.

@@ -3,19 +3,18 @@
 * KueGo, No home set
   KueGo
   No home set
-* Live times
-  Live times
-* Journeys
-  Journeys
-* Map, Dark
-  Map
-  Dark
-* Home and saved places, 0 saved
-  Home and saved places
-  0 saved
 * Look and feel, Text size 3 of 5
   Look and feel
   Text size 3 of 5
+* Theme, Theme, Same as the phone
+  Theme
+  Same as the phone
+  Text size
+  Aa
+  Aa
+  Stronger contrast, Stronger contrast, Fainter words made stronger.
+  Stronger contrast
+  Fainter words made stronger.
 * Notifications, None sent
   Notifications
   None sent
