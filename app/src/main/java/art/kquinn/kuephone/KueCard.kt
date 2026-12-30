@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.30
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -744,7 +744,7 @@ object KueCard {
 
     /**
      * Now playing: what plays in KueSounds or any other player, its picture, and back, play or pause, and on, from
-     * Android's media sessions. A tap on the words opens the player. With nothing playing, a tap opens KueSounds.
+     * Android's media sessions. A tap anywhere else on it opens the player. With nothing playing, a tap opens KueSounds.
      */
     @Composable
     private fun NowPlaying(context: Context) {
@@ -764,7 +764,10 @@ object KueCard {
             }
             return
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().cardTap("Open the player") { Media.openApp(context) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             val art = Media.art
             Box(
                 Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(K.Raised),
@@ -779,9 +782,7 @@ object KueCard {
                     )
                 else KueSettings.Icon(KueSettings.Icons.MUSIC, 22.dp, Pen.soft, 2f)
             }
-            Column(
-                Modifier.weight(1f).padding(horizontal = 10.dp).cardTap("Open the player") { Media.openApp(context) }
-            ) {
+            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(
                     Media.title,
                     color = Pen.words,

@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.30
 package art.kquinn.kuephone
 
 import android.app.ActivityOptions
@@ -154,17 +154,22 @@ class Dots : NotificationListenerService() {
         /** Opens what the notification points to (the chat, the email). */
         fun open(context: Context, note: Note) {
             val pi = note.open ?: return
-            runCatching {
-                if (Build.VERSION.SDK_INT >= 34) {
-                    val o =
-                        ActivityOptions.makeBasic()
-                            .setPendingIntentBackgroundActivityStartMode(
-                                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
-                            )
-                    pi.send(context, 0, null, null, null, null, o.toBundle())
-                } else pi.send()
-            }
-                .onFailure { Report.note("notification open: " + it.message) }
+            runCatching { send(context, pi) }.onFailure { Report.note("notification open: " + it.message) }
+        }
+
+        /**
+         * Opens the page another app gave as [pi]. From Android 14 it opens only when the app that asks says it may;
+         * without that nothing happens, and nothing says so.
+         */
+        fun send(context: Context, pi: PendingIntent) {
+            if (Build.VERSION.SDK_INT >= 34) {
+                val o =
+                    ActivityOptions.makeBasic()
+                        .setPendingIntentBackgroundActivityStartMode(
+                            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                        )
+                pi.send(context, 0, null, null, null, null, o.toBundle())
+            } else pi.send()
         }
 
         /** Clears the notification from the phone. */
@@ -310,16 +315,21 @@ object Media {
         }
     }
 
-    /** Opens the app that is playing. */
+    /** Opens the app that is playing: its player when it gives it, or else the app as it was left. */
     fun openApp(context: Context) {
         val c = controller ?: return
         val pi = c.sessionActivity
-        if (pi != null) runCatching { pi.send() }.onFailure { Report.note("media open: " + it.message) }
-        else
-            runCatching {
-                context.packageManager.getLaunchIntentForPackage(c.packageName)?.let {
-                    context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
+        val opened =
+            pi != null &&
+                runCatching { Dots.send(context, pi) }
+                    .onFailure { Report.note("media open: " + it.message) }
+                    .isSuccess
+        if (opened) return
+        runCatching {
+            context.packageManager.getLaunchIntentForPackage(c.packageName)?.let {
+                context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
+        }
+            .onFailure { Report.note("media open: " + it.message) }
     }
 }
