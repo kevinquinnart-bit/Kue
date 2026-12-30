@@ -1,6 +1,6 @@
   KueVault
-* KueVault
-  KueVault
+* Vault
+  Vault
 * Settings
   Nothing connected yet
   Choose a section to give it a place
