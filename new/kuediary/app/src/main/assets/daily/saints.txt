@@ -1,0 +1,366 @@
+01-01|Mary, Mother of God
+01-02|Saints Basil the Great and Gregory Nazianzen, Bishops and Doctors of the Church
+01-03|The Most Holy Name of Jesus|Saint Munchin, Bishop (Ireland)
+01-04|Saint Elizabeth Ann Seton
+01-05|Saint John Neumann, Bishop
+01-06|The Epiphany of the Lord
+01-07|Saint Raymond of Peñafort, Priest
+01-08|Saint Gudula, Virgin
+01-09|Saint Adrian of Canterbury, Abbot
+01-10|Saint William of Bourges, Bishop
+01-11|Saint Theodosius, Abbot
+01-12|Saint Aelred of Rievaulx, Abbot
+01-13|Saint Kentigern, Bishop (Scotland)|Saint Hilary, Bishop
+01-14|Saint Felix of Nola, Priest
+01-15|Saint Ita, Virgin (Ireland)
+01-16|Saint Fursa, Abbot and Missionary (Ireland)
+01-17|Saint Anthony, Abbot
+01-18|Saint Prisca, Martyr
+01-19|Saint Wulstan, Bishop
+01-20|Saint Fabian, Pope and Martyr|Saint Sebastian, Martyr
+01-21|Saint Agnes, Virgin and Martyr
+01-22|Saint Vincent, Deacon and Martyr
+01-23|Saint Ildephonsus, Bishop
+01-24|Saint Francis de Sales, Bishop
+01-25|The Conversion of Saint Paul the Apostle
+01-26|Saints Timothy and Titus, Bishops
+01-27|Saint Angela Merici, Virgin
+01-28|Saint Thomas Aquinas, Priest
+01-29|Saint Gildas the Wise, Abbot
+01-30|Saint Aidan, Bishop (Ireland)
+01-31|Saint John Bosco, Priest
+02-01|Saint Brigid of Kildare, Abbess (Ireland)
+02-02|The Presentation of the Lord (Candlemas)
+02-03|Saint Blaise, Bishop and Martyr|Saint Ansgar, Bishop
+02-04|Saint Gilbert of Sempringham, Priest
+02-05|Saint Agatha, Virgin and Martyr
+02-06|Saint Paul Miki and Companions, Martyrs
+02-07|Saint Mel, Bishop (Ireland)
+02-08|Saint Jerome Emiliani|Saint Josephine Bakhita, Virgin
+02-09|Saint Teilo, Bishop (Wales)
+02-10|Saint Scholastica, Virgin
+02-11|Our Lady of Lourdes|Saint Gobnait, Virgin (Ireland)
+02-12|Saint Eulalia of Barcelona, Martyr
+02-13|Saint Modomnoc, who took bees to Ireland
+02-14|Saints Cyril, Monk, and Methodius, Bishop
+02-15|Saint Claude de la Colombière, Priest
+02-16|Saint Juliana of Nicomedia, Martyr
+02-17|The Seven Founders of the Order of Servants of the Blessed Virgin Mary|Saint Fintan, Abbot (Ireland)
+02-18|Saint Colman of Lindisfarne, Bishop
+02-19|Saint Conrad of Piacenza, Hermit
+02-20|Saints Francisco and Jacinta Marto
+02-21|Saint Peter Damian, Bishop
+02-22|The Chair of Saint Peter the Apostle
+02-23|Saint Polycarp, Bishop and Martyr
+02-24|Saint Ethelbert, King of Kent
+02-25|Saint Walburga, Abbess
+02-26|Saint Porphyry of Gaza, Bishop
+02-27|Saint Gregory of Narek, Abbot
+02-28|Saint Romanus of Condat, Abbot
+02-29|Saint Oswald of Worcester, Bishop
+03-01|Saint David, Bishop
+03-02|Saint Chad, Bishop
+03-03|Saint Katharine Drexel, Virgin
+03-04|Saint Casimir
+03-05|Saint Kieran, Bishop (Ireland)
+03-06|Saint Colette, Virgin
+03-07|Saints Perpetua and Felicity, Martyrs
+03-08|Saint John of God, Religious|Saint Senan, Bishop (Ireland)
+03-09|Saint Frances of Rome, Religious
+03-10|Saint John Ogilvie, Priest and Martyr (Scotland)
+03-11|Saint Aengus, Bishop and Abbot (Ireland)
+03-12|Saint Maximilian of Tebessa, Martyr
+03-13|Saint Gerald of Mayo, Abbot
+03-14|Saint Matilda, Queen
+03-15|Saint Clement Mary Hofbauer, Priest
+03-16|Saint Heribert of Cologne, Bishop
+03-17|Saint Patrick, Bishop
+03-18|Saint Cyril of Jerusalem, Bishop
+03-19|Saint Joseph, Spouse of the Blessed Virgin Mary
+03-20|Saint Cuthbert, Bishop
+03-21|Saint Enda, Abbot (Ireland)
+03-22|Saint Nicholas Owen, Martyr, maker of priest holes
+03-23|Saint Turibius of Mogrovejo, Bishop
+03-24|Saint Macartan, Bishop (Ireland)
+03-25|The Annunciation of the Lord
+03-26|Saint Ludger, Bishop
+03-27|Saint Rupert of Salzburg, Bishop
+03-28|Saint Guntram, King
+03-29|Saint Eustace of Luxeuil, Abbot
+03-30|Saint John Climacus, Abbot
+03-31|Saint Benjamin, Deacon and Martyr
+04-01|Saint Ceallach, Bishop (Ireland)
+04-02|Saint Francis of Paola, Hermit
+04-03|Saint Richard of Chichester, Bishop
+04-04|Saint Isidore, Bishop
+04-05|Saint Vincent Ferrer, Priest
+04-06|Saint Peter of Verona, Martyr
+04-07|Saint John Baptist de la Salle, Priest
+04-08|Saint Julie Billiart, Virgin
+04-09|Saint Waltrude, Abbess
+04-10|Saint Fulbert of Chartres, Bishop
+04-11|Saint Stanislaus, Bishop and Martyr
+04-12|Saint Zeno of Verona, Bishop
+04-13|Saint Martin I, Pope and Martyr
+04-14|Saint Lydwina of Schiedam, Virgin
+04-15|Saint Padarn, Bishop
+04-16|Saint Bernadette Soubirous, Virgin|Saint Magnus of Orkney, Martyr
+04-17|Saint Donnan of Eigg, Martyr
+04-18|Saint Laserian, Bishop (Ireland)
+04-19|Saint Alphege, Bishop and Martyr
+04-20|Saint Beuno, Abbot (Wales)
+04-21|Saint Anselm, Bishop
+04-22|Saint Theodore of Sykeon, Bishop
+04-23|Saint George, Martyr|Saint Adalbert, Bishop and Martyr
+04-24|Saint Fidelis of Sigmaringen, Priest and Martyr
+04-25|Saint Mark, Evangelist
+04-26|Our Lady of Good Counsel
+04-27|Saint Asicus, Bishop (Ireland)
+04-28|Saint Peter Chanel, Priest and Martyr|Saint Louis Marie Grignion de Montfort, Priest
+04-29|Saint Catherine of Siena, Virgin
+04-30|Saint Pius V, Pope and Religious
+05-01|Saint Joseph the Worker
+05-02|Saint Athanasius, Bishop
+05-03|Saints Philip and James, Apostles
+05-04|The English Martyrs|Saint Conleth, Bishop (Ireland)
+05-05|Saint Asaph, Bishop (Wales)|Blessed Edmund Rice, Religious (Ireland)
+05-06|Saint Dominic Savio
+05-07|Saint John of Beverley, Bishop
+05-08|Saint Peter of Tarentaise, Bishop
+05-09|Saint Pachomius, Abbot
+05-10|Saint John of Ávila, Priest|Saint Comgall, Abbot (Ireland)
+05-11|Saint Majolus of Cluny, Abbot
+05-12|Saints Nereus and Achilleus, Martyrs|Saint Pancras, Martyr
+05-13|Our Lady of Fatima
+05-14|Saint Matthias, Apostle
+05-15|Saint Carthage, Bishop (Ireland)
+05-16|Saint Brendan, Abbot (Ireland)
+05-17|Saint Paschal Baylon, Religious
+05-18|Saint John I, Pope and Martyr
+05-19|Saint Dunstan, Bishop
+05-20|Saint Bernardine of Siena, Priest, Religious and Missionary
+05-21|Saint Christopher Magallanes, Priest, and Companions, Martyrs
+05-22|Saint Rita of Cascia, Religious
+05-23|Saint John Baptist de Rossi, Priest
+05-24|Our Lady, Help of Christians
+05-25|Saint Bede the Venerable, Priest|Saint Gregory VII, Pope|Saint Mary Magdalene de' Pazzi, Virgin
+05-26|Saint Philip Neri, Priest
+05-27|Saint Augustine of Canterbury, Bishop
+05-28|Saint Germain of Paris, Bishop
+05-29|Saint Paul VI, Pope
+05-30|Saint Joan of Arc, Virgin
+05-31|The Visitation of the Blessed Virgin Mary
+06-01|Saint Justin, Martyr
+06-02|Saints Marcellinus and Peter, Martyrs
+06-03|Saints Charles Lwanga and Companions, Martyrs|Saint Kevin, Abbot (Ireland)
+06-04|Saint Petroc, Abbot
+06-05|Saint Boniface, Bishop and Martyr
+06-06|Saint Norbert, Bishop|Saint Jarlath, Bishop (Ireland)
+06-07|Saint Colman of Dromore, Bishop (Ireland)
+06-08|Saint William of York, Bishop
+06-09|Saint Ephrem, Deacon|Saint Columba, Abbot
+06-10|Saint Ithamar of Rochester, Bishop
+06-11|Saint Barnabas, Apostle
+06-12|Saint Onuphrius, Hermit
+06-13|Saint Anthony of Padua, Priest
+06-14|Saint Davnet, Virgin (Ireland)
+06-15|Saint Vitus, Martyr
+06-16|Saint Richard of Chichester, Bishop
+06-17|Saint Botolph, Abbot
+06-18|Saint Elisabeth of Schönau, Virgin
+06-19|Saint Romuald, Abbot
+06-20|The Irish Martyrs|Saint Alban, Martyr|Saints Alban, Julius and Aaron, Martyrs (Wales)
+06-21|Saint Aloysius Gonzaga, Religious
+06-22|Saint Paulinus of Nola, Bishop|Saints John Fisher, Bishop, and Thomas More, Martyrs
+06-23|Saint Etheldreda, Abbess
+06-24|The Birth of Saint John the Baptist
+06-25|Saint Moluag of Lismore, Abbot
+06-26|Saint Josemaría Escrivá, Priest
+06-27|Saint Cyril of Alexandria, Bishop
+06-28|Saint Irenaeus, Bishop and Martyr
+06-29|Saints Peter and Paul, Apostles
+06-30|The First Martyrs of Rome
+07-01|Saint Oliver Plunket, Bishop and Martyr
+07-02|Saint Otto of Bamberg, Bishop
+07-03|Saint Thomas, Apostle
+07-04|Saint Elizabeth of Portugal
+07-05|Saint Anthony Zaccaria, Priest
+07-06|Saint Maria Goretti, Virgin and Martyr|Saint Moninne, Virgin (Ireland)
+07-07|Saint Maelruain, Bishop and Abbot (Ireland)
+07-08|Saint Kilian, Bishop and Martyr (Ireland)
+07-09|Saint Augustine Zhao Rong, Priest, and Companions, Martyrs
+07-10|Saints Rufina and Secunda, Martyrs
+07-11|Saint Benedict, Abbot
+07-12|Saint John Jones, Priest and Martyr (Wales)
+07-13|Saint Henry
+07-14|Saint Camillus de Lellis, Priest
+07-15|Saint Bonaventure, Bishop
+07-16|Our Lady of Mount Carmel
+07-17|Saint Alexius
+07-18|Saint Frederick of Utrecht, Bishop
+07-19|Saint Macrina the Younger, Virgin
+07-20|Saint Apollinaris, Bishop and Martyr
+07-21|Saint Lawrence of Brindisi, Priest
+07-22|Saint Mary Magdalene
+07-23|Saint Bridget, Religious
+07-24|Saint Sharbel Makhlūf, Priest|Saint Declan, Bishop (Ireland)
+07-25|Saint James, Apostle|Saints Philip Evans and John Lloyd, Priests and Martyrs (Wales)
+07-26|Saints Joachim and Anne, Parents of the Blessed Virgin Mary
+07-27|Saint Pantaleon, Martyr
+07-28|Saint Samson of Dol, Bishop
+07-29|Saints Martha, Mary and Lazarus
+07-30|Saint Peter Chrysologus, Bishop
+07-31|Saint Ignatius of Loyola, Priest
+08-01|Saint Alphonsus Liguori, Bishop
+08-02|Saint Eusebius of Vercelli, Bishop|Saint Peter Julian Eymard, Priest
+08-03|Saint Germanus of Auxerre, Bishop (Wales)
+08-04|Saint John Vianney, Priest
+08-05|The Dedication of the Basilica of Saint Mary Major
+08-06|The Transfiguration of the Lord
+08-07|Saint Sixtus II, Pope, and Companions, Martyrs|Saint Cajetan, Priest
+08-08|Saint Dominic, Priest
+08-09|Saint Teresa Benedicta of the Cross (Edith Stein), Virgin and Martyr
+08-10|Saint Lawrence, Deacon and Martyr
+08-11|Saint Clare, Virgin
+08-12|Saint Jane Frances de Chantal, Religious|Saint Muredach, Bishop (Ireland)|Saint Attracta, Virgin (Ireland)|Saint Lelia, Virgin (Ireland)
+08-13|Saints Pontian, Pope, and Hippolytus, Priest, Martyrs|Saint Fachtna, Bishop (Ireland)
+08-14|Saint Maximilian Kolbe, Priest and Martyr
+08-15|The Assumption of the Blessed Virgin Mary
+08-16|Saint Stephen of Hungary
+08-17|Our Lady of Knock
+08-18|Saint Helena, Empress
+08-19|Saint John Eudes, Priest
+08-20|Saint Bernard, Abbot
+08-21|Saint Pius X, Pope
+08-22|The Queenship of the Blessed Virgin Mary
+08-23|Saint Rose of Lima, Virgin|Saint Eoghan, Bishop (Ireland)
+08-24|Saint Bartholomew, Apostle
+08-25|Saint Louis|Saint Joseph of Calasanz, Priest
+08-26|Blessed Dominic Barberi, Priest|Saint David Lewis, Priest and Martyr (Wales)
+08-27|Saint Monica
+08-28|Saint Augustine, Bishop
+08-29|The Passion of Saint John the Baptist
+08-30|Saints Margaret Clitherow, Anne Line and Margaret Ward, Martyrs|Saint Fiacre, Monk (Ireland)
+08-31|Saint Aidan, Bishop, and the Saints of Lindisfarne
+09-01|Saint Giles, Abbot
+09-02|Saint William of Roskilde, Bishop
+09-03|Saint Gregory the Great, Pope
+09-04|Saint Cuthbert, Bishop|Saint Mac Nissi, Bishop (Ireland)
+09-05|Saint Teresa of Calcutta, Virgin
+09-06|Saint Bega, Virgin
+09-07|Saint Cloud, Priest
+09-08|The Nativity of the Blessed Virgin Mary
+09-09|Saint Ciaran, Abbot (Ireland)|Saint Peter Claver, Priest
+09-10|Saint Nicholas of Tolentino, Priest
+09-11|Saint Deiniol, Bishop (Wales)
+09-12|The Most Holy Name of Mary|Saint Ailbe, Bishop (Ireland)
+09-13|Saint John Chrysostom, Bishop
+09-14|The Exaltation of the Holy Cross
+09-15|Our Lady of Sorrows
+09-16|Saints Cornelius, Pope, and Cyprian, Bishop, Martyrs|Saint Ninian, Bishop (Scotland)
+09-17|Saint Hildegard of Bingen, Abbess|Saint Robert Bellarmine, Bishop
+09-18|Saint Joseph of Cupertino, Priest
+09-19|Saint Januarius, Bishop and Martyr|Saint Theodore of Canterbury, Bishop
+09-20|Saints Andrew Kim Tae-gŏn, Priest, Paul Chŏng Ha-sang and Companions, Martyrs
+09-21|Saint Matthew, Apostle and Evangelist
+09-22|Saint Maurice and Companions, Martyrs
+09-23|Saint Pius of Pietrelcina (Padre Pio), Priest
+09-24|Our Lady of Walsingham
+09-25|Saint Finbarr, Bishop (Ireland)
+09-26|Saints Cosmas and Damian, Martyrs
+09-27|Saint Vincent de Paul, Priest
+09-28|Saint Wenceslaus, Martyr|Saint Lawrence Ruiz and Companions, Martyrs
+09-29|Saints Michael, Gabriel and Raphael, Archangels
+09-30|Saint Jerome, Priest
+10-01|Saint Thérèse of Lisieux, Virgin
+10-02|The Holy Guardian Angels
+10-03|Blessed Columba Marmion, Priest (Ireland)
+10-04|Saint Francis of Assisi
+10-05|Saint Faustina Kowalska, Virgin
+10-06|Saint Bruno, Priest
+10-07|Our Lady of the Rosary
+10-08|Saint Pelagia, Virgin and Martyr
+10-09|Saint John Henry Newman, Priest|Saint Denis, Bishop, and Companions, Martyrs|Saint John Leonardi, Priest
+10-10|Saint Paulinus of York, Bishop
+10-11|Saint John XXIII, Pope|Saint Canice, Abbot (Ireland)
+10-12|Saint Wilfrid, Bishop
+10-13|Saint Edward the Confessor
+10-14|Saint Callistus I, Pope and Martyr
+10-15|Saint Teresa of Ávila, Virgin
+10-16|Saint Hedwig, Religious|Saint Margaret Mary Alacoque, Virgin|Saint Richard Gwyn, Martyr (Wales)|Saint Gall, Abbot and Missionary (Ireland)
+10-17|Saint Ignatius of Antioch, Bishop and Martyr
+10-18|Saint Luke, Evangelist
+10-19|Saints John de Brébeuf and Isaac Jogues, Priests, and Companions, Martyrs|Saint Paul of the Cross, Priest
+10-20|Saint Mary Bertilla Boscardin, Virgin
+10-21|Saint Ursula and Companions, Martyrs
+10-22|Saint John Paul II, Pope
+10-23|Saint John of Capistrano, Priest
+10-24|Saint Anthony Mary Claret, Bishop
+10-25|The Six Welsh Martyrs and Companions
+10-26|Saints Chad and Cedd, Bishops
+10-27|Saint Otteran, Monk (Ireland)
+10-28|Saints Simon and Jude, Apostles
+10-29|Saint Colman of Kilmacduagh, Bishop (Ireland)
+10-30|Saint Marcellus the Centurion, Martyr
+10-31|Saint Alphonsus Rodriguez, Religious
+11-01|All Saints
+11-02|All Souls' Day
+11-03|Saint Malachy, Bishop (Ireland)|Saint Martin de Porres, Religious|Saint Winefride, Virgin
+11-04|Saint Charles Borromeo, Bishop
+11-05|Saint Guido Maria Conforti, Bishop
+11-06|All Saints of Wales|All Saints of Ireland|Saint Illtud, Abbot (Wales)
+11-07|Saint Willibrord, Bishop
+11-08|Blessed John Duns Scotus, Priest
+11-09|The Dedication of the Lateran Basilica
+11-10|Saint Leo the Great, Pope
+11-11|Saint Martin of Tours, Bishop
+11-12|Saint Josaphat, Bishop and Martyr
+11-13|Saint Homobonus
+11-14|Saint Dyfrig, Bishop (Wales)|Saint Laurence O'Toole, Bishop (Ireland)
+11-15|Saint Albert the Great, Bishop
+11-16|Saint Margaret of Scotland|Saint Gertrude, Virgin|Saint Edmund of Abingdon, Bishop
+11-17|Saint Elizabeth of Hungary, Religious|Saint Hilda, Abbess|Saint Hugh of Lincoln, Bishop
+11-18|The Dedication of the Basilicas of Saints Peter and Paul, Apostles
+11-19|Saint Mechtilde of Hackeborn, Virgin
+11-20|Saint Edmund, King and Martyr
+11-21|The Presentation of the Blessed Virgin Mary
+11-22|Saint Cecilia, Virgin and Martyr
+11-23|Saint Clement I, Pope and Martyr|Saint Columban, Abbot
+11-24|Saint Andrew Dũng-Lạc, Priest, and Companions, Martyrs
+11-25|Saint Catherine of Alexandria, Virgin and Martyr|Saint Colman of Cloyne, Bishop (Ireland)
+11-26|Saint Leonard of Port Maurice, Priest
+11-27|Saint Fergal, Bishop and Missionary (Ireland)
+11-28|Saint Catherine Labouré, Virgin
+11-29|Saint Saturninus of Toulouse, Bishop and Martyr
+11-30|Saint Andrew, Apostle
+12-01|Saint Eligius, Bishop
+12-02|Saint Bibiana, Martyr
+12-03|Saint Francis Xavier, Priest
+12-04|Saint John Damascene, Priest
+12-05|Saint Sabas, Abbot
+12-06|Saint Nicholas, Bishop
+12-07|Saint Ambrose, Bishop
+12-08|The Immaculate Conception of the Blessed Virgin Mary
+12-09|Saint Juan Diego Cuauhtlatoatzin
+12-10|Our Lady of Loreto|Saint John Roberts, Priest and Martyr (Wales)
+12-11|Saint Damasus I, Pope
+12-12|Our Lady of Guadalupe|Saint Finian, Bishop (Ireland)
+12-13|Saint Lucy, Virgin and Martyr
+12-14|Saint John of the Cross, Priest
+12-15|Saint Mary di Rosa, Virgin
+12-16|Saint Adelaide, Empress
+12-17|Saint John of Matha, Priest
+12-18|Saint Flannan, Bishop (Ireland)
+12-19|Saint Anastasius I, Pope
+12-20|Saint Fachanan, Bishop (Ireland)
+12-21|Saint Peter Canisius, Priest
+12-22|Saint Frances Xavier Cabrini, Virgin
+12-23|Saint John of Kanty, Priest
+12-24|Christmas Eve
+12-25|The Nativity of the Lord (Christmas)
+12-26|Saint Stephen, the First Martyr
+12-27|Saint John, Apostle and Evangelist
+12-28|The Holy Innocents, Martyrs
+12-29|Saint Thomas Becket, Bishop and Martyr
+12-30|Saint Egwin of Evesham, Bishop
+12-31|Saint Sylvester I, Pope
