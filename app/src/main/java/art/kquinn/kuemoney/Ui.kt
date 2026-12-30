@@ -1,9 +1,10 @@
-// v2026.12.27.4
+// v2026.12.30
 package art.kquinn.kuemoney
 
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -323,6 +324,15 @@ sealed class Screen {
 
     data object Import : Screen()
 
+    /** The banks on this phone and the rest of the country's. */
+    data object Banks : Screen()
+
+    /** One bank, by its name and country; [app]: the one on this phone. */
+    data class Account(val name: String, val app: String?, val area: String?) : Screen()
+
+    /** Any app on the phone, for a bank that isn't listed. */
+    data object Apps : Screen()
+
     data class DebtEdit(val id: String) : Screen()
 
     data class ScoreEdit(val id: String) : Screen()
@@ -335,6 +345,9 @@ object Ui {
     var tab by mutableStateOf("budget")
     /** A link shared to KueMoney from another app, to watch its price. */
     var shared by mutableStateOf("")
+    /** Statements shared to KueMoney from a bank's app, and that bank's name when it is known. */
+    var statements by mutableStateOf<List<Uri>>(emptyList())
+    var whose = ""
 
     private val tabs =
         listOf(
@@ -380,7 +393,17 @@ object Ui {
                 shared = ""
             }
         }
-        BackHandler(enabled = screen != Screen.Home) { screen = Screen.Home }
+        // Statements shared in are read, and shown to be checked, once unlocked.
+        LaunchedEffect(statements, Lock.locked) {
+            if (statements.isNotEmpty() && !Lock.locked) {
+                Importing.open(context, statements, whose)
+                screen = Screen.Import
+                statements = emptyList()
+            }
+        }
+        BackHandler(enabled = screen != Screen.Home) {
+            screen = if (screen is Screen.Account || screen == Screen.Apps) Screen.Banks else Screen.Home
+        }
         BackHandler(enabled = screen == Screen.Home && tab != "budget") { tab = "budget" }
 
         // Settings › Look and feel › Text size: every word drawn bigger or smaller.
@@ -424,13 +447,19 @@ object Ui {
                                     }
                                 is Screen.TxnEdit -> key(s.id) { TxnPage.Show(s.id, onBack = home) }
                                 Screen.Import -> ImportPage.Show(onBack = home)
+                                Screen.Banks -> BanksPage.Show(go, onBack = home)
+                                is Screen.Account ->
+                                    key(s) {
+                                        AccountPage.Show(s.name, s.app, s.area, go, onBack = { screen = Screen.Banks })
+                                    }
+                                Screen.Apps -> AppsPage.Show(onBack = { screen = Screen.Banks })
                                 is Screen.DebtEdit -> key(s.id) { DebtPage.Show(s.id, onBack = home) }
                                 is Screen.ScoreEdit -> key(s.id) { ScorePage.Show(s.id, onBack = home) }
                                 is Screen.WatchEdit ->
                                     key(s.id + s.shared) {
                                         WatchPage.Show(s.id, s.shared, onBack = home)
                                     }
-                                Screen.Settings -> SettingsPage.Show(onBack = home)
+                                Screen.Settings -> SettingsPage.Show(go, onBack = home)
                             }
                         }
                     }

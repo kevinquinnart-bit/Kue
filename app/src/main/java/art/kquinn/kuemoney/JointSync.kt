@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package art.kquinn.kuemoney
 
 import android.content.Context
@@ -249,8 +249,9 @@ object JointSync {
             }
 
         val fixed = withContext(Dispatchers.Main) { Joint.fixed(Money.payments.toList(), partner) }
-        val doc = JointDoc(1, merged, fixed, partner, now)
-        if (stamp != null && merged == remoteLines && fixed == remote.fixed && partner == remote.partner) return true
+        val doc = JointDoc(1, merged, fixed, partner, now, Sums.sign)
+        val same = fixed == remote.fixed && partner == remote.partner && Sums.sign == remote.sign
+        if (stamp != null && merged == remoteLines && same) return true
 
         // Send, only if nobody wrote since the fetch.
         val body = "{\"fields\":{\"data\":{\"stringValue\":\"" + Joint.seal(gson.toJson(doc), key) + "\"}}}"

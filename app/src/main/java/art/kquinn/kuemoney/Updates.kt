@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.30
 package art.kquinn.kuemoney
 
 import android.app.NotificationChannel
@@ -351,6 +351,8 @@ object Updates {
     fun busy(): String? =
         when {
             JointSync.busy -> "it is fetching the joint budget"
+            Importing.busy -> "it is reading a statement"
+            Importing.list.isNotEmpty() -> "a statement is waiting to be brought in"
             else -> null
         }
 

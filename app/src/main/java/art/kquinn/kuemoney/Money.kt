@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.30
 package art.kquinn.kuemoney
 
 import android.content.Context
@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -55,18 +54,19 @@ object Sums {
     val everies = listOf("week", "4 weeks", "month", "quarter", "year")
     val kinds = listOf("Subscription", "Bill", "Insurance", "Loan", "Other")
 
+    /** How money is written where the person banks: "£", "€", "kr". */
+    var sign by mutableStateOf("£")
+
     /** "£1,234.50". */
-    fun money(pence: Long): String = (if (pence < 0) "-" else "") + "£" + "%,.2f".format(abs(pence) / 100.0)
+    fun money(pence: Long): String {
+        val mark = if (sign.length > 1) "$sign " else sign
+        return (if (pence < 0) "-" else "") + mark + "%,.2f".format(Locale.UK, abs(pence) / 100.0)
+    }
 
     /** Typed money ("45", "45.5", "£1,045.50") to pence; null when it isn't a sum. */
     fun pence(typed: String): Long? {
-        val t = typed.replace("£", "").replace(",", "").trim()
-        if (t.isEmpty()) return 0
-        return t.toBigDecimalOrNull()
-            ?.takeIf { it.signum() >= 0 }
-            ?.movePointRight(2)
-            ?.setScale(0, RoundingMode.HALF_UP)
-            ?.toLong()
+        if (typed.isBlank() || typed.trim() == sign) return 0
+        return Read.money(typed)?.takeIf { it >= 0 }
     }
 
     /** What a payment comes to in an average month (a weekly one is 52 a year, so 52 ÷ 12 a month). */

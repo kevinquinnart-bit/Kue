@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.30
 package art.kquinn.kuemoney
 
 import androidx.compose.foundation.layout.Arrangement
@@ -210,11 +210,13 @@ object DebtPage {
                 Parts.Chips("Kind", listOf("Credit card", "Loan", "Overdraft", "Buy now pay later", "Other"), kind) {
                     kind = it
                 }
-                Bits.Field("Owed now", balance, "£1,250", number = true) { balance = it.take(12) }
+                Bits.Field("Owed now", balance, Sums.money(125000), number = true) { balance = it.take(12) }
                 if (kind == "Credit card" || kind == "Overdraft")
-                    Bits.Field("Limit", limit, "£3,000", number = true) { limit = it.take(12) }
+                    Bits.Field("Limit", limit, Sums.money(300000), number = true) { limit = it.take(12) }
                 Bits.Field("Interest rate (APR %)", apr, "24.9", number = true) { apr = it.take(6) }
-                Bits.Field("Minimum or monthly payment", minimum, "£35", number = true) { minimum = it.take(12) }
+                Bits.Field("Minimum or monthly payment", minimum, Sums.money(3500), number = true) {
+                    minimum = it.take(12)
+                }
                 if (kind == "Credit card")
                     Bits.DateRow("0% deal ends", promo, "No 0% deal", clear = true) { promo = it }
                 Words("The monthly payment is counted in your budget under Housing and debts.", 12, K.Soft)

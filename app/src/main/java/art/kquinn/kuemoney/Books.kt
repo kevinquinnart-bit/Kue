@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package art.kquinn.kuemoney
 
 import android.content.Context
@@ -9,13 +9,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.abs
 
 /** The person's choices that aren't money: which apps' notices to use, shops' categories, hunter answers. */
 data class BookChoices(
     val useApps: List<String> = emptyList(),
+    /** Bank apps' notifications whose words Android hid, "app|2026-12-30" each, the newest last. */
+    val hidden: List<String> = emptyList(),
     val ignoreApps: List<String> = emptyList(),
     /** Shop words → the category the person chose for it. */
     val learned: Map<String, String> = emptyMap(),
@@ -29,6 +34,10 @@ data class BookChoices(
     val gone: Map<String, Long> = emptyMap(),
     /** Check watched prices once a day. */
     val watchDaily: Boolean = true,
+    /** The country whose banks are listed and whose money is used; blank for the one the phone is in. */
+    val area: String = "",
+    /** An app and a wording of its notifications → what the person said it means: "out", "in" or "no". */
+    val wordings: Map<String, String> = emptyMap(),
 )
 
 object Books {
@@ -39,6 +48,10 @@ object Books {
     val watches = mutableStateListOf<Watch>()
     val waiting = mutableStateListOf<Waiting>()
     var choices by mutableStateOf(BookChoices())
+        private set
+
+    /** The country whose banks are listed, and whose money every sum is in. */
+    var area by mutableStateOf(UK)
         private set
 
     private val gson = Gson()
@@ -64,7 +77,11 @@ object Books {
         val h: List<String>? = c.hiddenTips
         val x: List<String>? = c.closed
         val g: Map<String, Long>? = c.gone
+        val place: String? = c.area
+        val w: Map<String, String>? = c.wordings
         return c.copy(
+            area = place ?: "",
+            wordings = w ?: emptyMap(),
             gone = g ?: emptyMap(),
             useApps = a ?: emptyList(),
             ignoreApps = b ?: emptyList(),
@@ -114,6 +131,30 @@ object Books {
     fun choose(change: (BookChoices) -> BookChoices) {
         choices = change(choices)
         write("choices", choices)
+    }
+
+    /** Lists the banks of another country and puts every sum in its money; blank goes back to the phone's own. */
+    fun chooseArea(code: String) {
+        choose { it.copy(area = code) }
+        settleArea()
+        hearAgain(true)
+        if (JointSync.on) JointSync.soon(app)
+    }
+
+    /**
+     * What was kept before a country could be chosen is in pounds, and stays so whatever country the phone is in. Done
+     * once; a copy without a word on countries is one from before.
+     */
+    private fun settleMoney() {
+        val kept = Vault.read(app, "choices")
+        if (kept == null && Vault.has(app, "choices") || kept?.contains("\"area\"") == true) return
+        val used = names.any { it != "choices" && (Vault.read(app, it)?.length ?: 0) > 2 }
+        choose { it.copy(area = if (used) UK.code else "") }
+    }
+
+    private fun settleArea() {
+        area = Banks.area(choices.area) ?: Banks.here(app)
+        Sums.sign = area.sign
     }
 
     fun newId(): String = UUID.randomUUID().toString()
@@ -176,33 +217,62 @@ object Books {
 
     // Bank app notices
 
-    /** A money notice from [pkg]: used now if the app is chosen, kept waiting if not asked about yet, else dropped. */
-    fun notice(pkg: String, app: String, day: LocalDate, got: Notices.Got, key: String) {
-        if (pkg in choices.ignoreApps) return
-        if (pkg in choices.useApps) {
-            addNotice(
-                Txn(
-                    "",
-                    day.toString(),
-                    got.pence,
-                    got.text,
-                    Cats.guess(got.text, got.pence, choices.learned),
-                    "notice",
-                    app,
-                    got.raw,
-                )
-            )
+    /** Whether an app's notifications are read: a listed bank's are unless it is left out, another's once chosen. */
+    fun reads(app: String): Boolean =
+        app !in choices.ignoreApps && (app in choices.useApps || Banks.forApp(app, area) != null)
+
+    /**
+     * A notification from [from], which the phone calls [label], put up at [at] (ms). A payment in it goes in the
+     * spending. One worded so that it isn't plain which way the money went waits to be asked about, and so do one only
+     * told in another country's money and the first from an app that isn't a listed bank's.
+     */
+    fun hear(from: String, label: String, at: Long, title: String, body: String) {
+        if (from in choices.ignoreApps) return
+        val bank = Banks.forApp(from, area)
+        val day = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
+        val answers = choices.wordings.filterKeys { it.startsWith("$from|") }.mapKeys { it.key.substringAfter('|') }
+        val got = Notices.read(title, body, area, bank, answers)
+        if (got == null) {
+            Notices.card(title, body, day, area, bank)?.let { cardAlert(day, it) }
             return
         }
+        val account = (if (got.card.isEmpty()) null else Banks.named(got.card, area)?.name) ?: bank?.name ?: label
+        val t = Txn("", day.toString(), got.pence, got.text, "", "notice", account, got.raw, at, from)
+        when {
+            got.other.isNotEmpty() -> if (reads(from)) wait(t, label, "", got.other)
+            reads(from) && got.sure -> addNotice(t)
+            reads(from) -> wait(t, label, got.wording)
+            got.sure -> wait(t, label, "")
+        }
+    }
+
+    /**
+     * Notices that wait with no question of their own to answer, read again: those of an app that has become a listed
+     * bank's since and, with [foreign], those in another country's money, once the country is changed.
+     */
+    private fun hearAgain(foreign: Boolean) {
+        val old = waiting.filter {
+            it.wording.isEmpty() && it.raw.isNotEmpty() && (foreign || it.other.isEmpty()) && reads(it.pkg)
+        }
+        if (old.isEmpty()) return
+        drop(old)
+        for (w in old) {
+            val noon = Read.day(w.day)?.let { LocalDate.parse(it).atTime(12, 0).atZone(ZoneId.systemDefault()) }
+            val at = if (w.at > 0) w.at else noon?.toInstant()?.toEpochMilli() ?: continue
+            hear(w.pkg, w.app, at, w.raw.substringBefore(". "), w.raw.substringAfter(". ", ""))
+        }
+    }
+
+    private fun wait(t: Txn, label: String, wording: String, other: String = "") {
+        val key = t.app + "|" + t.at + "|" + t.pence
         if (waiting.any { it.key == key }) return
-        waiting.add(Waiting(pkg, app, day.toString(), got.pence, got.text, key, got.raw))
+        waiting.add(Waiting(t.app, label, t.day, t.pence, t.text, key, t.raw, t.at, wording, other))
         while (waiting.size > 300) waiting.removeAt(0)
         saveWaiting()
     }
 
     /** A card company's alert: the card it's about is updated, or added if it isn't in Credit yet. */
-    fun cardAlert(pkg: String, day: LocalDate, c: Notices.Card) {
-        if (pkg in choices.ignoreApps) return
+    private fun cardAlert(day: LocalDate, c: Notices.Card) {
         val first = c.issuer.lowercase(Locale.UK).substringBefore(' ')
         val old = debts.firstOrNull {
             it.kind == "Credit card" && it.name.lowercase(Locale.UK).contains(first)
@@ -215,27 +285,71 @@ object Books {
     private fun addNotice(t: Txn) {
         if (Notices.sentence(t.text)) return
         val twin = Notices.twin(t, txns)
-        if (twin == null) {
-            addTxns(listOf(t))
+        if (twin != null) {
+            if (twin.text == "Payment" && t.text != "Payment") putTxn(twin.copy(text = t.text, category = category(t)))
             return
         }
-        if (twin.text == "Payment" && t.text != "Payment") putTxn(twin.copy(text = t.text, category = t.category))
+        // One that a statement brought in already.
+        if (Csv.fresh(listOf(t), txns.filter { it.source == "csv" }).isEmpty()) return
+        txns.add(t.copy(id = newId(), category = category(t)))
+        sortTxns()
+        saveTxns()
+    }
+
+    /** What comes in to a credit card is its own bill being paid, not income. */
+    private fun category(t: Txn): String =
+        if (t.pence > 0 && Banks.forApp(t.app, area)?.isCard == true) "Transfers"
+        else Cats.guess(t.text, t.pence, choices.learned)
+
+    /** What a waiting notice tells of, as a movement that isn't kept yet. */
+    fun Waiting.txn(pence: Long = this.pence): Txn {
+        val account = Banks.forApp(pkg, area)?.name ?: app
+        return Txn("", day, pence, text, "", "notice", account, raw, at, pkg)
+    }
+
+    /** What the person said a notice means, for it and for every one from that app worded the same, now and later. */
+    fun answer(w: Waiting, said: String) {
+        choose { it.copy(wordings = it.wordings + (w.pkg + "|" + w.wording to said)) }
+        val same = waiting.filter { it.pkg == w.pkg && it.wording == w.wording }
+        if (said != Notices.NOT_MONEY)
+            for (x in same) addNotice(x.txn(if (said == Notices.IN) abs(x.pence) else -abs(x.pence)))
+        drop(same)
+    }
+
+    /** Forgets some waiting notices. */
+    fun drop(list: List<Waiting>) {
+        waiting.removeAll(list)
+        saveWaiting()
+    }
+
+    /** A bank app's notification came with its words hidden: Android 15 took a number in it for a security code. */
+    fun heardHidden(pkg: String, at: Long) {
+        if (!reads(pkg)) return
+        val day = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
+        choose { it.copy(hidden = (it.hidden + "$pkg|$day").takeLast(50)) }
     }
 
     fun useApp(pkg: String) {
         choose { it.copy(useApps = (it.useApps + pkg).distinct(), ignoreApps = it.ignoreApps - pkg) }
-        val mine = waiting.filter { it.pkg == pkg }
-        for (w in mine) addNotice(
-            Txn("", w.day, w.pence, w.text, Cats.guess(w.text, w.pence, choices.learned), "notice", w.app, w.raw)
-        )
-        waiting.removeAll { it.pkg == pkg }
-        saveWaiting()
+        val mine = waiting.filter { it.pkg == pkg && it.wording.isEmpty() && it.other.isEmpty() }
+        for (w in mine) addNotice(w.txn())
+        drop(mine)
     }
 
     fun ignoreApp(pkg: String) {
         choose { it.copy(ignoreApps = (it.ignoreApps + pkg).distinct(), useApps = it.useApps - pkg) }
         waiting.removeAll { it.pkg == pkg }
         saveWaiting()
+    }
+
+    /** Takes a notice's movement out and, with [always], leaves out every one from that app worded the same. */
+    fun removeTxn(t: Txn, always: Boolean) {
+        txns.removeAll { it.id == t.id }
+        saveTxns()
+        if (!always || t.app.isEmpty()) return
+        val head = t.raw.substringBefore(". ")
+        val got = Notices.read(head, t.raw.substringAfter(". ", ""), area, Banks.forApp(t.app, area)) ?: return
+        choose { it.copy(wordings = it.wordings + (t.app + "|" + got.wording to Notices.NOT_MONEY)) }
     }
 
     // The backup file
@@ -271,9 +385,13 @@ object Books {
         val stored =
             readList("txns", Txn::class.java).map { t ->
                 val r: String? = t.raw
-                t.copy(raw = r ?: "")
+                val a: String? = t.app
+                t.copy(raw = r ?: "", app = a ?: "")
             }
-        val tidied = Notices.tidy(stored, cleanChoices().learned)
+        choices = cleanChoices()
+        settleMoney()
+        settleArea()
+        val tidied = Notices.tidy(stored, choices.learned)
         fill(txns, tidied)
         if (tidied != stored.sortedByDescending { it.day }) {
             saveTxns()
@@ -300,10 +418,12 @@ object Books {
             waiting,
             readList("waiting", Waiting::class.java).map { w ->
                 val r: String? = w.raw
-                w.copy(raw = r ?: "")
+                val s: String? = w.wording
+                val o: String? = w.other
+                w.copy(raw = r ?: "", wording = s ?: "", other = o ?: "")
             },
         )
-        choices = cleanChoices()
+        hearAgain(false)
     }
 
     private fun cleanChoices(): BookChoices =

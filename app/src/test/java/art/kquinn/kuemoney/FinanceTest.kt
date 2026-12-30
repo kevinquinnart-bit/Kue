@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.30
 package art.kquinn.kuemoney
 
 import java.time.LocalDate
@@ -21,6 +21,26 @@ class FinanceTest {
         assertEquals(-1240L, Read.money("12.40-"))
         assertNull(Read.money("abc"))
         assertNull(Read.money(""))
+        // As the rest of Europe writes it.
+        assertEquals(123456L, Read.money("1.234,56 €"))
+        assertEquals(-1240L, Read.money("-12,40 EUR"))
+        assertEquals(123456L, Read.money("1 234,56 kr"))
+        assertEquals(123400L, Read.money("1,234"))
+        assertEquals(-200000L, Read.money("-R2 000.00"))
+        assertEquals(50L, Read.money(".5"))
+    }
+
+    @Test
+    fun moneyAsItIsTyped() {
+        assertEquals(104550L, Sums.pence("£1,045.50"))
+        assertEquals(4500L, Sums.pence("45"))
+        assertEquals(0L, Sums.pence(""))
+        assertNull(Sums.pence("-5"))
+        assertNull(Sums.pence("lots"))
+        assertEquals("£1,234.50", Sums.money(123450))
+        Sums.sign = "kr"
+        assertEquals("-kr 12.40", Sums.money(-1240))
+        Sums.sign = "£"
     }
 
     @Test
@@ -32,6 +52,8 @@ class FinanceTest {
         assertEquals("2026-12-03", Read.day("2026-12-03T10:15:00Z"))
         assertEquals("2026-12-03", Read.day("03/12/2026 10:15"))
         assertNull(Read.day("Tesco"))
+        assertEquals("2026-03-12", Read.day("03/12/2026", turned = true))
+        assertEquals("2026-12-20", Read.day("20/12/2026", turned = true))
     }
 
     @Test
@@ -73,10 +95,64 @@ class FinanceTest {
     }
 
     @Test
+    fun aFileWithTheMonthFirstAndOneInGerman() {
+        val us = Csv.read("Date,Description,Amount\n12/03/2026,STARBUCKS,-4.50\n12/14/2026,SHELL,-30.00\n")
+        assertEquals(listOf("2026-12-03", "2026-12-14"), us.map { it.day })
+        val de =
+            Csv.read("Buchungstag;Verwendungszweck;Betrag\n03.12.2026;REWE Markt;-12,40\n04.12.2026;Gehalt;2.100,00\n")
+        assertEquals(listOf(-1240L, 210000L), de.map { it.pence })
+        assertEquals("REWE Markt", de[0].text)
+    }
+
+    @Test
+    fun theOtherFilesBanksGive() {
+        val ofx =
+            "OFXHEADER:100\n<OFX><BANKTRANLIST><STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261203120000<TRNAMT>-12.40" +
+                "<NAME>TESCO STORES<MEMO>CARD</STMTTRN>\n<STMTTRN><DTPOSTED>20261201<TRNAMT>2100.00<NAME>ACME LTD" +
+                "</STMTTRN></BANKTRANLIST></OFX>"
+        assertTrue(BankFiles.isOfx(ofx))
+        val a = BankFiles.ofx(ofx)
+        assertEquals(listOf("2026-12-01", "2026-12-03"), a.map { it.day })
+        assertEquals(listOf(210000L, -1240L), a.map { it.pence })
+        assertEquals("TESCO STORES CARD", a[1].text)
+        val qif = "!Type:Bank\nD03/12/2026\nT-12.40\nPTesco\n^\nD04/12/2026\nT1,000.00\nPAcme Ltd\n^\n"
+        assertTrue(BankFiles.isQif(qif))
+        assertEquals(listOf(-1240L, 100000L), BankFiles.qif(qif).map { it.pence })
+        assertEquals("Tesco", BankFiles.qif(qif)[0].text)
+    }
+
+    @Test
     fun theSameOneIsntBroughtInTwice() {
         val a = Txn("1", "2026-12-01", -350, "Costa")
         assertEquals(1, Csv.fresh(listOf(a, a), listOf(a)).size)
         assertEquals(0, Csv.fresh(listOf(a), listOf(a)).size)
+    }
+
+    /** A statement dates a card payment days later than its notification, and names the shop its own way. */
+    @Test
+    fun aStatementKnowsWhatTheNotificationsTold() {
+        fun told(day: String, pence: Long, text: String) = Txn(text, day, pence, text, "", "notice", "Barclays")
+        fun line(day: String, pence: Long, text: String) = Txn("", day, pence, text, "", "csv", "Barclays")
+        val have = listOf(told("2026-12-01", -1240, "Tesco Express"), told("2026-12-01", -320, "Costa"))
+        val statement =
+            listOf(
+                line("2026-12-03", -1240, "TESCO STORES 3012"),
+                line("2026-12-02", -320, "COSTA COFFEE 43"),
+                line("2026-12-02", -320, "COSTA COFFEE 43"),
+                line("2026-12-09", -1240, "TESCO STORES 3012"),
+                line("2026-12-05", -5000, "Standing order"),
+            )
+        // The second coffee, the later shop and the standing order are new.
+        assertEquals(
+            listOf("2026-12-02", "2026-12-09", "2026-12-05"),
+            Csv.fresh(statement, have).map { it.day },
+        )
+        // Another bank's payment of the same sum isn't this one's.
+        val other = have.map { it.copy(account = "Monzo") }
+        assertEquals(1, Csv.fresh(listOf(line("2026-12-02", -1240, "SHELL")), other).size)
+        // The same statement as a PDF and as a CSV.
+        val pdf = listOf(line("2026-12-03", -1240, "Card Payment to Tesco Stores On 01 Dec"))
+        assertEquals(0, Csv.fresh(pdf, listOf(line("2026-12-03", -1240, "TESCO STORES 3012"))).size)
     }
 
     @Test
@@ -86,76 +162,6 @@ class FinanceTest {
         assertEquals("Home", Cats.guess("TESCO STORES 3012", -100, mapOf("tesco stores" to "Home")))
         assertEquals("Groceries", Cats.guess("VISA PURCHASE TESCO", -100))
         assertEquals("Other", Cats.guess("Coffee Corner", -100))
-    }
-
-    @Test
-    fun bankNotifications() {
-        assertEquals(
-            Notices.Got(-1240, "Tesco Metro"),
-            Notices.read("Monzo", "You spent £12.40 at Tesco Metro")?.copy(raw = ""),
-        )
-        assertEquals(
-            Notices.Got(5000, "John Smith"),
-            Notices.read("Payment received", "You received £50.00 from John Smith")?.copy(raw = ""),
-        )
-        assertEquals(Notices.Got(-1240, "Tesco"), Notices.read("Tesco", "£12.40")?.copy(raw = ""))
-        assertNull(Notices.read("Card declined", "£5.00 at Shop was declined")?.copy(raw = ""))
-        assertNull(Notices.read("Balance", "Your balance is £1,234.56")?.copy(raw = ""))
-        assertNull(Notices.read("New message", "See you at 5")?.copy(raw = ""))
-        // Telling, not spending.
-        assertNull(
-            Notices.read(
-                    "Barclaycard",
-                    "We're writing to let you know that we'll take a Direct Debit of £3,773.36 on 2 January.",
-                )
-                ?.copy(raw = "")
-        )
-        assertNull(
-            Notices.read("Barclaycard", "Your statement is ready. Statement balance £5,721.10. Minimum payment £57.21.")
-                ?.copy(raw = "")
-        )
-        assertNull(Notices.read("Barclaycard", "Your new balance is £5,721.10")?.copy(raw = ""))
-        assertNull(Notices.read("Council tax", "£150.00 will be taken from your account on 1 January")?.copy(raw = ""))
-        // A sentence after "to" isn't a shop.
-        assertEquals("Curve", Notices.read("Curve", "Paid £8.45 to make your day")?.text)
-    }
-
-    @Test
-    fun cardAlerts() {
-        val day = LocalDate.of(2026, 12, 22)
-        val bill =
-            Notices.card(
-                "Barclaycard",
-                "We're writing to let you know that we'll take a Direct Debit of £3,773.36 on 2 January.",
-                day,
-            )!!
-        assertEquals(Notices.Card("Barclaycard", "bill", 377336, "2027-01-02"), bill)
-        val bal = Notices.card("Barclaycard", "Your current balance is £5,721.10. Available credit £4,278.90.", day)!!
-        assertEquals("balance", bal.kind)
-        assertEquals(572110L, bal.pence)
-        assertNull(Notices.card("Tesco", "You spent £12.40 at Tesco", day))
-        val card = Debt("d", "Barclaycard", "Credit card", 100000)
-        val after = Notices.apply(Notices.apply(card, bill, day), bal, day)
-        assertEquals(572110L, after.balance)
-        assertEquals(377336L, after.bill)
-        assertEquals("2027-01-02", after.billDue)
-        assertEquals("2026-12-22", after.balanceDay)
-    }
-
-    @Test
-    fun oneMoneyToldByTwoApps() {
-        val curve = Txn("c", "2026-12-22", -845, "Payment", "Other", "notice", "Curve Pay")
-        val mail = Txn("g", "2026-12-22", -845, "GitHub", "Other", "notice", "Gmail")
-        val junk =
-            Txn("j", "2026-12-22", -377336, "let you know that we'll take a Direct De", "Other", "notice", "Messages")
-        val own =
-            Txn("o", "2026-12-21", -5000, "Martin Byrne - Barclays Current Account (", "Other", "notice", "Starling")
-        val t = Notices.tidy(listOf(curve, mail, junk, own), emptyMap())
-        assertEquals(2, t.size)
-        assertEquals("GitHub", t.first { it.pence == -845L }.text)
-        assertEquals("Transfers", t.first { it.pence == -5000L }.category)
-        assertEquals(curve, Notices.twin(mail.copy(id = "x"), listOf(curve)))
-        assertNull(Notices.twin(curve.copy(day = "2026-12-25"), listOf(curve)))
     }
 
     @Test

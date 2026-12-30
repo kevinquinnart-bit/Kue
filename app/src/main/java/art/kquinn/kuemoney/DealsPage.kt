@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.30
 package art.kquinn.kuemoney
 
 import android.net.Uri
@@ -182,8 +182,10 @@ object WatchPage {
                 if (!reading) Button("Read the price from the page", icon = KueSettings.Icons.EYE) { readPage() }
                 else Working("Reading the page…")
                 Bits.Field("Name", name, "Kettle") { name = it.take(60) }
-                Bits.Field("Price now", price, "£39.99", number = true) { price = it.take(12) }
-                Bits.Field("Tell me at or below (optional)", target, "£29.99", number = true) { target = it.take(12) }
+                Bits.Field("Price now", price, Sums.money(3999), number = true) { price = it.take(12) }
+                Bits.Field("Tell me at or below (optional)", target, Sums.money(2999), number = true) {
+                    target = it.take(12)
+                }
                 if (said.isNotEmpty()) Words(said, 15, K.Accent)
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Button("Save", main = true, icon = MoneyIcons.TICK) {

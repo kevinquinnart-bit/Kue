@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.30
 package art.kquinn.kuemoney
 
 import android.text.format.DateUtils
@@ -418,7 +418,7 @@ object LinePage {
             ) {
                 if (incoming) Words("After tax: what lands in the account.", 13, K.Soft)
                 Bits.Field("Name", name, if (incoming) "Wages" else "Gas and electricity") { name = it.take(60) }
-                Bits.Field("Amount", amount, "£120", number = true) { amount = it.take(12) }
+                Bits.Field("Amount", amount, Sums.money(12000), number = true) { amount = it.take(12) }
                 Parts.Chips("How often", Sums.everies, every) { every = it }
                 Sums.pence(amount)
                     ?.takeIf { it > 0 && every != "month" }

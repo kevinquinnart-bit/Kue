@@ -1,4 +1,4 @@
-<!-- v2026.12.25 -->
+<!-- v2026.12.30 -->
 # KueMoney
 
 The Kue family's money app for Android.
@@ -12,8 +12,10 @@ The Kue family's money app for Android.
   not checked for six months. Then ways to save.
 - **Payments**: subscriptions, bills, insurance and loans, with reminders. Charges that repeat in your spending and
   aren't payments yet are found and offered (the forgotten subscriptions).
-- **Spending**: brought in from a bank's CSV download, or read from bank apps' own notifications on the phone (only
-  apps you choose). By category and by day; categories learned per shop.
+- **Spending**: the bank apps on the phone are found by themselves, and each payment goes in as its bank's app notifies
+  of it. What came before is brought in from a statement: PDF, CSV, OFX or QIF, shared straight from the bank's app or
+  picked on the phone, and checked against the balances printed on it. The banks are listed by country (23 so far, the
+  phone's own to start with); any other app can be chosen. By category and by day; categories learned per shop.
 - **Credit**: scores as read from Experian, ClearScore or Credit Karma, with history; cards and loans with interest,
   limit used and time to clear; links to free eligibility checks and free debt advice. KueMoney isn't a lender or
   broker and is paid nothing for links.
@@ -24,7 +26,8 @@ The Kue family's money app for Android.
 
 Security: an optional lock (fingerprint, face or the phone's PIN); everything kept on the phone, sealed with
 AES-256-GCM under a key in the phone's Keystore; an optional block on screenshots and Recent apps; a backup file
-locked with a password of your own. No account and no bank login. It goes online only to check for a newer KueMoney, to
+locked with a password of your own. No account and no bank login: notifications and statements are read on the phone, by
+the app and by Android itself, and only if they are allowed or picked. It goes online only to check for a newer KueMoney, to
 fetch watched product pages and, when a joint budget is shared, to keep it in an online store, locked on the phone with
 a password before it is sent.
 

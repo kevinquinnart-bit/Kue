@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.30
 package art.kquinn.kuemoney
 
 import android.Manifest
@@ -45,7 +45,8 @@ object SettingsPage {
             KueSettings.Place("app", "KueMoney", "Lock", "Lock with fingerprint, face or PIN"),
             KueSettings.Place("app", "KueMoney", "Lock", "Hide in recent apps and screenshots"),
             KueSettings.Place("app", "KueMoney", "Spending", "Read bank app notifications"),
-            KueSettings.Place("app", "KueMoney", "Spending", "Apps used for spending"),
+            KueSettings.Place("app", "KueMoney", "Spending", "Your banks"),
+            KueSettings.Place("app", "KueMoney", "Spending", "Where you bank"),
             KueSettings.Place("app", "KueMoney", "Spending", "Clear all spending"),
             KueSettings.Place("app", "KueMoney", "Price watch", "Check watched prices each day"),
             KueSettings.Place("app", "KueMoney", "Joint budget", "Share the joint budget"),
@@ -68,7 +69,7 @@ object SettingsPage {
         )
 
     @Composable
-    fun Show(onBack: () -> Unit) {
+    fun Show(onOpen: (Screen) -> Unit, onBack: () -> Unit) {
         val context = LocalContext.current
         val activity = context as? FragmentActivity
         val scope = rememberCoroutineScope()
@@ -220,7 +221,7 @@ object SettingsPage {
                         val reading = NoticeListener.allowed(context)
                         KueSettings.Toggle(
                             "Read bank app notifications",
-                            "Only notifications with a £ sum in them, from apps you choose. Read on this phone; nothing is sent anywhere.",
+                            "Only the ones that tell of a payment. Read on this phone; nothing is sent anywhere.",
                             reading,
                             look,
                         ) {
@@ -229,27 +230,25 @@ object SettingsPage {
                         }
                         if (!reading)
                             KueSettings.Note(
-                                "If Android says it's a restricted setting: KueMoney's App info, the three dots at the top right, Allow restricted settings, then try again.",
+                                "If Android says it's a restricted setting: KueMoney's App info, the three dots at the top, Allow restricted settings, then try again.",
                                 look,
                             )
-                        val used = Books.choices.useApps
+                        Button("Your banks", icon = MoneyIcons.BANK) { onOpen(Screen.Banks) }
+                        KueSettings.Fact("Where you bank", Books.area.name, look)
                         val ignored = Books.choices.ignoreApps
-                        if (used.isNotEmpty())
-                            KueSettings.Fact(
-                                "Apps used for spending",
-                                used.joinToString(", ") { NoticeListener.appName(context, it) },
-                                look,
-                            )
                         if (ignored.isNotEmpty())
                             KueSettings.Fact(
-                                "Apps ignored",
+                                "Left out",
                                 ignored.joinToString(", ") { NoticeListener.appName(context, it) },
                                 look,
                             )
-                        if (used.isNotEmpty() || ignored.isNotEmpty())
-                            Button("Ask about each app again") {
-                                Books.choose { it.copy(useApps = emptyList(), ignoreApps = emptyList()) }
-                                Money.told = "Each app will be asked about again."
+                        val asked = Books.choices.wordings.isNotEmpty() || Books.choices.useApps.isNotEmpty()
+                        if (ignored.isNotEmpty() || asked)
+                            Button("Ask me again about apps and notifications") {
+                                Books.choose {
+                                    it.copy(useApps = emptyList(), ignoreApps = emptyList(), wordings = emptyMap())
+                                }
+                                Money.told = "What you answered is forgotten."
                             }
                         KueSettings.Fact("Movements kept", Books.txns.size.toString(), look)
                         if (Books.txns.isNotEmpty()) {
@@ -478,7 +477,7 @@ object SettingsPage {
                     { toggle("privacy") },
                 ) {
                     KueSettings.Note(
-                        "There is no account and no bank connection. Everything is kept on this phone, locked with a key held in the phone's own secure storage. KueMoney goes online only to check for a newer KueMoney, to fetch the pages of items on your price watch and, if you share a joint budget, to keep it in a locked online store. Discount code searches open in your browser.",
+                        "There is no account and no bank connection. Bank apps' notifications are read only if you allow it, on this phone, and nothing is kept of any that isn't about money. Everything is kept on this phone, locked with a key held in the phone's own secure storage. KueMoney goes online only to check for a newer KueMoney, to fetch the pages of items on your price watch and, if you share a joint budget, to keep it in a locked online store. Discount code searches open in your browser.",
                         look,
                     )
                     Button("Device permissions") { KueSettings.openPermissions(context) }
@@ -533,7 +532,7 @@ object SettingsPage {
                     ) {
                         Button("Copy problem report") {
                             val clip = context.getSystemService(ClipboardManager::class.java)
-                            clip?.setPrimaryClip(ClipData.newPlainText("KueMoney report", Report.text()))
+                            clip?.setPrimaryClip(ClipData.newPlainText("KueMoney report", Report.text(context)))
                             Money.told = "Report copied. Paste it where you want to send it."
                         }
                     }

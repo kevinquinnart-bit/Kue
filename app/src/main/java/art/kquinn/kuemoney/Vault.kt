@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.30
 package art.kquinn.kuemoney
 
 import android.content.Context
@@ -65,6 +65,9 @@ object Vault {
             tmp.renameTo(f)
         }
     }
+
+    /** Whether something is kept under [name], even if it can't be opened. */
+    fun has(context: Context, name: String): Boolean = File(dir(context), "$name.enc").exists()
 
     /** The text kept under [name]; null when there is none or it can't be opened. */
     @Synchronized

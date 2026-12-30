@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.30
 package art.kquinn.kuemoney
 
 import android.content.Context
@@ -99,7 +99,7 @@ object Parts {
         }
     }
 
-    /** A row to tap: an icon, a name with a line under it, and a sum on the right. No box round it. */
+    /** A row to tap: an icon (or [lead]), a name with a line under it, and a sum on the right. No box round it. */
     @Composable
     fun Item(
         icon: String?,
@@ -109,6 +109,7 @@ object Parts {
         rightDetail: String = "",
         detailColour: Color = K.Soft,
         rightColour: Color = K.Ink,
+        lead: (@Composable () -> Unit)? = null,
         onClick: (() -> Unit)? = null,
     ) {
         Row(
@@ -121,6 +122,9 @@ object Parts {
         ) {
             if (icon != null) {
                 KueSettings.Icon(icon, 22.dp, K.KueBlue)
+                Spacer(Modifier.width(12.dp))
+            } else if (lead != null) {
+                lead()
                 Spacer(Modifier.width(12.dp))
             }
             Column(Modifier.weight(1f)) {

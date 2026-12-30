@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package art.kquinn.kuemoney
 
 import java.security.SecureRandom
@@ -34,6 +34,8 @@ data class JointDoc(
     val fixed: List<FixedRow> = emptyList(),
     val partner: String = "",
     val updated: Long = 0,
+    /** How money is written, so that the partner's page writes it the same. */
+    val sign: String = "£",
 )
 
 object Joint {

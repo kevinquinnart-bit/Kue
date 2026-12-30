@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.30
 package art.kquinn.kuemoney
 
 import android.app.DatePickerDialog
@@ -416,7 +416,7 @@ object PaymentPage {
                         )
                 }
                 Bits.Field("Name", name, "Google One") { name = it.take(60) }
-                Bits.Field("Amount", amount, "£7.99", number = true) { amount = it.take(12) }
+                Bits.Field("Amount", amount, Sums.money(799), number = true) { amount = it.take(12) }
                 Column {
                     Words("How often", 13, K.Soft)
                     Spacer(Modifier.height(6.dp))
