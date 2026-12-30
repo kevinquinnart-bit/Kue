@@ -1,8 +1,10 @@
-// v2026.12.24
+// v2026.12.30
 package art.kquinn.kuesounds
 
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -58,4 +60,37 @@ class StoryTest {
             "One is here. Two is here.",
             Story.sentences("One is here. Two is here. Three is a much longer one.", 34),
         )
+
+    @Test
+    fun anArtistsLifeIsNeverASongsStory() {
+        val folder = Files.createTempDirectory("stories").toFile()
+        Story.keepIn(folder)
+        // Kept under the song's name by a version that fell back to the artist.
+        Story.kept("The artist", "japan|pogues") { Story.Told("The artist", "The Pogues", "They were a band.", "") }
+        val answer = Story.kept("The song", "japan|pogues") { error("asked again") }
+        assertNull(answer.told)
+        assertFalse(answer.lost)
+        folder.deleteRecursively()
+    }
+
+    @Test
+    fun whatIsFoundIsKept() {
+        val folder = Files.createTempDirectory("stories").toFile()
+        Story.keepIn(folder)
+        val told = Story.Told("The album", "Harbour", "An album.\n\nMade by the sea.", "https://wiki/H")
+        Story.kept("The album", "album|harbour|low tides") { told }
+        assertEquals(told, Story.kept("The album", "album|harbour|low tides") { error("asked again") }.told)
+        // Nothing found is kept; not being reached isn't, so it is asked again.
+        Story.kept("The artist", "artist|nobody") { null }
+        assertFalse(Story.kept("The artist", "artist|nobody") { error("asked again") }.lost)
+        assertTrue(Story.kept("The artist", "artist|away") { error("no internet") }.lost)
+        assertNotNull(Story.kept("The artist", "artist|away") { told.copy(about = "The artist") }.told)
+        folder.deleteRecursively()
+    }
+
+    @Test
+    fun noOneIsLookedUpForVariousArtists() {
+        assertNull(Story.ofArtist("Various artists").told)
+        assertFalse(Story.ofArtist(Library.UNKNOWN_ARTIST).lost)
+    }
 }

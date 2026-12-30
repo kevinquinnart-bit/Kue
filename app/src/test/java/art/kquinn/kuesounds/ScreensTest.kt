@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.30
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -325,10 +325,10 @@ class ScreensTest : Pictures() {
         val t = song(1, "Let It Snow", "Frank Sinatra", "Let It Snow")
         // Found first, so the picture has its words.
         Story.init(ApplicationProvider.getApplicationContext())
-        Story.of(t.title, t.artist, t.album)
+        Story.of(t.title, t.artist)
         compose.setContent {
             Box(Modifier.size(312.dp).background(Color(0xFF8A5070))) {
-                Ui.StoryOver(t, true) {}
+                Ui.SongInfo(t, true) {}
             }
         }
         compose.waitForIdle()
@@ -336,6 +336,62 @@ class ScreensTest : Pictures() {
         ShadowLooper.idleMainLooper()
         compose.waitForIdle()
         captureScreenRoboImage("build/outputs/roborazzi/80-story.png")
+    }
+
+    // An album's details and story over its cover, and an artist beside their picture. The stories are made up and kept
+    // first, as Wikipedia's would be, so nothing is asked of it.
+    private fun stories() {
+        Story.init(c)
+        val url = "https://en.wikipedia.org/wiki/Northern_Skies"
+        Story.kept("The album", "album|midnight horizons|northern skies") {
+            Story.Told(
+                "The album",
+                "Midnight Horizons",
+                "Midnight Horizons is the third album by the made-up band Northern Skies. " +
+                    "It was recorded in a barn over one wet winter, with the rain left in. ".repeat(4),
+                url,
+            )
+        }
+        Story.kept("The artist", "artist|northern skies") {
+            Story.Told(
+                "The artist",
+                "Northern Skies",
+                "Northern Skies are a made-up band from a town by the sea, formed by two friends who met at school. " +
+                    "They have made three albums, each of them in a different barn, and play every summer. ".repeat(4),
+                url,
+            )
+        }
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun albumI() {
+        stories()
+        val page = Screen.AlbumPage(Library.albumKey("Northern Skies", "Midnight Horizons"))
+        tapped("122-album-i", listOf(Screen.Home, page), "About the album", settleMs = 900)
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun artistBeside() {
+        stories()
+        tapped("123-artist", listOf(Screen.Home, Screen.ArtistPage("Northern Skies")), settleMs = 900)
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun artistWhole() {
+        stories()
+        val page = Screen.ArtistPage("Northern Skies")
+        tapped("124-artist-whole", listOf(Screen.Home, page), "More about Northern Skies", settleMs = 900)
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun songI() {
+        Story.init(c)
+        playSong()
+        tapped("125-song-i", listOf(Screen.Home, Screen.NowPlaying), "About the song", settleMs = 900)
     }
 
     @Config(qualifiers = "w360dp-h806dp-xhdpi")
@@ -378,11 +434,14 @@ class ScreensTest : Pictures() {
             )
         val out =
             asked.joinToString("\n\n") { (s, a, al) ->
-                val r = Story.of(s, a, al)
-                "$s / $a => " +
-                    (r.told?.let { it.about + ": " + it.page + "\n" + it.text.take(230) }
-                        ?: if (r.lost) "LOST" else "none")
+                "$s / $a / $al" +
+                    listOf(Story.of(s, a), Story.ofAlbum(al, a), Story.ofArtist(a)).joinToString("") { r ->
+                        "\n  " +
+                            (r.told?.let { it.about + ": " + it.page + " · " + it.text.take(90) }
+                                ?: if (r.lost) "LOST" else "none")
+                    }
             }
+        println("STORIES\n$out")
         compose.setContent {
             BasicText(
                 out,

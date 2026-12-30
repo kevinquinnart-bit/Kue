@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.30
 package art.kquinn.kuesounds
 
 import android.content.ClipboardManager
@@ -7,6 +7,9 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -145,22 +148,33 @@ internal fun Ui.AlbumPage(al: Album, back: () -> Unit, go: (Screen) -> Unit) {
                                     Offline.status.contains(
                                         al.tracks.firstOrNull { it.id !in Offline.saved }?.title ?: "\u0000"
                                     ))
-                        // Tap the cover to turn it over for the album's details.
+                        // Tap the cover to turn it over for the album's details. The i in its corner opens them, with
+                        // its story, over the cover, which is taller meanwhile.
+                        var telling by remember(al.key) { mutableStateOf(false) }
+                        val tall by
+                            animateDpAsState(
+                                if (telling) 340.dp else 220.dp,
+                                if (still) snap() else tween(KueMotion.FOLD),
+                                label = "info",
+                            )
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                             Motion.FlipCard(
-                                Modifier.size(220.dp).graphicsLayer {
+                                Modifier.width(220.dp).height(tall).graphicsLayer {
                                     scaleX = 1f - 0.25f * k
                                     scaleY = 1f - 0.25f * k
                                     alpha = 1f - 0.6f * k
                                     translationY = 40f * k
                                 },
                                 front = {
-                                    Cover(
-                                        Scanner.artFor(al),
-                                        Modifier.fillMaxSize(),
-                                        corner = 18.dp,
-                                        glyphSize = 72.dp,
-                                    )
+                                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))) {
+                                        Cover(
+                                            Scanner.artFor(al),
+                                            Modifier.fillMaxSize(),
+                                            corner = 16.dp,
+                                            glyphSize = 72.dp,
+                                        )
+                                        AlbumInfoOver(al, telling) { telling = it }
+                                    }
                                 },
                                 back = {
                                     val kinds =
@@ -828,8 +842,13 @@ internal fun Ui.ArtistPage(a: Artist, back: () -> Unit, go: (Screen) -> Unit) {
             AlbumGrid(a.albums, go, state = gridState) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     handle()
-                    // Their photo when one was found, round, beside their name.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Their photo when one was found, round, beside their name and the start of who they are.
+                    val told = artistStory(a.name)
+                    var whole by remember(a.name) { mutableStateOf(false) }
+                    Row(
+                        verticalAlignment =
+                            if (told != null && !whole) Alignment.Top else Alignment.CenterVertically
+                    ) {
                         val k = if (still) 0f else (scrolled / with(density) { 160.dp.toPx() }).coerceIn(0f, 1f)
                         Cover(
                             photo,
@@ -844,50 +863,60 @@ internal fun Ui.ArtistPage(a: Artist, back: () -> Unit, go: (Screen) -> Unit) {
                         )
                         Spacer(Modifier.width(16.dp))
                         Column(Modifier.weight(1f)) {
-                            Words(a.name, 24, bold = true)
-                            Words(count(a.albums.size, "album") + " · " + count(a.songCount, "song"), 15, K.Soft)
-                        }
-                        val ctx = LocalContext.current
-                        PageMenu(
-                            since,
-                            a.name,
-                            "Everything by them · " + count(a.songCount, "song"),
-                            Modifier.align(Alignment.Top).offset(y = (-12).dp),
-                            cover = photo,
-                            round = true,
-                        ) {
-                            Group("Playback & Listening", KueSettings.Icons.MUSIC) {
-                                Line("Shuffle", glyph = Glyph.SHUFFLE) {
-                                    Playing.play(all, 0, shuffled = true)
-                                    go(Screen.NowPlaying)
+                            Row {
+                                Column(Modifier.weight(1f)) {
+                                    Words(a.name, 24, bold = true)
+                                    Words(
+                                        count(a.albums.size, "album") + " · " + count(a.songCount, "song"),
+                                        15,
+                                        K.Soft,
+                                    )
                                 }
-                                Line("Add all to playlist", KueSettings.Icons.PLUS) { adding = true }
-                            }
-                            Group("File Management", MoreIcons.FOLDER) {
-                                val kept = all.isNotEmpty() && all.all { it.id in Offline.saved }
-                                if (kept)
-                                    Line(
-                                        "Delete from device",
-                                        KueSettings.Icons.BIN,
-                                        below = "Your cloud copies stay",
-                                    ) {
-                                        Offline.remove(all)
+                                val ctx = LocalContext.current
+                                PageMenu(
+                                    since,
+                                    a.name,
+                                    "Everything by them · " + count(a.songCount, "song"),
+                                    Modifier.align(Alignment.Top).offset(y = (-12).dp),
+                                    cover = photo,
+                                    round = true,
+                                ) {
+                                    Group("Playback & Listening", KueSettings.Icons.MUSIC) {
+                                        Line("Shuffle", glyph = Glyph.SHUFFLE) {
+                                            Playing.play(all, 0, shuffled = true)
+                                            go(Screen.NowPlaying)
+                                        }
+                                        Line("Add all to playlist", KueSettings.Icons.PLUS) { adding = true }
                                     }
-                                else
-                                    Line(
-                                        "Save all to device",
-                                        KueSettings.Icons.PHONE,
-                                        below =
-                                            all.count { it.id in Offline.saved }.toString() +
-                                                " of " +
-                                                all.size +
-                                                " on this phone",
-                                    ) {
-                                        Offline.save(ctx, all)
+                                    Group("File Management", MoreIcons.FOLDER) {
+                                        val kept = all.isNotEmpty() && all.all { it.id in Offline.saved }
+                                        if (kept)
+                                            Line(
+                                                "Delete from device",
+                                                KueSettings.Icons.BIN,
+                                                below = "Your cloud copies stay",
+                                            ) {
+                                                Offline.remove(all)
+                                            }
+                                        else
+                                            Line(
+                                                "Save all to device",
+                                                KueSettings.Icons.PHONE,
+                                                below =
+                                                    all.count { it.id in Offline.saved }.toString() +
+                                                        " of " +
+                                                        all.size +
+                                                        " on this phone",
+                                            ) {
+                                                Offline.save(ctx, all)
+                                            }
                                     }
+                                }
                             }
+                            if (told != null && !whole) ArtistOpening(told) { whole = true }
                         }
                     }
+                    if (told != null) KueMotion.Fold(whole) { ArtistWhole(told) { whole = false } }
                     // The rows here are albums, not songs, so Play all keeps a button of its own.
                     if (all.isNotEmpty())
                         Button("Play all", glyph = Glyph.PLAY, modifier = Modifier.fillMaxWidth()) {

@@ -1,10 +1,7 @@
-// v2026.12.29
+// v2026.12.30
 package art.kquinn.kuesounds
 
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -12,8 +9,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
@@ -565,9 +560,9 @@ internal fun Ui.NowPlaying(close: () -> Unit, go: (Screen) -> Unit) {
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             else Sign(Glyph.DISC, 96.dp, K.Soft)
-                            // The song's story over the front, from the i in its corner.
+                            // The song's details and story over the front, from the i in its corner.
                             if (songHere != null && !karaoke && turn == 0f)
-                                StoryOver(songHere, telling) { telling = it }
+                                SongInfo(songHere, telling) { telling = it }
                             // Karaoke: the words move up over the cover, darkened, as the song plays.
                             if (karaoke) {
                                 Scanner.data.tracks
@@ -1155,23 +1150,6 @@ private fun Ui.OneLineName(text: String) {
  */
 @Composable
 private fun Ui.CoverBack(t: Track, art: Any?) {
-    val album = remember(t.id, Scanner.view) { Scanner.albumOf(t) }
-    val facts by
-        produceState(album?.let { Scanner.data.facts[it.key] }, t.id) {
-            if (album != null && value?.detailed != true)
-                value = withContext(Dispatchers.IO) { runCatching { Scanner.detailsFor(album) }.getOrNull() } ?: value
-        }
-    val rows = buildList {
-        if (t.album.isNotBlank()) add("Album" to t.album)
-        val out = facts?.firstOut?.takeIf { it.isNotBlank() }
-        if (out != null) add("First out" to Library.date(out)) else if (t.year > 0) add("Year" to t.year.toString())
-        Library.shownGenre(t, Scanner.data).takeIf { it.isNotBlank() }?.let { add("Genre" to it) }
-        if (t.trackNo > 0) add("Track" to t.trackNo.toString() + if (t.discNo > 1) ", disc " + t.discNo else "")
-        if (t.durationMs > 0) add("Length" to Library.clock(t.durationMs))
-        if (!t.composer.isNullOrBlank()) add("Written by" to t.composer!!)
-        facts?.label?.takeIf { it.isNotBlank() }?.let { add("Label" to it) }
-        add("File" to fileWords(t))
-    }
     if (art != null)
         AsyncImage(
             model = art,
@@ -1189,123 +1167,7 @@ private fun Ui.CoverBack(t: Track, art: Any?) {
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
     ) {
-        for ((label, value) in rows) Row {
-            Words(label, 13, Color.White.copy(alpha = 0.7f), modifier = Modifier.width(78.dp))
-            Words(value, 13, Color.White, bold = true, modifier = Modifier.weight(1f))
-        }
-    }
-}
-
-/**
- * The i in the corner of the cover, and the song's story it opens over the front: who wrote it, when and why, from
- * Wikipedia (see [Story]). A tap on it, or on the cross where the i was, closes it.
- */
-@Composable
-fun Ui.StoryOver(t: Track, open: Boolean, onOpen: (Boolean) -> Unit) {
-    val ctx = LocalContext.current
-    Box(Modifier.fillMaxSize()) {
-        AnimatedVisibility(
-            open,
-            enter = fadeIn(tween(KueMotion.SWAP)),
-            exit = fadeOut(tween(KueMotion.SWAP)),
-        ) {
-            val answer by
-                produceState<Story.Answer?>(null, t.id) {
-                    value = null
-                    value = withContext(Dispatchers.IO) { Story.of(t.title, t.artist, t.album) }
-                }
-            val told = answer?.told
-            Column(
-                Modifier.fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.84f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClickLabel = "Close the story",
-                    ) {
-                        onOpen(false)
-                    }
-                    .padding(start = 16.dp, end = 16.dp, top = 12.dp)
-            ) {
-                Words(
-                    told?.about ?: "The story",
-                    13,
-                    Bright.Accent,
-                    bold = true,
-                    modifier = Modifier.padding(end = 40.dp),
-                )
-                if (told != null)
-                    Words(
-                        told.page,
-                        17,
-                        Color.White,
-                        bold = true,
-                        modifier = Modifier.padding(end = 40.dp, bottom = 6.dp),
-                    )
-                when {
-                    answer == null ->
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Motion.ThinkingDots(Bright.Accent)
-                        }
-                    told == null ->
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Words(
-                                if (answer?.lost == true) "Couldn't reach Wikipedia. Check the internet and try again."
-                                else "Wikipedia has no story for this one.",
-                                15,
-                                Color.White.copy(alpha = 0.8f),
-                                centre = true,
-                            )
-                        }
-                    else ->
-                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                            Words(told.text, 15, Color.White.copy(alpha = 0.92f))
-                            Words(
-                                "Read more on Wikipedia",
-                                13,
-                                Bright.Accent,
-                                bold = true,
-                                modifier =
-                                    Modifier.padding(top = 6.dp, bottom = 8.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable(onClickLabel = "Read more on Wikipedia") {
-                                            runCatching {
-                                                ctx.startActivity(
-                                                    Intent(
-                                                            Intent.ACTION_VIEW,
-                                                            Uri.parse(told.url),
-                                                        )
-                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                                )
-                                            }
-                                        }
-                                        .padding(vertical = 8.dp),
-                            )
-                        }
-                }
-            }
-        }
-        Box(
-            Modifier.align(Alignment.TopEnd).size(48.dp).clip(CircleShape).clickable(
-                onClickLabel = if (open) "Close the story" else "The story of this song"
-            ) {
-                onOpen(!open)
-            },
-            contentAlignment = Alignment.Center,
-        ) {
-            // A soft dark round behind it, so it shows on a white cover.
-            Box(
-                Modifier.size(30.dp).clip(CircleShape).background(Color.Black.copy(alpha = if (open) 0f else 0.5f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                KueSettings.Icon(
-                    if (open) KueSettings.Icons.CROSS else KueSettings.Icons.INFO,
-                    20.dp,
-                    Color.White,
-                    2f,
-                )
-            }
-        }
+        Facts(songFacts(t), 78.dp)
     }
 }
 

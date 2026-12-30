@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.30
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -9,9 +9,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 
 /**
- * The story of a song for the player's cover. Wikipedia's page for the song when it has one that names this artist;
- * else the album's page; else the artist's. Which of the three is said above the words, so an artist's life is never
- * passed off as the song's own story. Kept on the phone once found.
+ * The stories of songs, albums and artists, from Wikipedia: each only from a page about that very one, so an artist's
+ * life is never passed off as a song's story. Kept on the phone once found.
  */
 object Story {
     /**
@@ -183,8 +182,10 @@ object Story {
 
     private lateinit var dir: File
 
-    fun init(context: Context) {
-        dir = File(context.filesDir, "stories").apply { mkdirs() }
+    fun init(context: Context) = keepIn(File(context.filesDir, "stories"))
+
+    internal fun keepIn(folder: File) {
+        dir = folder.apply { mkdirs() }
     }
 
     private class Lost : Exception()
@@ -218,31 +219,65 @@ object Story {
 
     private fun whole(title: String) = parse(ask("titles" to title)).firstOrNull()
 
-    /** The story of a song; asks Wikipedia, so never on the screen's own thread. */
-    fun of(title: String, artist: String, album: String): Answer {
+    private const val SONG = "The song"
+    private const val ALBUM = "The album"
+    private const val ARTIST = "The artist"
+
+    /** How long before Wikipedia is asked again about one it had nothing for. */
+    private const val AGAIN = 30 * 24 * 3_600_000L
+
+    /** The story of a song. These ask Wikipedia, so never on the screen's own thread. */
+    fun of(title: String, artist: String): Answer {
         val song = Library.withoutBrackets(Library.withoutRemaster(title)).ifBlank { title }
         val who = lead(artist)
-        val kept =
-            if (::dir.isInitialized)
-                File(dir, Integer.toHexString((plain(song) + "|" + plain(who)).hashCode()) + ".txt")
-            else null
-        kept
-            ?.takeIf { it.exists() }
-            ?.let { f ->
-                val l = f.readText().split("\n", limit = 4)
-                if (l.size == 4) return Answer(Told(l[0], l[1], l[3], l[2]), false)
-            }
+        return kept(SONG, plain(song) + "|" + plain(who)) { song(song, who) }
+    }
+
+    /** The story of an album. */
+    fun ofAlbum(title: String, artist: String): Answer {
+        val record = Library.withoutBrackets(Library.withoutRemaster(title)).ifBlank { title }
+        val who = lead(artist)
+        return kept(ALBUM, "album|" + plain(record) + "|" + plain(who)) {
+            albumPage(search("$record $who album"), record, who)
+                ?.let { whole(it.title) }
+                ?.let { Told(ALBUM, it.title, tell(it.text), it.url) }
+        }
+    }
+
+    /** Who an artist is. */
+    fun ofArtist(name: String): Answer {
+        val who = lead(name)
+        val nobody = setOf(plain(Library.UNKNOWN_ARTIST), "various artists", "various")
+        if (plain(who) in nobody) return Answer(null, false)
+        return kept(ARTIST, "artist|" + plain(who)) {
+            artistPage(search("$who music"), who)
+                ?.let { whole(it.title) }
+                ?.let { Told(ARTIST, it.title, tell(it.text, 1100), it.url) }
+        }
+    }
+
+    /**
+     * What is kept under [name] about it, else what [find] finds, kept for the next time. That there was nothing is
+     * kept too, for a while.
+     */
+    internal fun kept(about: String, name: String, find: () -> Told?): Answer {
+        val file = if (::dir.isInitialized) File(dir, Integer.toHexString(name.hashCode()) + ".txt") else null
+        if (file?.exists() == true) {
+            val l = file.readText().split("\n", limit = 4)
+            if (l.size == 4 && l[0] == about) return Answer(Told(l[0], l[1], l[3], l[2]), false)
+            if (System.currentTimeMillis() - file.lastModified() < AGAIN) return Answer(null, false)
+        }
         return try {
-            val told = find(song, who, album)
-            if (told != null)
-                runCatching { kept?.writeText(listOf(told.about, told.page, told.url, told.text).joinToString("\n")) }
+            val told = find()
+            val lines = if (told == null) listOf("", "", "", "") else listOf(told.about, told.page, told.url, told.text)
+            runCatching { file?.writeText(lines.joinToString("\n")) }
             Answer(told, false)
         } catch (e: Exception) {
             Answer(null, true)
         }
     }
 
-    private fun find(song: String, artist: String, album: String): Told? {
+    private fun song(song: String, artist: String): Told? {
         val asked = LinkedHashMap<String, Page>()
         for (words in listOf("$song $artist song", "intitle:\"$song\" song")) {
             search(words).forEach { asked.putIfAbsent(it.title, it) }
@@ -250,18 +285,9 @@ object Story {
                 // Its whole page must name this artist, or it may be another song of the same name.
                 val all = whole(p.title) ?: continue
                 if (names(all.title + " " + all.text, artist))
-                    return Told("The song", all.title, tell(all.text), all.url)
+                    return Told(SONG, all.title, tell(all.text), all.url)
             }
         }
-        val record = Library.withoutBrackets(Library.withoutRemaster(album))
-        if (record.isNotBlank())
-            albumPage(search("$record $artist album"), record, artist)?.let { p ->
-                whole(p.title)?.let {
-                    return Told("The album", it.title, tell(it.text), it.url)
-                }
-            }
-        return artistPage(search("$artist music"), artist)?.let { p ->
-            whole(p.title)?.let { Told("The artist", it.title, tell(it.text, 1100), it.url) }
-        }
+        return null
     }
 }
