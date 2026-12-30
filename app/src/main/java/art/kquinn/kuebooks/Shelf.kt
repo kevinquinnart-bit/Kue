@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuebooks
 
 import android.content.Context
@@ -29,8 +29,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * One book. [account]: the Google account it is in ("" for a book on this phone). [uri]: where a phone book is (a file
- * picked, or one found in a folder picked); for a Drive book, its Drive file id; for a Kindle book, its number at
- * Amazon, the link that leads to that, or "".
+ * picked, or one found in a folder picked); for a Drive book, its Drive file id; for one from Amazon, what opens it
+ * there (see [Amazon.straight]), the link that leads to that, or "".
  */
 data class Book(
     val id: String,
@@ -72,11 +72,12 @@ object Rules {
     fun kindWords(kind: String) =
         when (kind) {
             "epub",
-            Kindle.KIND -> "Ebook"
+            Amazon.Shop.KINDLE.kind -> "Ebook"
             "pdf" -> "PDF"
             "cbz" -> "Comic"
             "txt" -> "Text"
-            Audiobooks.KIND -> "Audiobook"
+            Audiobooks.KIND,
+            Amazon.Shop.AUDIBLE.kind -> "Audiobook"
             else -> "Book"
         }
 
@@ -198,12 +199,12 @@ object Rules {
         else ((p.part + p.frac) / p.parts).coerceIn(0f, 1f)
     }
 
-    /** "New", "34%", "Finished"; how far through a Kindle book is, only Kindle knows. */
+    /** "New", "34%", "Finished"; how far through one from Amazon is, only its own app knows. */
     fun progressWords(kind: String, p: Place): String =
         when {
             p.done -> "Finished"
             p.at == 0L -> "New"
-            kind == Kindle.KIND -> "Started"
+            Amazon.shopOf(kind) != null -> "Started"
             else -> (progress(kind, p) * 100).toInt().toString() + "%"
         }
 
@@ -291,9 +292,9 @@ object Rules {
     fun sameName(a: Book, b: Book): Boolean =
         bare(a.title) == bare(b.title) && (a.author.isBlank() || b.author.isBlank() || bare(a.author) == bare(b.author))
 
-    /** The id of a Kindle book, made from its name. */
-    fun kindleId(title: String, author: String): String =
-        "k:" + UUID.nameUUIDFromBytes((bare(title) + "|" + bare(author)).toByteArray())
+    /** The id of a book from [shop], made from its name. */
+    fun shopId(shop: Amazon.Shop, title: String, author: String): String =
+        (if (shop.listened) "a:" else "k:") + UUID.nameUUIDFromBytes((bare(title) + "|" + bare(author)).toByteArray())
 
     /** Natural order for page names: "page2" before "page10". */
     fun natural(name: String): String = name.lowercase().replace(Regex("\\d+")) { it.value.padStart(8, '0') }

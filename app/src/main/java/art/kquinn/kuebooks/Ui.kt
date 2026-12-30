@@ -1,4 +1,4 @@
-// v2026.12.29.3
+// v2026.12.30
 package art.kquinn.kuebooks
 
 import android.Manifest
@@ -335,11 +335,12 @@ object Ui {
         LaunchedEffect(opening) {
             if (opening.isNotEmpty()) {
                 val b = Shelf.get(opening)
-                if (b?.kind == Kindle.KIND) Kindle.open(noticeContext, b) else screen = Screen.Read(opening)
+                if (b != null && Amazon.shopOf(b.kind) != null) Amazon.open(noticeContext, b)
+                else screen = Screen.Read(opening)
                 opening = ""
             }
         }
-        LaunchedEffect(Kindle.shared) { if (Kindle.shared != null) screen = Screen.Add }
+        LaunchedEffect(Amazon.shared) { if (Amazon.shared != null) screen = Screen.Add }
         BackHandler(enabled = screen != Screen.Shelf) { screen = Screen.Shelf }
 
         // Settings › Look and feel › Text size: every word drawn bigger or smaller.

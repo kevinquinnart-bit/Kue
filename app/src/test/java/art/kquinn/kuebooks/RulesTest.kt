@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuebooks
 
 import org.junit.Assert.assertEquals
@@ -70,9 +70,9 @@ class RulesTest {
         assertEquals("10%", Rules.progressWords("pdf", Place(part = 9, parts = 100, at = 1)))
         assertEquals("Finished", Rules.progressWords("pdf", Place(done = true, at = 1)))
         assertEquals(1f, Rules.progress("epub", Place(done = true)), 0f)
-        assertEquals("New", Rules.progressWords(Kindle.KIND, Place()))
-        assertEquals("Started", Rules.progressWords(Kindle.KIND, Place(at = 1)))
-        assertEquals("Finished", Rules.progressWords(Kindle.KIND, Place(done = true, at = 1)))
+        assertEquals("New", Rules.progressWords(Amazon.Shop.KINDLE.kind, Place()))
+        assertEquals("Started", Rules.progressWords(Amazon.Shop.KINDLE.kind, Place(at = 1)))
+        assertEquals("Finished", Rules.progressWords(Amazon.Shop.KINDLE.kind, Place(done = true, at = 1)))
     }
 
     @Test
@@ -91,7 +91,7 @@ class RulesTest {
             listOf(
                 Book("1", "The Hobbit", "J. R. R. Tolkien", "epub", uri = ""),
                 Book("2", "Beano 1990", kind = "pdf", uri = ""),
-                Book("3", "Emma", kind = Kindle.KIND, uri = ""),
+                Book("3", "Emma", kind = Amazon.Shop.KINDLE.kind, uri = ""),
             )
         assertEquals(listOf("3"), Rules.find(books, "kindle").map { it.id })
         assertEquals(listOf("1"), Rules.find(books, "tolkien hob").map { it.id })

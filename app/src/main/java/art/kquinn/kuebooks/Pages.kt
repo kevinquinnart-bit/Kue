@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuebooks
 
 import android.graphics.Bitmap
@@ -259,32 +259,36 @@ object ShelfPage {
                     val p = places[b.id]
                     when (show) {
                         "Reading" -> p != null && p.at > 0 && !p.done
-                        "Ebooks" -> b.kind == "epub" || b.kind == "txt" || b.kind == Kindle.KIND
-                        "Kindle" -> b.kind == Kindle.KIND
-                        "Audiobooks" -> b.kind == Audiobooks.KIND
+                        "Ebooks" -> b.kind == "epub" || b.kind == "txt" || b.kind == Amazon.Shop.KINDLE.kind
+                        "Kindle" -> b.kind == Amazon.Shop.KINDLE.kind
+                        "Audiobooks" -> b.kind == Audiobooks.KIND || b.kind == Amazon.Shop.AUDIBLE.kind
                         "PDFs" -> b.kind == "pdf"
                         "Comics" -> b.kind == "cbz"
                         "Finished" -> p?.done == true
                         else -> true
                     }
                 }
-            // A book opens here, with its cover coming near; an audiobook in KueSounds, and a Kindle book in Kindle.
+            // A book opens here, with its cover coming near; an audiobook in KueSounds; one from Amazon in its own app.
             val open = { b: Book, tapped: String ->
-                when (b.kind) {
-                    Audiobooks.KIND -> Audiobooks.listen(context, b.id)
-                    Kindle.KIND -> Kindle.open(context, b)
+                when {
+                    b.kind == Audiobooks.KIND -> Audiobooks.listen(context, b.id)
+                    Amazon.shopOf(b.kind) != null -> Amazon.open(context, b)
                     else -> {
                         Motion.tap(tapped)
                         onOpen(b.id)
                     }
                 }
             }
-            val kindle = books.any { it.kind == Kindle.KIND }
+            val kindle = books.any { it.kind == Amazon.Shop.KINDLE.kind }
+            val audible = books.any { it.kind == Amazon.Shop.AUDIBLE.kind }
             LazyColumn(Modifier.fillMaxSize()) {
                 if (reading != null && search.isEmpty())
                     item("carry") {
                         val p = places[reading.id] ?: Place()
-                        val carryOn = if (reading.kind == Audiobooks.KIND) "Carry on listening" else "Carry on reading"
+                        val shop = Amazon.shopOf(reading.kind)
+                        val carryOn =
+                            if (reading.kind == Audiobooks.KIND || shop?.listened == true) "Carry on listening"
+                            else "Carry on reading"
                         Row(
                             Modifier.fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
@@ -301,7 +305,7 @@ object ShelfPage {
                                 Words(carryOn, 13, K.Accent, bold = true)
                                 Words(reading.title, 17, bold = true)
                                 if (reading.author.isNotBlank()) Words(reading.author, 13, K.Soft)
-                                if (reading.kind == Kindle.KIND) Words("In Kindle", 12, K.Soft)
+                                if (shop != null) Words("In " + shop.title, 12, K.Soft)
                                 else {
                                     ReaderUi.Progress(Rules.progress(reading.kind, p), Modifier.padding(top = 4.dp))
                                     Words(Rules.progressWords(reading.kind, p), 12, K.Soft)
@@ -330,7 +334,7 @@ object ShelfPage {
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             for (s in shows) if (
-                                (s != "Audiobooks" || listened.isNotEmpty()) && (s != "Kindle" || kindle)
+                                (s != "Audiobooks" || listened.isNotEmpty() || audible) && (s != "Kindle" || kindle)
                             )
                                 KueSettings.SubChip(s, show == s, look) { show = s }
                         }
@@ -397,7 +401,9 @@ object ShelfPage {
     @Composable
     private fun BookRow(b: Book, p: Place, open: Boolean, onOpen: () -> Unit, onMore: () -> Unit) {
         val listened = b.kind == Audiobooks.KIND
-        val kindle = b.kind == Kindle.KIND
+        val shop = Amazon.shopOf(b.kind)
+        // Heard, not read: here or in Audible.
+        val heard = listened || shop?.listened == true
         Column(Modifier.fillMaxWidth()) {
             Row(
                 Modifier.fillMaxWidth()
@@ -405,7 +411,9 @@ object ShelfPage {
                     .clip(RoundedCornerShape(12.dp))
                     .clickable(
                         onClickLabel =
-                            (if (listened) "Listen to " else "Read ") + b.title + if (kindle) " in Kindle" else "",
+                            (if (heard) "Listen to " else "Read ") +
+                                b.title +
+                                shop?.let { " in " + it.title }.orEmpty(),
                         onClick = onOpen,
                     )
                     .padding(start = 16.dp, top = 8.dp, end = 4.dp, bottom = 8.dp),
@@ -423,7 +431,7 @@ object ShelfPage {
                             " · " +
                             when {
                                 listened -> "KueSounds"
-                                kindle -> "Kindle"
+                                shop != null -> shop.title
                                 b.account.isNotEmpty() -> b.account.substringBefore('@')
                                 else -> "on this phone"
                             },
@@ -431,13 +439,13 @@ object ShelfPage {
                         if (p.at > 0 && !p.done) K.KueBlue else K.Soft,
                     )
                 }
-                if (listened) {
+                if (heard) {
                     Spacer(Modifier.width(10.dp))
                     KueSettings.Icon(BookIcons.HEADPHONES, 18.dp, K.Accent)
                     Spacer(Modifier.width(6.dp))
                     Words("Listen", 15, K.Accent, bold = true)
                 }
-                if (kindle) {
+                if (shop != null && !heard) {
                     Spacer(Modifier.width(10.dp))
                     KueSettings.Icon(KueSettings.Icons.OPEN, 18.dp, K.Accent)
                 }
@@ -450,7 +458,7 @@ object ShelfPage {
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     if (!listened && (p.done || p.at > 0))
-                        Button(if (kindle) "Mark as new" else "Start again") {
+                        Button(if (shop != null) "Mark as new" else "Start again") {
                             Shelf.keep(b.id, Place(parts = p.parts))
                             onMore()
                         }
@@ -463,7 +471,7 @@ object ShelfPage {
                         if (listened) Audiobooks.remove(b.id) else Shelf.remove(b.id)
                         val still =
                             if (listened) "It's still in KueSounds."
-                            else if (kindle) "It's still in Kindle."
+                            else if (shop != null) "It's still in " + shop.title + "."
                             else if (b.account.isNotEmpty()) "It's still in your Drive." else ""
                         Shelf.told = b.title + " taken off. " + still
                     }
@@ -553,7 +561,7 @@ object AddPage {
             }
         }
 
-        val shared = Kindle.shared
+        val shared = Amazon.shared
         val scroll = rememberScrollState()
         LaunchedEffect(shared) { if (shared != null) scroll.scrollTo(0) }
         Column(Modifier.fillMaxSize()) {
@@ -571,8 +579,8 @@ object AddPage {
                         else K.Soft,
                     )
 
-                // One just shared from Kindle comes first.
-                if (shared != null) KindleBooks(shared, onBack)
+                // One just shared from Kindle or Audible comes first.
+                if (shared != null) FromAmazon(shared, onBack)
 
                 KueSettings.GroupLabel("This phone", look, Modifier.padding(top = if (shared == null) 6.dp else 14.dp))
                 Button("Pick books", main = true, icon = KueSettings.Icons.PHONE) {
@@ -634,16 +642,15 @@ object AddPage {
 
                 LeftOff()
 
-                if (shared == null) KindleBooks(null, onBack)
+                if (shared == null) FromAmazon(null, onBack)
 
                 KueSettings.GroupLabel("Audiobooks", look, Modifier.padding(top = 14.dp))
                 Words(Audiobooks.words(), 13, K.Soft)
             }
         }
-        DisposableEffect(Unit) { onDispose { Kindle.shared = null } }
+        DisposableEffect(Unit) { onDispose { Amazon.shared = null } }
     }
 
-    /** A Kindle book put on the shelf by its name: typed in, or as Kindle [shared] it, to look over first. */
     /** The PDFs and texts that weren't taken for books, each to be put on the shelf by hand. */
     @Composable
     private fun LeftOff() {
@@ -679,17 +686,23 @@ object AddPage {
         }
     }
 
+    /**
+     * A Kindle or Audible book put on the shelf by its name: typed in, or as its app [shared] it, to look over first.
+     */
     @Composable
-    private fun KindleBooks(shared: Kindle.Told?, onBack: () -> Unit) {
+    private fun FromAmazon(shared: Amazon.Told?, onBack: () -> Unit) {
         val look = K.look
-        val here = Kindle.here(LocalContext.current)
-        var typing by rememberSaveable(shared) { mutableStateOf(shared != null) }
+        val context = LocalContext.current
+        val here = Amazon.Shop.entries.filter { Amazon.here(context, it) }
+        // Whose book is being added; null until one is asked for.
+        var typing by rememberSaveable(shared) { mutableStateOf(shared?.shop) }
         var title by rememberSaveable(shared) { mutableStateOf(shared?.title.orEmpty()) }
         var author by rememberSaveable(shared) { mutableStateOf(shared?.author.orEmpty()) }
         val first = remember { FocusRequester() }
         val add = {
-            if (title.isNotBlank()) {
-                Shelf.told = Kindle.add(title, author, shared?.link.orEmpty())
+            val shop = typing
+            if (shop != null && title.isNotBlank()) {
+                Shelf.told = Amazon.add(title, author, shared?.link.orEmpty(), shop)
                 // One that was shared is shown on the shelf; after one typed in, the next can be typed straight away.
                 if (shared != null) onBack()
                 else {
@@ -699,19 +712,33 @@ object AddPage {
                 }
             }
         }
-        KueSettings.GroupLabel("Kindle", look, Modifier.padding(top = if (shared == null) 14.dp else 6.dp))
-        if (!here && shared == null) {
-            Words("With the Kindle app on this phone, its books can be on this shelf too.", 13, K.Soft)
+        KueSettings.GroupLabel(
+            "Kindle and Audible",
+            look,
+            Modifier.padding(top = if (shared == null) 14.dp else 6.dp),
+        )
+        if (here.isEmpty() && shared == null) {
+            Words("With the Kindle or Audible app on this phone, its books can be on this shelf too.", 13, K.Soft)
             return
         }
-        if (typing) {
+        if (typing != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (s in Amazon.Shop.entries) KueSettings.SubChip(s.title, typing == s, look) { typing = s }
+            }
             Typed(title, "Title", ImeAction.Next, Modifier.focusRequester(first)) { title = it }
             Typed(author, "Author", ImeAction.Done, onDone = add) { author = it }
             Button("Add to the shelf", main = true, icon = KueSettings.Icons.PLUS, onClick = add)
             LaunchedEffect(Unit) { if (title.isEmpty()) first.requestFocus() }
-        } else Button("Add a Kindle book", icon = BookIcons.BOOK) { typing = true }
+        } else
+            for (s in here) Button(
+                if (s.listened) "Add an Audible book" else "Add a Kindle book",
+                icon = if (s.listened) BookIcons.HEADPHONES else BookIcons.BOOK,
+            ) {
+                typing = s
+            }
         Words(
-            "Opens in the Kindle app." + if (shared == null) " Or share a book from Kindle to KueBooks." else "",
+            typing?.let { "It opens in the " + it.title + " app." }
+                ?: "They open in their own apps. Quickest: share a book from there to KueBooks.",
             13,
             K.Soft,
         )

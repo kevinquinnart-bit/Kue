@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuebooks
 
 import android.content.Context
@@ -33,8 +33,8 @@ import okhttp3.Request
 /**
  * Finds covers for the books that have none, without opening them: the one inside the book, on this phone or in a
  * Drive, where only the part of the file with the cover in it is fetched; a cover's picture in the same folder; and for
- * an ebook or a text with neither, or a Kindle book, Open Library's, by its number or its name. A book with no picture
- * anywhere keeps its drawn cover.
+ * an ebook or a text with neither, or one from Amazon, Open Library's, by its number or its name. A book with no
+ * picture anywhere keeps its drawn cover.
  */
 object Covers {
     private const val AT_ONCE = 3
@@ -156,7 +156,8 @@ object Covers {
                 "epub" -> ebook(b)
                 "cbz" -> peek(b)?.use { z -> firstPicture(z.zip)?.let(::decoded) }
                 "pdf" -> beside(b) ?: firstPage(b)
-                Kindle.KIND -> byName(b.title, b.author, "")
+                Amazon.Shop.KINDLE.kind,
+                Amazon.Shop.AUDIBLE.kind -> byName(b.title, b.author, "")
                 else -> beside(b) ?: byName(b.title, b.author, "")
             }
         if (picture != null) withContext(Dispatchers.IO) { Shelf.keepCover(b.id, picture) }

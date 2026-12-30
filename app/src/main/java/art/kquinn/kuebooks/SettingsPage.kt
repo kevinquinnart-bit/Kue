@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuebooks
 
 import android.Manifest
@@ -279,7 +279,7 @@ object SettingsPage {
                     { toggle("privacy") },
                 ) {
                     KueSettings.Note(
-                        "There is no KueBooks server. Books come straight from your Drive to this phone, and KueBooks checks for a newer KueBooks. The title and author of an ebook with no cover inside go to Open Library, to find one: a switch in KueBooks, Covers. A book shared from Kindle has its link followed at Amazon, to open it there. What you read stays on this phone.",
+                        "There is no KueBooks server. Books come straight from your Drive to this phone, and KueBooks checks for a newer KueBooks. The title and author of an ebook with no cover inside go to Open Library, to find one: a switch in KueBooks, Covers. A book shared from Kindle or Audible has its link followed at Amazon, to open it there. What you read stays on this phone.",
                         look,
                     )
                     Button("Device permissions") { KueSettings.openPermissions(context) }
