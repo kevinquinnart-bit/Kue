@@ -1,0 +1,104 @@
+art.kquinn.kuemoney.Allowance:
+    static void <clinit>()
+art.kquinn.kuemoney.Area:
+    static void <clinit>()
+art.kquinn.kuemoney.Bank:
+    static void <clinit>()
+art.kquinn.kuemoney.BookChoices:
+    static void <clinit>()
+art.kquinn.kuemoney.BudgetRow:
+    static void <clinit>()
+art.kquinn.kuemoney.CheckActivity:
+    static void <clinit>()
+art.kquinn.kuemoney.Coming:
+    static void <clinit>()
+art.kquinn.kuemoney.Csv$Columns:
+    static void <clinit>()
+art.kquinn.kuemoney.Debt:
+    static void <clinit>()
+art.kquinn.kuemoney.FixedRow:
+    static void <clinit>()
+art.kquinn.kuemoney.Income:
+    static void <clinit>()
+art.kquinn.kuemoney.JointDoc:
+    static void <clinit>()
+art.kquinn.kuemoney.KueMotion$Entrance:
+    static void <clinit>()
+art.kquinn.kuemoney.KueMotion$Page:
+    static void <clinit>()
+art.kquinn.kuemoney.KueSettings$Colours:
+    static void <clinit>()
+art.kquinn.kuemoney.KueSettings$KueApp:
+    static void <clinit>()
+art.kquinn.kuemoney.KueSettings$Look:
+    static void <clinit>()
+art.kquinn.kuemoney.KueSettings$Opener:
+    static void <clinit>()
+art.kquinn.kuemoney.KueSettings$Place:
+    static void <clinit>()
+art.kquinn.kuemoney.Line:
+    static void <clinit>()
+art.kquinn.kuemoney.MainActivity:
+    static void <clinit>()
+art.kquinn.kuemoney.Notices$Card:
+    static void <clinit>()
+art.kquinn.kuemoney.Notices$Got:
+    static void <clinit>()
+art.kquinn.kuemoney.PanelRow:
+    static void <clinit>()
+art.kquinn.kuemoney.Payment:
+    static void <clinit>()
+art.kquinn.kuemoney.PdfWords$Locked:
+    static void <clinit>()
+art.kquinn.kuemoney.Price:
+    static void <clinit>()
+art.kquinn.kuemoney.PricePoint:
+    static void <clinit>()
+art.kquinn.kuemoney.PriceWatch$Worker:
+    static void <clinit>()
+art.kquinn.kuemoney.Reminders$Worker:
+    static void <clinit>()
+art.kquinn.kuemoney.Score:
+    static void <clinit>()
+art.kquinn.kuemoney.Screen$Account:
+    static void <clinit>()
+art.kquinn.kuemoney.Screen$DebtEdit:
+    static void <clinit>()
+art.kquinn.kuemoney.Screen$LineEdit:
+    static void <clinit>()
+art.kquinn.kuemoney.Screen$Payment:
+    static void <clinit>()
+art.kquinn.kuemoney.Screen$ScoreEdit:
+    static void <clinit>()
+art.kquinn.kuemoney.Screen$TxnEdit:
+    static void <clinit>()
+art.kquinn.kuemoney.Screen$WatchEdit:
+    static void <clinit>()
+art.kquinn.kuemoney.Screen:
+    static void <clinit>()
+art.kquinn.kuemoney.SharedLine:
+    static void <clinit>()
+art.kquinn.kuemoney.Statement:
+    static void <clinit>()
+art.kquinn.kuemoney.Suggestion:
+    static void <clinit>()
+art.kquinn.kuemoney.Tip:
+    static void <clinit>()
+art.kquinn.kuemoney.Totals:
+    static void <clinit>()
+art.kquinn.kuemoney.Txn:
+    static void <clinit>()
+art.kquinn.kuemoney.Update:
+    static void <clinit>()
+art.kquinn.kuemoney.UpdateReceiver:
+    static void <clinit>()
+art.kquinn.kuemoney.UpdatedReceiver:
+    static void <clinit>()
+art.kquinn.kuemoney.Updates$Latest:
+    static void <clinit>()
+art.kquinn.kuemoney.Waiting:
+    static void <clinit>()
+art.kquinn.kuemoney.Watch:
+    static void <clinit>()
+art.kquinn.kuemoney.Word:
+    static void <clinit>()

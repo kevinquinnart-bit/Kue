@@ -1,0 +1,8 @@
+total 136
+-rw-r--r-- 1 runner runner 16864 Dec 30 07:17 co.uk.getmondo.apk
+-rw-r--r-- 1 runner runner 16864 Dec 30 07:17 com.barclays.android.barclaysmobilebanking.apk
+-rw-r--r-- 1 runner runner 16864 Dec 30 07:17 com.example.creditunion.apk
+-rw-r--r-- 1 runner runner 12768 Dec 30 07:17 com.example.mail.apk
+-rw-r--r-- 1 runner runner 16864 Dec 30 07:17 com.google.android.apps.walletnfcrel.apk
+-rw-r--r-- 1 runner runner 16864 Dec 30 07:17 com.revolut.revolut.apk
+-rw-r--r-- 1 runner runner 16864 Dec 30 07:17 com.starlingbank.android.apk
