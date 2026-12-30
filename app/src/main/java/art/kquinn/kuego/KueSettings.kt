@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.30
 package art.kquinn.kuego
 
 import android.app.Activity
@@ -799,12 +799,15 @@ object KueSettings {
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(look.raised),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(icon, 24.dp, look.accent)
-                }
+                // The app's own group has its logo; the rest a drawn icon.
+                if (icon == Icons.APP) Image(painterResource(R.drawable.kue_mark), null, Modifier.size(38.dp))
+                else
+                    Box(
+                        Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(look.raised),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(icon, 24.dp, look.accent)
+                    }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     // One line each, so every group fits on the page without scrolling.
