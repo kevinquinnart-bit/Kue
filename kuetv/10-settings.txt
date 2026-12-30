@@ -1,36 +1,41 @@
   KueTV
-* Home
-  Home
-* Search
-  Search
-* Live TV
-  Live TV
-* TV Guide
-  TV Guide
+* Series
+  Series
+* Recordings
+  Recordings
+* TV apps
+  TV apps
+* Settings
+  Settings
   Settings
 * Search all settings
-  Search all settings
 * Watching, Subtitles on
   Watching
   Subtitles on
 * Channels and guide, Favourites · Categories
   Channels and guide
   Favourites · Categories
-* Provider, Signed in
+* Provider, Not set up
   Provider
-  Signed in
-* Recording, Record on TV
+  Not set up
+* Recording, Records on the TV
   Recording
-  Record on TV
-* Movies and series, Add-ons (0), accounts
+  Records on the TV
+* Movies and series, No add-ons yet
   Movies and series
-  Add-ons (0), accounts
+  No add-ons yet
 * Phone and TV, Sync both ways
   Phone and TV
   Sync both ways
 * Look and feel, Kue blue · Dark
   Look and feel
   Kue blue · Dark
-* Your things, Using Main
+* Your things, Profile: Main
   Your things
-  Using Main
+  Profile: Main
+* Backup, Not set up
+  Backup
+  Not set up
+* Help and about, Version 1.0.0
+  Help and about
+  Version 1.0.0
