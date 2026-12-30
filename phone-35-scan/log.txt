@@ -1,0 +1,48 @@
+   51  Android 15
+   51  screen 1080 2400 WebView Current WebView Update Service state
+   51  draws with ['skiagl']
+   79  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   82  parts ['scan']
+  115  ok   scan holding a word picks it out ['Page 1 of 8', '13%', 'Page 1', 'Start of the words', 'End of the words', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A']
+  123  ok   scan highlighted [{'at': 1798606624264, 'boxes': [[0.4664706, 0.4966639, 0.7911765, 0.51834863], [0.10235294, 0.5321101, 0.79, 0.5533778], [0.10294118, 0.56880736, 0.7917647, 0.588407]], 'colour': 'yellow', 'from': {'at': 653, 'line': 0}, 'id': 'da2e1c79-144e-4294-a7be-aca9344ed7a2', 'name': 'Page 1', 'note': '', 'part': 0, 'text': 'lay down on their sides. Page 1, line 13. The boats lay down on their sides. Page 1, line 14. The boats lay down on their sides.', 'to': {'at': 783, 'line': 0}}]
+  128  BAD  scan a tap opens the highlight ['Page 1 of 8', '13%', 'Page 1', 'pdf', 'Page 1 of 8', 'Highlights and bookmarks', 'Find in this book', 'How the page looks']
+  141  NOT ON SCREEN: Remove | Page 1 of 8 / 13% / Page 1 / pdf / Page 1 of 8 / Highlights and bookmarks / Find in this book / How the page looks / Read aloud / Bookmark this page / Page 1 / Back a chapter / Place in the book, Page 1 / On a chapter
+  142  BAD  scan and it is taken off
+  176  ok   scan words are found ['Find in this book', '168 so far']
+  203  NOT ON SCREEN: Read aloud | Page 1 / Find in this book / Close / boats / 192 places / Page 1, line 0. The boats lay down on their sides. Page 1, line 1. The… / Page 1 / …lay down on their sides. Page 1, line 1. The boats lay down on their sides. Page 1, line 2. The… / Page 1 / …lay down on their sides. Page 1, line 2. The boats lay down on their sides. Page 1, line 3. The… / Page 1 / …lay down on their sides. Page 1, line 3.
+  214  BAD  scan read aloud ['Page 1', 'Find in this book', 'Close', 'boats', '192 places', 'Page 1, line 0. The boats lay down on their sides. Page 1, line 1. The…', 'Page 1', 'Page 1']
+  227  NOT ON SCREEN: Choose a voice | Page 1 / Find in this book / Close / boats / 192 places / Page 1, line 0. The boats lay down on their sides. Page 1, line 1. The… / Page 1 / …lay down on their sides. Page 1, line 1. The boats lay down on their sides. Page 1, line 2. The… / Page 1 / …lay down on their sides. Page 1, line 2. The boats lay down on their sides. Page 1, line 3. The… / Page 1 / …lay down on their sides. Page 1, line 3.
+  233  NO SLIDE Speed ['Page 1', 'Find in this book', 'Close', 'boats', '192 places', 'Page 1, line 0. The boats lay down on their sides. Page 1, line 1. The…', 'Page 1', 'Page 1', 'Page 1', 'Page 1']
+  282  BAD  scan the page turns as it is read (0, 0.0) (0, 0.0)
+  294  NOT ON SCREEN: Choose a voice | Page 1 of 8 / 13% / Page 1 / pdf / Page 1 of 8 / Highlights and bookmarks / Find in this book / How the page looks / Read aloud / Bookmark this page / Page 1 / Back a chapter / Place in the book, Page 1 / On a chapter
+  299  NO SLIDE Speed ['Page 1 of 8', '13%', 'Page 1', 'pdf', 'Page 1 of 8', 'Highlights and bookmarks', 'Find in this book', 'How the page looks', 'Read aloud', 'Bookmark this page', 'Page 1', 'Back a chapter', 'Place in the book, Page 1', 'On a chapter']
+  307  NOT ON SCREEN: Close | Page 1 of 8 / 13% / Page 1 / pdf / Page 1 of 8 / Highlights and bookmarks / Find in this book / How the page looks / Read aloud / Bookmark this page / Page 1 / Back a chapter / Place in the book, Page 1 / On a chapter
+  318  NOT ON SCREEN: Stop reading aloud | Books / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / pdf / PDF · 12% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer / Pr Da
+  341  NOT ON SCREEN: How the page looks | Books / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / pdf / PDF · 12% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer / Pr Da
+  353  NOT ON SCREEN: Sepia | Books / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / pdf / PDF · 12% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer / Pr Da
+  368  NOT ON SCREEN: White | Books / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / pdf / PDF · 12% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer / Pr Da
+  375  NOT ON SCREEN: Close | Books / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / pdf / PDF · 12% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer / Pr Da
+  386  ok   scan brought near, a swipe moves the page about and turns nothing (0, 0.0) (0, 0.0)
+  387  BAD  scan back makes it whole again
+  390  BAD  scan and swipes turn it (0, 0.0)
+  396  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  397  ok   nothing fell over
+  397  Native Heap    13453    13404        0        0    17452    27648    21345     2012
+         Native Heap:    13404                          17452
+            Graphics:        0                              0
+           TOTAL PSS:    32380            TOTAL RSS:   159836      TOTAL SWAP (KB):        0
+  397  page errors 
+  398  words by sight 12-30 04:56:14.798  1412  4451 W ZappDownloader: No successful Zapp module downloads for requested modules [VisionBarcode.optional:242335100800:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered, MlkitBarcodeUi.optional:242335100800:permitMetered].
+12-30 04:56:14.798  1412  4451 I GmsDebugLogger: [30] [VisionBarcode.optional:242335100800],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitBarcodeUi.optional:242335100800]
+12-30 04:56:14.810  1412  4451 I GmsDebugLogger: [83] 1 [mlkit.barcode.ui]
+12-30 04:56:42.523  4581  4704 I DynamiteModule: Considering local module com.google.mlkit.dynamite.text.latin:10000 and remote module com.google.mlkit.dynamite.text.latin:0
+12-30 04:56:42.523  4581  4704 I DynamiteModule: Selected local version of com.google.mlkit.dynamite.text.latin
+12-30 04:56:42.541  4581  4705 D nativeloader: Load /data/app/~~XfFj-8LHcU4dVgTAL80Eeg==/art.kquinn.kuebooks-9z8kTVuO-rBPZBv16D0f0w==/base.apk!/lib/x86_64/libmlkit_google_ocr_pipeline.so using ns clns-7 from class loader (caller=/data/app/~~XfFj-8LHcU4dVgTAL80Eeg==/art.kquinn.kuebooks-9z8kTVuO-rBPZBv16D0f0w==/base.apk): ok
+Segmentation fault
+  398  === BAD 6
+  398    - scan a tap opens the highlight ['Page 1 of 8', '13%', 'Page 1', 'pdf', 'Page 1 of 8', 'Highlights and bookmarks', 'Find in this book', 'How the page looks']
+  398    - scan and it is taken off
+  398    - scan read aloud ['Page 1', 'Find in this book', 'Close', 'boats', '192 places', 'Page 1, line 0. The boats lay down on their sides. Page 1, line 1. The…', 'Page 1', 'Page 1']
+  398    - scan the page turns as it is read (0, 0.0) (0, 0.0)
+  398    - scan back makes it whole again
+  398    - scan and swipes turn it (0, 0.0)

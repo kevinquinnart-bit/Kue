@@ -1,0 +1,51 @@
+   50  (a box of the phone's own put away: ["Pixel Launcher isn't responding"] )
+   61  Android 15
+   62  screen 1080 2400 WebView Current WebView Update Service state
+   62  draws with ['skiagl']
+   91  ok   covers without opening 8 of 8 ['f_arabic.jpg', 'f_comic.jpg', 'f_g11.jpg', 'f_g98.jpg', 'f_manga.jpg', 'f_pdf.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   94  parts ['pdf']
+  117  ok   pdf holding a word picks it out ['Page 1 of 6', '17%', 'Page 1', 'Start of the words', 'End of the words', 'Highlight, Yellow', 'Highlight, Green', 'Highlight, Blue', 'Highlight, Pink', 'Highlight, Orange', 'Highlight, Underline', 'A']
+  125  ok   pdf highlighted [{'at': 1798606627515, 'boxes': [[0.4605042, 0.49168646, 0.71932775, 0.5071259], [0.11764706, 0.523753, 0.71932775, 0.54275537], [0.11764706, 0.55581945, 0.71932775, 0.5748218]], 'colour': 'yellow', 'from': {'at': 520, 'line': 0}, 'id': '727c675d-e6c5-4a54-8d09-377676011a5b', 'name': 'Page 1', 'note': '', 'part': 0, 'text': 'down on their sides in line 12. The boats of page 1 lay down on their sides in line 13. The boats of page 1 lay down on their sides in line', 'to': {'at': 661, 'line': 0}}]
+  131  BAD  pdf a tap opens the highlight ['Page 1 of 6', '17%', 'Page 1', 'words-pdf', 'Page 1 of 6', 'Highlights and bookmarks', 'Find in this book', 'How the page looks']
+  143  NOT ON SCREEN: Remove | Page 1 of 6 / 17% / Page 1 / words-pdf / Page 1 of 6 / Highlights and bookmarks / Find in this book / How the page looks / Read aloud / Bookmark this page / Page 1 / Back a chapter / Place in the book, Page 1 / On a chapter
+  144  BAD  pdf and it is taken off
+  163  ok   pdf words are found ['Find in this book', '84 places']
+  189  NOT ON SCREEN: Read aloud | Page 1 / Find in this book / Close / boats / 84 places / …of page 1, line 1, was plain to see. The boats of page 1 lay down on their sides in line 2.… / Page 1 / …page 1 lay down on their sides in line 2. The boats of page 1 lay down on their sides in line 3.… / Page 1 / …page 1 lay down on their sides in line 3. The boats of page 1 lay down on their sides in line 4.… / Page 1 / …of page 1, line 6
+  200  BAD  pdf read aloud ['Page 1', 'Find in this book', 'Close', 'boats', '84 places', 'Page 1', 'Page 1', 'Page 1']
+  213  NOT ON SCREEN: Choose a voice | Page 1 / Find in this book / Close / boats / 84 places / …of page 1, line 1, was plain to see. The boats of page 1 lay down on their sides in line 2.… / Page 1 / …page 1 lay down on their sides in line 2. The boats of page 1 lay down on their sides in line 3.… / Page 1 / …page 1 lay down on their sides in line 3. The boats of page 1 lay down on their sides in line 4.… / Page 1 / …of page 1, line 6
+  219  NO SLIDE Speed ['Page 1', 'Find in this book', 'Close', 'boats', '84 places', 'Page 1', 'Page 1', 'Page 1', 'Page 1']
+  268  BAD  pdf the page turns as it is read (0, 0.0) (0, 0.0)
+  280  NOT ON SCREEN: Choose a voice | Page 1 of 6 / 17% / Page 1 / words-pdf / Page 1 of 6 / Highlights and bookmarks / Find in this book / How the page looks / Read aloud / Bookmark this page / Page 1 / Back a chapter / Place in the book, Page 1 / On a chapter
+  285  NO SLIDE Speed ['Page 1 of 6', '17%', 'Page 1', 'words-pdf', 'Page 1 of 6', 'Highlights and bookmarks', 'Find in this book', 'How the page looks', 'Read aloud', 'Bookmark this page', 'Page 1', 'Back a chapter', 'Place in the book, Page 1', 'On a chapter']
+  292  NOT ON SCREEN: Close | Page 1 of 6 / 17% / Page 1 / words-pdf / Page 1 of 6 / Highlights and bookmarks / Find in this book / How the page looks / Read aloud / Bookmark this page / Page 1 / Back a chapter / Place in the book, Page 1 / On a chapter
+  303  NOT ON SCREEN: Stop reading aloud | Books / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / words-pdf / PDF · 16% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer /
+  326  NOT ON SCREEN: How the page looks | Books / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / words-pdf / PDF · 16% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer /
+  338  NOT ON SCREEN: Sepia | Books / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / words-pdf / PDF · 16% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer /
+  353  NOT ON SCREEN: White | Books / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / words-pdf / PDF · 16% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer /
+  360  NOT ON SCREEN: Close | Books / Add books / 8 books / All / Reading / Ebooks / PDFs / Comics / Finished / words-pdf / PDF · 16% · on this phone / A Tale of Two Cities / Charles Dickens / Ebook · New · on this phone / Alice's Adventures in Wonderland / Lewis Carroll / Ebook · New · on this phone / comic / Comic · New · on this phone / Dracula - Bram Stoker - 1897 / Text · New · on this phone / Le Vrai Régime anti-cancer /
+  372  ok   pdf brought near, a swipe moves the page about and turns nothing (0, 0.0) (0, 0.0)
+  373  BAD  pdf back makes it whole again
+  376  BAD  pdf and swipes turn it (0, 0.0)
+  390  BAD  on its side words are picked out too ['At a glance', 'Wed, Dec 30', 'Gmail', 'Photos', 'YouTube', 'Home', 'Phone', 'Messages']
+  397  NOT ON SCREEN: Close | At a glance / Wed, Dec 30 / Gmail / Photos / YouTube / Home / Phone / Messages / Chrome / KueBooks / Google search / Google app / Voice search / Google Lens
+  407  report cat: /data/data/art.kquinn.kuebooks/files/report.txt: No such file or directory
+  409  ok   nothing fell over
+  409  Native Heap    13391    13344        0        0    17456    27392    21348     1937
+         Native Heap:    13344                          17456
+            Graphics:        0                              0
+           TOTAL PSS:    32374            TOTAL RSS:   160740      TOTAL SWAP (KB):        0
+  409  page errors Segmentation fault
+  410  words by sight 12-30 04:57:32.461  1502  5290 W ZappDownloader: No successful Zapp module downloads for requested modules [VisionOcr.optional:242335100000:permitMetered, MlkitOcrCommon.optional:242335100800:permitMetered, TfliteDynamiteDynamite.integ:264010405100800:permitMetered].
+12-30 04:57:32.464  1502  5290 I GmsDebugLogger: [30] [VisionOcr.optional:242335100000],[MlkitOcrCommon.optional:242335100800],[TfliteDynamiteDynamite.integ:264010405100800]
+12-30 04:57:32.738  1438  1438 I MlKitModuleManager: MlKitModuleManager.lambda$tryToInstallModules$2():85 Modules install request has been initiated.
+12-30 04:57:32.925  1438  1438 W MlKitModuleManager: MlKitModuleManager$1.onInstallStatusUpdated():112 Modules download failed. Error code: 8
+12-30 04:57:49.486  1502  5347 W ZappDownloader: No successful Zapp module downloads for requested modules [VisionBarcode.optional:242335100800:permitMetered, VisionOcr.optional:242335100000:permitMetered, MlkitOcrCommon.optional:242335100800:permitMetered, MlkitBarcodeUi.optional:242335100800:permitMetered].
+12-30 04:57:49.486  1502  5347 I GmsDebugLogger: [30] [VisionBarcode.optional:242335100800],[VisionOcr.optional:242335100000],[MapsCoreDynamite.integ:241610202100800],[MlkitOcrCommon.optional:242335100800],[TfliteDynamiteDynamite.integ:264010405100800],[MlkitBarcodeUi.optional:242335100800]
+  410  === BAD 7
+  410    - pdf a tap opens the highlight ['Page 1 of 6', '17%', 'Page 1', 'words-pdf', 'Page 1 of 6', 'Highlights and bookmarks', 'Find in this book', 'How the page looks']
+  410    - pdf and it is taken off
+  410    - pdf read aloud ['Page 1', 'Find in this book', 'Close', 'boats', '84 places', 'Page 1', 'Page 1', 'Page 1']
+  410    - pdf the page turns as it is read (0, 0.0) (0, 0.0)
+  410    - pdf back makes it whole again
+  410    - pdf and swipes turn it (0, 0.0)
+  410    - on its side words are picked out too ['At a glance', 'Wed, Dec 30', 'Gmail', 'Photos', 'YouTube', 'Home', 'Phone', 'Messages']
