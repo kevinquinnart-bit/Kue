@@ -1,0 +1,3 @@
+::notice title=Tests::CoverTest 2 passed, DailyTest 9 passed, DiaryTest 13 passed, JournalTest 4 passed, KueUpdateTest 4 passed, SittingTest 10 passed, SpokenTest 6 passed, StyleTest 9 passed
+TESTS PASS
+tests run 57 failed 0

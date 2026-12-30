@@ -1,0 +1,52 @@
+art.kquinn.kuediary.Book$Leather:
+    static void <clinit>()
+art.kquinn.kuediary.Care$Line:
+    static void <clinit>()
+art.kquinn.kuediary.Daily$Said:
+    static void <clinit>()
+art.kquinn.kuediary.Event:
+    static void <clinit>()
+art.kquinn.kuediary.History$Day:
+    static void <clinit>()
+art.kquinn.kuediary.History$Item:
+    static void <clinit>()
+art.kquinn.kuediary.Ics$Read:
+    static void <clinit>()
+art.kquinn.kuediary.Ics$Repeat:
+    static void <clinit>()
+art.kquinn.kuediary.JournalDay:
+    static void <clinit>()
+art.kquinn.kuediary.KueMotion$Entrance:
+    static void <clinit>()
+art.kquinn.kuediary.KueMotion$Page:
+    static void <clinit>()
+art.kquinn.kuediary.KueSettings$KueApp:
+    static void <clinit>()
+art.kquinn.kuediary.KueSettings$Look:
+    static void <clinit>()
+art.kquinn.kuediary.KueSettings$Opener:
+    static void <clinit>()
+art.kquinn.kuediary.KueSettings$Place:
+    static void <clinit>()
+art.kquinn.kuediary.MainActivity:
+    static void <clinit>()
+art.kquinn.kuediary.Occurrence:
+    static void <clinit>()
+art.kquinn.kuediary.PanelRow:
+    static void <clinit>()
+art.kquinn.kuediary.PhoneCalendar$Other:
+    static void <clinit>()
+art.kquinn.kuediary.Screen$Edit:
+    static void <clinit>()
+art.kquinn.kuediary.Screen$Sitting:
+    static void <clinit>()
+art.kquinn.kuediary.Screen:
+    static void <clinit>()
+art.kquinn.kuediary.Sitting:
+    static void <clinit>()
+art.kquinn.kuediary.UpdateReceiver:
+    static void <clinit>()
+art.kquinn.kuediary.UpdatedReceiver:
+    static void <clinit>()
+art.kquinn.kuediary.Updates$Latest:
+    static void <clinit>()

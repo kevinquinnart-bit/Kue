@@ -1,0 +1,64 @@
+> Task :app:stripPlayReleaseDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so. Run with --info option to learn more.
+
+> Task :app:collectPlayReleaseDependencies
+> Task :app:configurePlayReleaseDependencies
+> Task :app:extractPlayReleaseNativeSymbolTables
+> Task :app:parsePlayReleaseIntegrityConfig
+> Task :app:validateSigningPlayRelease
+> Task :app:processPlayReleaseResources
+
+> Task :app:compilePlayReleaseKotlin
+w: file:///home/runner/work/Kue/Kue/new/kuediary/app/src/main/java/art/kquinn/kuediary/MainActivity.kt:43:41 The corresponding parameter in the supertype 'ComponentActivity' is named 'newConfig'. This may cause problems when calling this function with named arguments.
+
+> Task :app:compilePlayReleaseJavaWithJavac
+> Task :app:mergePlayReleaseGeneratedProguardFiles
+> Task :app:processPlayReleaseJavaRes
+> Task :app:generatePlayReleaseLintVitalReportModel
+> Task :app:expandPlayReleaseArtProfileWildcards
+> Task :app:mergePlayReleaseJavaResource
+> Task :app:producePlayReleaseComposeMapping
+> Task :app:reportPlayReleaseComposeMappingErrors
+> Task :app:lintVitalAnalyzePlayRelease
+> Task :app:minifyPlayReleaseWithR8
+> Task :app:lintVitalReportPlayRelease
+> Task :app:lintVitalPlayRelease
+> Task :app:buildPlayReleasePreBundle
+> Task :app:mergePlayReleaseComposeMapping
+> Task :app:compilePlayReleaseArtProfile
+> Task :app:packagePlayReleaseBundle
+> Task :app:signPlayReleaseBundle
+> Task :app:producePlayReleaseBundleIdeListingFile
+> Task :app:createPlayReleaseBundleListingFileRedirect
+> Task :app:bundlePlayRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798594860279.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/Kue/Kue/new/kuediary/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 1m 45s
+52 actionable tasks: 51 executed, 1 up-to-date
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html
+  adding: manifest.json (stored 0%)
+total 8260
+-rw-r--r-- 1 runner runner 2798608 Dec 30 01:42 KueDiary-arm64-v8a.apk
+-rw-r--r-- 1 runner runner 2795766 Dec 30 01:42 KueDiary-armeabi-v7a.apk
+-rw-r--r-- 1 runner runner 2848681 Dec 30 01:42 KueDiary.apk
+-rw-r--r-- 1 runner runner    5948 Dec 30 01:42 KueDiary.dm
+BUILT AS PUBLISHED
+total 14128
+-rw-r--r-- 1 runner runner 2798608 Dec 30 01:42 KueDiary-arm64-v8a.apk
+-rw-r--r-- 1 runner runner 2795766 Dec 30 01:42 KueDiary-armeabi-v7a.apk
+-rw-r--r-- 1 runner runner 6000177 Dec 30 01:42 KueDiary-play.aab
+-rw-r--r-- 1 runner runner 2848681 Dec 30 01:42 KueDiary.apk
+-rw-r--r-- 1 runner runner    5948 Dec 30 01:42 KueDiary.dm
+-rw-r--r-- 1 runner runner      27 Dec 30 01:42 NOTES.md
+-rw-r--r-- 1 runner runner      24 Dec 30 01:42 version.txt
+build.log:w: file:///home/runner/work/Kue/Kue/new/kuediary/app/src/main/java/art/kquinn/kuediary/MainActivity.kt:43:41 The corresponding parameter in the supertype 'ComponentActivity' is named 'newConfig'. This may cause problems when calling this function with named arguments.
+build.log:w: file:///home/runner/work/Kue/Kue/new/kuediary/app/src/main/java/art/kquinn/kuediary/MainActivity.kt:43:41 The corresponding parameter in the supertype 'ComponentActivity' is named 'newConfig'. This may cause problems when calling this function with named arguments.
+/home/runner/work/Kue/Kue/out/kuediary/build.txt:w: file:///home/runner/work/Kue/Kue/new/kuediary/app/src/main/java/art/kquinn/kuediary/MainActivity.kt:43:41 The corresponding parameter in the supertype 'ComponentActivity' is named 'newConfig'. This may cause problems when calling this function with named arguments.
+uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'
+uses-permission: name='android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION'
+store's manifest: app/build/intermediates/merged_manifests/playRelease/processPlayReleaseManifest/AndroidManifest.xml: 0 of those permissions, UpdateReceiver 0
+total 2792
+-rw-r--r-- 1 runner runner 2848681 Dec 30 01:42 kuediary.apk
+-rw-r--r-- 1 runner runner    5948 Dec 30 01:42 kuediary.dm
