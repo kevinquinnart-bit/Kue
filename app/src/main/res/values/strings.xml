@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">KueDiary</string>
+    <!-- Held on the home screen. -->
+    <string name="add_entry">Add an entry</string>
+    <string name="speak_entry">Speak an entry</string>
+    <string name="add_task">Add a task</string>
 </resources>

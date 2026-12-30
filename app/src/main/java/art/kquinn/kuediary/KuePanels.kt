@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.31
 package art.kquinn.kuediary
 
 import android.content.Context
@@ -17,9 +17,9 @@ object KuePanels {
         if (id != "diary") return emptyList()
         Diary.init(context)
         val today = LocalDate.now()
-        val on = Events.on(Diary.live, today)
-        val (day, list) =
-            if (on.isNotEmpty()) today to on else today.plusDays(1) to Events.on(Diary.live, today.plusDays(1))
+        fun on(d: LocalDate) = Events.on(Diary.shown, d).filter { !it.done && it.event.answer != "no" }
+        val now = on(today)
+        val (day, list) = if (now.isNotEmpty()) today to now else today.plusDays(1) to on(today.plusDays(1))
         val rows = ArrayList<PanelRow>()
         rows += PanelRow("title", if (day == today) "Today" else "Tomorrow", Say.day(day))
         if (list.isEmpty()) rows += PanelRow("line", "Nothing on today or tomorrow", "", "open:day:$today")

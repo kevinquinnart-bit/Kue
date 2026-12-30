@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuediary
 
 import android.content.Intent
@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -59,8 +60,8 @@ class MainActivity : FragmentActivity() {
         intent ?: return
         intent.getStringExtra(KuePanelProvider.OPEN)?.let { where ->
             intent.removeExtra(KuePanelProvider.OPEN)
-            // By its cover, unless it is to add something.
-            if (where == "add") Book.straightIn() else Book.opening()
+            // By its cover, unless it is to add something, or straight from a notice to the entry it is about.
+            if (where in setOf("add", "task", "speak") || where.startsWith("edit:")) Book.straightIn() else Book.opening()
             // From KuePhone's dashboard, feed or search: "event:<phone calendar row>:<start>" opens that entry when it
             // is KueDiary's own, or its day when it is another calendar's.
             if (where.startsWith("event:")) {
@@ -88,6 +89,15 @@ class MainActivity : FragmentActivity() {
             }
         val shared = if (intent.action == Intent.ACTION_SEND) intent.getStringExtra(Intent.EXTRA_TEXT) else null
         if (uri == null && shared.isNullOrBlank()) return
+        // A message rather than an invite: the entry in it, filled in ready to be saved.
+        if (uri == null && shared != null && "BEGIN:VCALENDAR" !in shared) {
+            Book.straightIn()
+            val head = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.takeIf { it.isNotBlank() && it !in shared }
+            Diary.draft = drafted(Gleaned.read((if (head != null) "Subject: $head\n" else "") + shared, LocalDateTime.now()))
+            Diary.asked = "add"
+            setIntent(Intent(this, MainActivity::class.java))
+            return
+        }
         Book.straightIn()
         lifecycleScope.launch {
             val text =
@@ -108,9 +118,35 @@ class MainActivity : FragmentActivity() {
                 return@launch
             }
             Report.note("invite opened: " + read.events.size + (if (read.cancels) " (cancel)" else ""))
-            Diary.invite = read
+            if (Diary.straightIn(read)) {
+                Diary.told = Diary.take(read)
+                Diary.show(Events.dayOf(Occurrence(read.events.first(), read.events.first().start, read.events.first().end)))
+            } else Diary.invite = read
         }
         setIntent(Intent(this, MainActivity::class.java))
+    }
+
+    /** What was picked out of a message as an entry to look over; today's next hour where it said no time. */
+    private fun drafted(g: Gleaned): Event {
+        val zone = ZoneId.systemDefault()
+        val day = g.day ?: LocalDate.now()
+        val v = Shelf.volumes.first()
+        val e =
+            Event(
+                Diary.newUid(),
+                g.title,
+                0L,
+                0L,
+                place = g.place,
+                notes = g.notes,
+                link = g.link,
+                reminder = v.remind.firstOrNull() ?: -1,
+                also = v.remind.drop(1),
+            )
+        val t = g.start ?: return e.copy(start = Events.utcDay(day), end = Events.utcDay(day.plusDays(1)), allDay = true)
+        val from = day.atTime(t).atZone(zone).toInstant().toEpochMilli()
+        val to = g.end?.let { day.atTime(it).atZone(zone).toInstant().toEpochMilli() }?.takeIf { it > from }
+        return e.copy(start = from, end = to ?: (from + Ways.length * 60_000L))
     }
 
     /**
@@ -187,6 +223,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Ways.useZone()
         Lock.back()
         Book.back()
     }

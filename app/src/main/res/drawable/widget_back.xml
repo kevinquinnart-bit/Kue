@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The page behind what is on the home screen. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#F20E1626" />
+    <corners android:radius="24dp" />
+</shape>

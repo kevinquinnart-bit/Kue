@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What shows when KueDiary's icon is held: straight to adding. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="add"
+        android:icon="@drawable/short_plus"
+        android:shortcutShortLabel="@string/add_entry">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="art.kquinn.kuediary.MainActivity"
+            android:targetPackage="art.kquinn.kuediary">
+            <extra
+                android:name="art.kquinn.kue.OPEN"
+                android:value="add" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="speak"
+        android:icon="@drawable/short_mic"
+        android:shortcutShortLabel="@string/speak_entry">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="art.kquinn.kuediary.MainActivity"
+            android:targetPackage="art.kquinn.kuediary">
+            <extra
+                android:name="art.kquinn.kue.OPEN"
+                android:value="speak" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="task"
+        android:icon="@drawable/short_tick"
+        android:shortcutShortLabel="@string/add_task">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="art.kquinn.kuediary.MainActivity"
+            android:targetPackage="art.kquinn.kuediary">
+            <extra
+                android:name="art.kquinn.kue.OPEN"
+                android:value="task" />
+        </intent>
+    </shortcut>
+</shortcuts>

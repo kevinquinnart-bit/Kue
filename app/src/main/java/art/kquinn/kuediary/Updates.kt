@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuediary
 
 import android.Manifest
@@ -468,7 +468,7 @@ object Reopen {
 
     /** Whether to ask to show notices: Android 13 on, not allowed yet and never asked. Marks it asked. */
     fun mayAsk(context: Context): Boolean {
-        if (BuildConfig.STORE || Build.VERSION.SDK_INT < 33) return false
+        if (Build.VERSION.SDK_INT < 33) return false
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
             return false
         val prefs = context.getSharedPreferences("notices", Context.MODE_PRIVATE)

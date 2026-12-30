@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For a held icon on the home screen: the sign in the middle of its own round. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <path android:fillColor="#0E1626" android:pathData="M36 36m-36 0a36 36 0 1 0 72 0a36 36 0 1 0 -72 0" />
+    <path
+        android:pathData="M26 26h20v20H26zM30.5 36.5l4 4 7.5-8"
+        android:strokeWidth="3"
+        android:strokeColor="#66BB6A"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

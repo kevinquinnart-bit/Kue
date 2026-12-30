@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -115,6 +115,8 @@ dependencies {
     // The journal's lock: fingerprint, face or the phone's PIN (brings androidx.fragment for MainActivity).
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.fragment:fragment-ktx:1.8.5")
+    // The words in a photographed letter, read on the phone (as KueBooks reads a page).
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     testImplementation("junit:junit:4.13.2")
 }
 

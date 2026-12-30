@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.31
 package art.kquinn.kuediary
 
 // KueDiary's own calendar on the phone, so KuePhone's card and every calendar app show the diary, with no Google
@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.CalendarContract
+import androidx.compose.ui.graphics.toArgb
 import java.text.SimpleDateFormat
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -20,7 +21,8 @@ import java.util.TimeZone
 /**
  * A calendar of KueDiary's own, kept only on this phone (Android's "local" kind, no account), holding a copy of the
  * diary. KueDiary is the one that writes it: after each change the copy is made again from the diary, so it is never
- * out of step. Android's own reminders come from it. Needs the yes to the calendar.
+ * out of step. The reminders in it are only for a phone where KueDiary's own notices are off ([Notices]), or each would
+ * come twice. Needs the yes to the calendar.
  */
 object PhoneCalendar {
     private const val ACCOUNT = "KueDiary"
@@ -84,19 +86,35 @@ object PhoneCalendar {
                 CalendarContract.Events.CALENDAR_ID + " = ?",
                 arrayOf(id.toString()),
             )
+            val remind = !Notices.allowed(context)
             for (e in events) {
+                // What is done is off everyone's list.
+                if (e.task && !e.repeats && e.start in e.done) continue
+                val reminders = if (remind) e.reminders else emptyList()
                 val v =
                     ContentValues().apply {
                         put(CalendarContract.Events.CALENDAR_ID, id)
                         put(CalendarContract.Events.TITLE, e.title)
                         put(CalendarContract.Events.EVENT_LOCATION, e.place)
-                        put(CalendarContract.Events.DESCRIPTION, e.notes)
+                        put(
+                            CalendarContract.Events.DESCRIPTION,
+                            if (e.sealed && e.start > System.currentTimeMillis()) "" else e.notes,
+                        )
                         put(CalendarContract.Events.DTSTART, e.start)
                         put(CalendarContract.Events.ALL_DAY, if (e.allDay) 1 else 0)
-                        put(CalendarContract.Events.EVENT_TIMEZONE, if (e.allDay) "UTC" else TimeZone.getDefault().id)
+                        put(
+                            CalendarContract.Events.EVENT_TIMEZONE,
+                            if (e.allDay) "UTC" else e.zone.ifEmpty { TimeZone.getDefault().id },
+                        )
+                        put(CalendarContract.Events.EVENT_COLOR, Shelf.colour(e).toArgb())
+                        put(
+                            CalendarContract.Events.AVAILABILITY,
+                            if (e.free) CalendarContract.Events.AVAILABILITY_FREE
+                            else CalendarContract.Events.AVAILABILITY_BUSY,
+                        )
                         put(CalendarContract.Events.SYNC_DATA1, e.uid)
                         put(CalendarContract.Events.UID_2445, e.uid)
-                        put(CalendarContract.Events.HAS_ALARM, if (e.reminder >= 0) 1 else 0)
+                        put(CalendarContract.Events.HAS_ALARM, if (reminders.isNotEmpty()) 1 else 0)
                         val rule = Ics.rule(e)
                         if (rule != null) {
                             // A repeating event is kept by its length, not its end.
@@ -119,12 +137,16 @@ object PhoneCalendar {
                     }
                 val made =
                     cr.insert(own(CalendarContract.Events.CONTENT_URI), v)?.lastPathSegment?.toLongOrNull() ?: continue
-                if (e.reminder >= 0)
+                for (m in reminders)
                     cr.insert(
                         own(CalendarContract.Reminders.CONTENT_URI),
                         ContentValues().apply {
                             put(CalendarContract.Reminders.EVENT_ID, made)
-                            put(CalendarContract.Reminders.MINUTES, e.reminder)
+                            put(
+                                CalendarContract.Reminders.MINUTES,
+                                // A whole day's come up at nine, not at midnight.
+                                if (e.allDay) ((m + 1439) / 1440 * 1440 - 540).coerceAtLeast(0) else m,
+                            )
                             put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT)
                         },
                     )
@@ -135,6 +157,7 @@ object PhoneCalendar {
 
     /** Another calendar on the phone (Google, Samsung, Outlook…) that can be brought in. */
     data class Other(val id: Long, val account: String, val name: String, val count: Int)
+
 
     /** Every calendar on the phone but KueDiary's own, with how many entries each holds. Call off the main thread. */
     fun others(context: Context): List<Other> = runCatching {
@@ -187,10 +210,17 @@ object PhoneCalendar {
      * (ms; 0 for all). Each keeps the calendar's own id, so bringing it in again only updates it. Call off the main
      * thread.
      */
-    fun read(context: Context, id: Long, since: Long, row: Long? = null): List<Event> = runCatching {
+    fun read(
+        context: Context,
+        id: Long,
+        since: Long,
+        row: Long? = null,
+        /** The diary they go in. */
+        book: String = "",
+    ): List<Event> = runCatching {
         val cr = context.contentResolver
         val zone = ZoneId.systemDefault()
-        val reminders = HashMap<Long, Int>()
+        val reminders = HashMap<Long, List<Int>>()
         cr.query(
                 CalendarContract.Reminders.CONTENT_URI,
                 arrayOf(CalendarContract.Reminders.EVENT_ID, CalendarContract.Reminders.MINUTES),
@@ -202,7 +232,7 @@ object PhoneCalendar {
                 while (c.moveToNext()) {
                     val e = c.getLong(0)
                     val m = c.getInt(1)
-                    if (m >= 0) reminders[e] = minOf(reminders[e] ?: Int.MAX_VALUE, m)
+                    if (m >= 0) reminders[e] = (reminders[e].orEmpty() + m).distinct().sorted()
                 }
             }
         val cols =
@@ -223,6 +253,9 @@ object PhoneCalendar {
                 CalendarContract.Events.STATUS,
                 CalendarContract.Events.ORGANIZER,
                 CalendarContract.Events.LAST_DATE,
+                CalendarContract.Events.EVENT_TIMEZONE,
+                CalendarContract.Events.AVAILABILITY,
+                CalendarContract.Events.SELF_ATTENDEE_STATUS,
             )
         val byId = HashMap<Long, Event>()
         val changedTimes = ArrayList<Pair<Long, Long>>()
@@ -267,11 +300,27 @@ object PhoneCalendar {
                         interval = rep.interval,
                         until = rep.until,
                         count = rep.count,
+                        days = rep.days,
+                        week = rep.week,
                         skips =
                             c.getString(9)?.let {
                                 Ics.exdates(it, fallback = if (allDay) ZoneOffset.UTC else zone).toSet()
                             } ?: emptySet(),
-                        reminder = reminders[rowId] ?: -1,
+                        reminder = reminders[rowId]?.firstOrNull() ?: -1,
+                        also = reminders[rowId].orEmpty().drop(1),
+                        book = book,
+                        zone =
+                            c.getString(16)
+                                ?.takeIf { !allDay && it != zone.id && it != "UTC" && '/' in it }
+                                .orEmpty(),
+                        free = !allDay && c.getInt(17) == CalendarContract.Events.AVAILABILITY_FREE,
+                        answer =
+                            when (c.getInt(18)) {
+                                CalendarContract.Attendees.ATTENDEE_STATUS_ACCEPTED -> "yes"
+                                CalendarContract.Attendees.ATTENDEE_STATUS_TENTATIVE -> "maybe"
+                                CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED -> "no"
+                                else -> ""
+                            },
                         organizer = c.getString(14)?.takeIf { it.isNotBlank() && "@group.calendar" !in it }.orEmpty(),
                         updated = System.currentTimeMillis(),
                     )

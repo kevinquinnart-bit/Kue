@@ -1,4 +1,4 @@
-<!-- v2026.12.30 -->
+<!-- v2026.12.31 -->
 # KueDiary
 
 Your own diary and journal, with no Google account. Part of the Kue apps; this branch is KueDiary only.
@@ -7,7 +7,27 @@ Your own diary and journal, with no Google account. Part of the Kue apps; this b
   swipe any way, unties it and the cover turns over onto the pages. The name is asked for once, on the front page. It, seven
   leathers, a dark or light theme (or the same as the phone) and a handwriting face are in Settings › Look and feel; the
   cover can be switched off.
-- Diary: month view, the day picked, and what's coming up; add and change entries, all-day or timed, repeating, with reminders.
+- Diary: a month, a week, three days, a day, a list, a year and your tasks (Views.kt). Entries timed or all day, in several
+  diaries with their own colours, repeating any way (weekdays, every second Tuesday, until a day), one time or the rest
+  changed on its own, with as many reminders as you like, people, a video call, a file or ticket, a time zone of its own.
+- Everything Google Calendar's settings have: start of the week, time zones, another calendar's dates, week numbers,
+  declined invites, finished tasks, short entries' size, pictures, how invites are added, video calls, theme, notices by
+  kind and by diary, quick words, and sharing with other apps.
+- Its own reminders, at the minute, with buttons: In 10 minutes, Done, Join, Directions, On my way (Notices.kt).
+- Tasks: with a day, a time, or neither; late ones stay in sight; "fit it in" offers the next free gap long enough.
+- What other calendars don't do:
+  - Says what's due again. It notices what comes round without being set to repeat, a haircut every five weeks or lunch
+    with a friend, and says when it's time (Rhythms.kt).
+  - Gets you out on time. Get ready, then Time to go; On my way teaches it how long you take once told, and the next one
+    comes that much sooner (Away.kt).
+  - The page is lit as the sky is: dawn, daylight and dusk down the hours for where you are, and rain on the hours it's due.
+  - The time until the next thing is a ribbon you can see getting shorter; countdowns are in sleeps and weekends.
+  - A photographed letter, a pasted message or one shared from another app becomes an entry, read on the phone (Gleaned.kt).
+  - "When I'm free" sends free times and nothing else. An entry shown as a code goes into any phone that points its camera.
+  - Sealed notes: a letter to yourself that can't be read until its day.
+  - Last time you did the same thing, and Same again. A full day says so and offers a clearer one. What to take with you.
+- Bank holidays for 12 countries worked out in the app; the weather if you choose a town (Open-Meteo, CC BY 4.0).
+- Today and the month on the home screen, and Add, Speak and Task when the icon is held.
 - Speak anywhere you can write. In the diary, "dentist on Tuesday at half two, remind me an hour before" fills in what, when
   and the reminder (Spoken.kt). The phone's own speech service listens, on the phone where it can; nothing is recorded.
 - Journal: one ruled page a day that turns like a page, a question for when the page is empty, looking back, search, and a
@@ -17,8 +37,8 @@ Your own diary and journal, with no Google account. Part of the Kue apps; this b
   asks only what follows from what was said, and later asks whether a worry came true. It is self-help, not treatment, and
   helplines are always there (Care.kt).
 - Daily, all off until chosen: a thought, a fact, on this day, famous birthdays, the saint, a prayer, star sign and Moon.
-- Invites from Gmail, Outlook and iPhones: open or share the invite (its .ics) to KueDiary, then Add or Not now. Cancellations take the entry off.
-- A calendar of its own on the phone holds a copy of the diary, so KuePhone's card, reminders and any calendar app show it.
+- Invites from Gmail, Outlook and iPhones: open or share the invite (its .ics) to KueDiary, then going, maybe or no. Cancellations take the entry off.
+- A calendar of its own on the phone holds a copy of the diary, so KuePhone's card and any calendar app show it.
 - A copy kept on the phone each day (the last 14), and Save a backup / Restore from a backup as a normal calendar file.
 - Diary and Daily panels for KuePhone's home screen.
 
@@ -28,6 +48,9 @@ name of God and British spelling; on this day and birthdays from Wikipedia (CC B
 
 The leather (res/drawable-nodpi/leather.webp) was drawn for KueDiary. The handwriting is Kalam, under
 the SIL Open Font License.
+
+Time-zone cities (assets/zones.txt) are from the tz database, which is in the public domain. Open-Meteo is free only for apps
+that aren't sold: before KueDiary is, it needs their paid plan or another source.
 
 Coming next: sync between devices through your cloud drive, CalDAV (iCloud, Outlook), and picking invites up from your inbox by itself.
 

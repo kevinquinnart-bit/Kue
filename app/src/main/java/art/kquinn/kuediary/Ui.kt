@@ -1,4 +1,4 @@
-// v2026.12.27.3
+// v2026.12.31
 package art.kquinn.kuediary
 
 import android.Manifest
@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import art.kquinn.kuediary.KueSettings.surface
 import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -374,7 +375,19 @@ sealed class Screen {
         val occurrence: Long? = null,
         /** Listens straight away. */
         val speak: Boolean = false,
+        /** The day and time tapped, for a new one. */
+        val at: String = "",
+        val task: Boolean = false,
     ) : Screen()
+
+    /** Looking for something in the diary. */
+    data object Seek : Screen()
+
+    /** The free times of the days ahead, to send to someone. */
+    data object Free : Screen()
+
+    /** What was taken off lately, to put back. */
+    data object Gone : Screen()
 
     /** Bringing entries in from Google and the phone's other calendars, or a file. */
     data object Import : Screen()
@@ -442,6 +455,8 @@ object Ui {
             screen =
                 when {
                     a == "add" -> Screen.Edit(null, LocalDate.now().toString())
+                    a == "task" -> Screen.Edit(null, LocalDate.now().toString(), task = true)
+                    a == "speak" -> Screen.Edit(null, LocalDate.now().toString(), speak = true)
                     a.startsWith("edit:") -> Screen.Edit(a.removePrefix("edit:"), LocalDate.now().toString())
                     a.startsWith("day:") -> {
                         runCatching { LocalDate.parse(a.removePrefix("day:")) }.getOrNull()?.let { Diary.show(it) }
@@ -514,6 +529,24 @@ object Ui {
                                                             onSettings = { screen = Screen.Settings },
                                                             onImport = { screen = Screen.Import },
                                                             onAdd = { screen = Screen.Edit(null, it.toString()) },
+                                                            onAddAt = {
+                                                                screen =
+                                                                    Screen.Edit(
+                                                                        null,
+                                                                        it.toLocalDate().toString(),
+                                                                        at = it.toString(),
+                                                                    )
+                                                            },
+                                                            onTask = {
+                                                                screen =
+                                                                    Screen.Edit(
+                                                                        null,
+                                                                        LocalDate.now().toString(),
+                                                                        task = true,
+                                                                    )
+                                                            },
+                                                            onFind = { screen = Screen.Seek },
+                                                            onFree = { screen = Screen.Free },
                                                             onSpeak = {
                                                                 screen = Screen.Edit(null, it.toString(), speak = true)
                                                             },
@@ -528,10 +561,28 @@ object Ui {
                                         is Screen.Sitting -> MindfulPage.One(s.id, home)
                                         Screen.Extras -> DailyPage.Extras(home)
                                         Screen.Settings ->
-                                            SettingsPage.Show(onBack = home, onImport = { screen = Screen.Import })
+                                            SettingsPage.Show(
+                                                onBack = home,
+                                                onImport = { screen = Screen.Import },
+                                                onGone = { screen = Screen.Gone },
+                                            )
+                                        Screen.Seek ->
+                                            Finding.Show(home) { uid, at ->
+                                                screen = Screen.Edit(uid, LocalDate.now().toString(), at)
+                                            }
+                                        Screen.Free -> Finding.Free(home)
+                                        Screen.Gone -> Finding.Gone(home)
                                         Screen.Import -> ImportPage.Show(home)
                                         is Screen.Edit ->
-                                            EditPage.Show(s.uid, LocalDate.parse(s.day), s.occurrence, s.speak, home)
+                                            EditPage.Show(
+                                                s.uid,
+                                                LocalDate.parse(s.day),
+                                                s.occurrence,
+                                                s.speak,
+                                                s.at.takeIf { it.isNotEmpty() }?.let { LocalDateTime.parse(it) },
+                                                s.task,
+                                                home,
+                                            )
                                     }
                                 }
                         }

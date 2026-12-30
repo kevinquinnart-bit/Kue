@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 package art.kquinn.kuediary
 
 import android.Manifest
@@ -37,6 +37,36 @@ object SettingsPage {
     private val places =
         listOf(
             KueSettings.Place("account", "Account", null, "No account needed"),
+            KueSettings.Place("app", "KueDiary", "Diaries", "Family, work and other diaries"),
+            KueSettings.Place("app", "KueDiary", "Diaries", "Colours"),
+            KueSettings.Place("app", "KueDiary", "Diaries", "Default reminders"),
+            KueSettings.Place("app", "KueDiary", "Dates and times", "Start of the week"),
+            KueSettings.Place("app", "KueDiary", "Dates and times", "Clock"),
+            KueSettings.Place("app", "KueDiary", "Dates and times", "Week numbers"),
+            KueSettings.Place("app", "KueDiary", "Dates and times", "Time zone"),
+            KueSettings.Place("app", "KueDiary", "Dates and times", "Another place's time"),
+            KueSettings.Place("app", "KueDiary", "Dates and times", "Bank holidays"),
+            KueSettings.Place("app", "KueDiary", "Dates and times", "Another calendar's dates"),
+            KueSettings.Place("app", "KueDiary", "What shows", "Pictures"),
+            KueSettings.Place("app", "KueDiary", "What shows", "Daylight on the page"),
+            KueSettings.Place("app", "KueDiary", "What shows", "Short entries as tall as half an hour"),
+            KueSettings.Place("app", "KueDiary", "What shows", "Finished tasks"),
+            KueSettings.Place("app", "KueDiary", "What shows", "Invites you said no to"),
+            KueSettings.Place("app", "KueDiary", "What shows", "Say what's due again"),
+            KueSettings.Place("app", "KueDiary", "What shows", "A new entry lasts"),
+            KueSettings.Place("app", "KueDiary", "Invites and video calls", "When an invite is opened"),
+            KueSettings.Place("app", "KueDiary", "Invites and video calls", "Your email"),
+            KueSettings.Place("app", "KueDiary", "Invites and video calls", "Video calls"),
+            KueSettings.Place("app", "KueDiary", "Quick words", "Quick replies"),
+            KueSettings.Place("app", "KueDiary", "Weather", "Your town"),
+            KueSettings.Place("app", "KueDiary", "Phone calendar", "Share with other apps"),
+            KueSettings.Place("notices", "Notifications", null, "Entries"),
+            KueSettings.Place("notices", "Notifications", null, "Tasks"),
+            KueSettings.Place("notices", "Notifications", null, "Late tasks"),
+            KueSettings.Place("notices", "Notifications", null, "The day ahead"),
+            KueSettings.Place("notices", "Notifications", null, "Tomorrow, the night before"),
+            KueSettings.Place("notices", "Notifications", null, "Learn how long I take to go"),
+            KueSettings.Place("backup", "Backup and sync", null, "Taken off lately"),
             KueSettings.Place("app", "KueDiary", "Journal", "Lock the journal and Mindfulness"),
             KueSettings.Place("app", "KueDiary", "Daily", "Your star sign"),
             KueSettings.Place("app", "KueDiary", "Phone calendar", "Show the diary on the home screen"),
@@ -66,7 +96,7 @@ object SettingsPage {
         ) + Daily.PARTS.map { (_, name) -> KueSettings.Place("app", "KueDiary", "Daily", name) }
 
     @Composable
-    fun Show(onBack: () -> Unit, onImport: () -> Unit) {
+    fun Show(onBack: () -> Unit, onImport: () -> Unit, onGone: () -> Unit) {
         val context = LocalContext.current
         val activity = context as? FragmentActivity
         val scope = rememberCoroutineScope()
@@ -144,6 +174,56 @@ object SettingsPage {
                         onClick = onImport,
                     )
                     KueSettings.Section(
+                        "Diaries",
+                        sectionOpen("app|Diaries"),
+                        look,
+                        { flip("app|Diaries") },
+                        note = Shelf.volumes.size.toString(),
+                    ) {
+                        WaysPage.Diaries()
+                    }
+                    KueSettings.Section(
+                        "Dates and times",
+                        sectionOpen("app|Dates and times"),
+                        look,
+                        { flip("app|Dates and times") },
+                    ) {
+                        WaysPage.Dates()
+                    }
+                    KueSettings.Section(
+                        "What shows",
+                        sectionOpen("app|What shows"),
+                        look,
+                        { flip("app|What shows") },
+                    ) {
+                        WaysPage.Shows()
+                    }
+                    KueSettings.Section(
+                        "Invites and video calls",
+                        sectionOpen("app|Invites and video calls"),
+                        look,
+                        { flip("app|Invites and video calls") },
+                    ) {
+                        WaysPage.Asked()
+                    }
+                    KueSettings.Section(
+                        "Quick words",
+                        sectionOpen("app|Quick words"),
+                        look,
+                        { flip("app|Quick words") },
+                    ) {
+                        WaysPage.Quick()
+                    }
+                    KueSettings.Section(
+                        "Weather",
+                        sectionOpen("app|Weather"),
+                        look,
+                        { flip("app|Weather") },
+                        note = if (Sky.place == null) "Off" else "On",
+                    ) {
+                        WaysPage.Weather()
+                    }
+                    KueSettings.Section(
                         "Journal",
                         sectionOpen("app|Journal"),
                         look,
@@ -205,10 +285,18 @@ object SettingsPage {
                         sectionOpen("app|Phone calendar"),
                         look,
                         { flip("app|Phone calendar") },
-                        note = if (calendarOk) "On" else "Off",
+                        note = if (calendarOk && Ways.share) "On" else "Off",
                     ) {
-                        KueSettings.Note("Lets KuePhone, reminders and other calendar apps show your diary.", look)
-                        if (calendarOk) KueSettings.Fact("Show the diary on the home screen", "On", look)
+                        KueSettings.Toggle(
+                            "Share with other apps",
+                            "KuePhone and other calendar apps can show your diary.",
+                            Ways.share,
+                            look,
+                        ) {
+                            Ways.chooseShare(it)
+                        }
+                        if (!Ways.share) {}
+                        else if (calendarOk) KueSettings.Fact("Show the diary on the home screen", "On", look)
                         else
                             Button(
                                 "Show the diary on the home screen",
@@ -272,7 +360,7 @@ object SettingsPage {
                     look,
                     { toggle("notices") },
                 ) {
-                    KueSettings.Toggle("Notices", "When a new KueDiary is on.", allowed, look) {
+                    KueSettings.Toggle("Notices", "Android's own switch for all of them.", allowed, look) {
                         runCatching {
                             context.startActivity(
                                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -281,6 +369,7 @@ object SettingsPage {
                             )
                         }
                     }
+                    if (allowed) WaysPage.Notes()
                 }
 
                 // 5. Backup and sync
@@ -325,7 +414,7 @@ object SettingsPage {
                     { toggle("backup") },
                 ) {
                     KueSettings.Note(
-                        "A copy is kept on this phone each day, the last 14. Save a backup to keep one somewhere else. Your journal and Mindfulness are in it, and anyone with the file can read them.",
+                        "A copy is kept on this phone each day, the last 14. Save a backup to keep one somewhere else. Your journal and Mindfulness are in it, and anyone with the file can read them. Tickets and files kept with an entry are not.",
                         look,
                     )
                     Button("Save a backup", main = true, icon = KueSettings.Icons.BACKUP) {
@@ -345,6 +434,7 @@ object SettingsPage {
                             )
                         )
                     }
+                    Button("Taken off lately", icon = KueSettings.Icons.BIN, onClick = onGone)
                     for (f in kept.take(5)) Button(
                         "Put back the copy from " + f.name.removePrefix("KueDiary ").removeSuffix(".ics")
                     ) {
@@ -362,7 +452,7 @@ object SettingsPage {
                     { toggle("privacy") },
                 ) {
                     KueSettings.Note(
-                        "Your diary and journal stay on this phone and go only where you save a backup. On this day and birthdays come from Wikipedia; nothing you write is sent. When you speak, your phone's own speech service writes it down, on the phone where it can. No recording is kept.",
+                        "Your diary and journal stay on this phone and go only where you save a backup. On this day and birthdays come from Wikipedia; nothing you write is sent. If you choose a town for the weather, only that place goes to Open-Meteo. A photographed letter is read on the phone. When you speak, your phone's own speech service writes it down, on the phone where it can. No recording is kept.",
                         look,
                     )
                     Button("Device permissions") { KueSettings.openPermissions(context) }

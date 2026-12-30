@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v2026.12.28 -->
+<!-- v2026.12.31 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
@@ -15,7 +15,13 @@
     <!-- Opening again by itself after an update pressed by hand, the same in every Kue app ("Display over other apps"). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
-    <!-- KueDiary's own calendar on the phone, holding a copy of the diary for the home screen and reminders. The phone asks first. -->
+    <!-- Reminders at the very minute, which a calendar may set without asking (Android 13 on; before that, 12's own). -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <!-- The next reminder is set again after the phone restarts. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- KueDiary's own calendar on the phone, holding a copy of the diary for the home screen. The phone asks first. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
 
@@ -26,6 +32,10 @@
         <!-- The phone's own speech service, which writes down what is said. -->
         <intent>
             <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <!-- The phone's own voice, which reads the day out. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
         <!-- Settings › Your Kue apps: which other Kue apps are on this phone, to open them. -->
         <package android:name="art.kquinn.kuetv" />
@@ -64,6 +74,8 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Held on the home screen: add, speak, a task. -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <!-- KueDiary as the phone's calendar app: opened as the calendar, "Add to calendar" from other apps, changing an
                  entry, and showing a day or an entry. -->
             <intent-filter>
@@ -99,15 +111,39 @@
                 <data android:mimeType="application/ics" />
                 <data android:mimeType="text/x-vcalendar" />
             </intent-filter>
-            <!-- An invite or calendar file shared to KueDiary. -->
+            <!-- An invite or calendar file shared to KueDiary; or a message, whose day and time are picked out of it. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
                 <data android:mimeType="text/calendar" />
                 <data android:mimeType="application/ics" />
                 <data android:mimeType="text/x-vcalendar" />
             </intent-filter>
         </activity>
+
+        <!-- A notice is due, a button on one was pressed, or the phone has restarted or changed its clock. -->
+        <receiver android:name=".NoticeReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <!-- The diary on the home screen. -->
+        <receiver android:name=".DayWidget" android:exported="false" android:label="KueDiary: today">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_day_info" />
+        </receiver>
+        <receiver android:name=".MonthWidget" android:exported="false" android:label="KueDiary: month">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_month_info" />
+        </receiver>
 
         <!-- Hears back from the phone's installer when a newer KueDiary is put on. -->
         <receiver android:name=".UpdateReceiver" android:exported="false" />
