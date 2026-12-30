@@ -1,2 +1,1 @@
-2026-12-30 07:46:25.393 KueMoney[17282:56126] KueBack: listening on UIWindow
-art.kquinn.kuemoney: 17282
+2026-12-30 11:25:27.280 KueMoney[29072:86194] KueBack: listening on UIWindow
