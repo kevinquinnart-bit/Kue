@@ -42,7 +42,7 @@ Went through its pages. Builds for a real iPhone.
 
 Went through its pages. Builds for a real iPhone.
 
-<img src="kuecar/1-cars.png" width="24%" alt="KueCar"> <img src="kuecar/2-add-a-car.png" width="24%" alt="KueCar"> <img src="kuecar/3-a-car.png" width="24%" alt="KueCar"> <img src="kuecar/4-settings.png" width="24%" alt="KueCar">
+<img src="kuecar/light.png" width="24%" alt="KueCar"> <img src="kuecar/1-cars.png" width="24%" alt="KueCar"> <img src="kuecar/2-add-a-car.png" width="24%" alt="KueCar"> <img src="kuecar/3-a-car.png" width="24%" alt="KueCar">
 
 ## [KueBooks](kuebooks)
 

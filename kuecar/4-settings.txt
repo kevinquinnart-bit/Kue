@@ -1,8 +1,8 @@
   KueCar
   Settings
-* Account, DVSA keys not added
+* Account, No keys added
   Account
-  DVSA keys not added
+  No keys added
 * KueCar, 1 car
   KueCar
   1 car
@@ -17,9 +17,9 @@
 * Backup and sync, Kept by the iPhone's own backup
   Backup and sync
   Kept by the iPhone's own backup
-* Privacy and storage, Nothing leaves this phone
+* Privacy and storage, No KueCar server
   Privacy and storage
-  Nothing leaves this phone
+  No KueCar server
 * Your Kue apps, 0 of 12 on this phone
   Your Kue apps
   0 of 12 on this phone

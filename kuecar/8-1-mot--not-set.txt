@@ -57,7 +57,7 @@
   23
 * Thursday, December 24
   24
-* Today, Friday, December 25
+* Friday, December 25
   25
 * Saturday, December 26
   26
@@ -67,7 +67,7 @@
   28
 * Tuesday, December 29
   29
-* Wednesday, December 30
+* Today, Wednesday, December 30
   30
 * Thursday, December 31
   31
