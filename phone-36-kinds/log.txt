@@ -1,0 +1,49 @@
+   50  Android 16
+   50  screen 1080 2400 WebView Current WebView Update Service state
+   51  draws with ['skiagl']
+   81  ok   covers without opening 7 of 13 ['f_comic.jpg', 'f_kindle-new.jpg', 'f_kindle-old.jpg', 'f_pdf.jpg', 'f_russian.jpg', 'f_words-pdf.jpg', 'f_words.jpg']
+   84  parts ['kinds'] ['chapters.txt', 'comic-7z.cb7', 'comic-rar5.cbr', 'comic-tar.cbt', 'comic.cbz', 'kindle-new.azw3', 'kindle-old.mobi', 'page.html', 'pdf.pdf', 'russian.fb2', 'word.docx', 'words-pdf.pdf', 'words.txt']
+  108  ok   azw3 opened in 76 parts ['Under a minute left in this chapter', '0%', 'Pride and Prejudice', 'Part 1', 'Contents, highlights and bookmarks']
+  108  ok   azw3 is read
+  115  ok   azw3 its pages turn (2, 0.0)
+  131  ok   azw3 its contents lead there (5, 0.0) (7, 0.0)
+  131  azw3 named Pride and Prejudice by Jane Austen cover - 1 u0_a216 u0_a216 213462 2026-12-30 06:43 f_kindle-new.jpg
+  151  ok   mobi opened in 19 parts ['Under a minute left in this chapter', '0%', "Alice's Adventures in Wonderland", 'Part 1', 'Contents, highlights and bookmarks']
+  151  ok   mobi is read
+  158  ok   mobi its pages turn (2, 0.0)
+  171  ok   mobi its contents lead there (2, 0.0) (12, 0.0)
+  171  mobi named Alice's Adventures in Wonderland by Lewis Carroll cover - 1 u0_a216 u0_a216  84792 2026-12-30 06:43 f_kindle-old.jpg
+  198  ok   fb2 opened in 3 parts ['Under a minute left in this chapter', '0%', 'The Steppe', 'One', 'Contents, highlights and bookmarks']
+  198  ok   fb2 is read
+  205  ok   fb2 its pages turn (1, 1.0)
+  218  ok   fb2 its contents lead there (1, 1.0) (1, 0.0)
+  231  ok   fb2 words are found ['24 places']
+  236  fb2 named The Steppe by Anton Chekhov cover ---- 1 u0_a216 u0_a216   6255 2026-12-30 06:43 f_russian.jpg
+  265  ok   docx opened in 3 parts ['Under a minute left in this chapter', '0%', 'The report', 'A report', 'Contents, highlights and bookmarks']
+  265  ok   docx is read
+  272  ok   docx its pages turn (1, 0.6667)
+  285  ok   docx its contents lead there (1, 0.6667) (2, 0.0)
+  297  ok   docx words are found ['72 places']
+  302  docx named The report by Maeve cover ------ 1 u0_a216 u0_a216  28114 2026-12-30 06:43 f_words.jpg
+  332  ok   html opened in 1 parts ['Under a minute left in this chapter', '0%', 'A web page', 'Saved from the web', 'Contents, highlights and bookmarks']
+  332  ok   html is read
+  335  ok   html its pages turn (0, 0.5)
+  350  ok   html words are found ['40 places']
+  354  html named A web page by  cover 
+  377  ok   txt opened in 4 parts ['Under a minute left in this chapter', '0%', 'chapters', 'Chapter 1', 'Contents, highlights and bookmarks']
+  377  ok   txt is read
+  384  ok   txt its pages turn (1, 1.0)
+  397  ok   txt its contents lead there (1, 1.0) (2, 0.0)
+  408  ok   txt words are found ['192 places']
+  413  txt named chapters by  cover 
+  435  ok   cbr opened, five pages {'at': 1798613385544, 'done': False, 'far': 0.0, 'frac': 0.0, 'part': 0, 'parts': 5}
+  440  ok   cbr turns (2, 0.0)
+  462  ok   cb7 opened, five pages {'at': 1798613412617, 'done': False, 'far': 0.0, 'frac': 0.0, 'part': 0, 'parts': 5}
+  467  ok   cb7 turns (2, 0.0)
+  489  ok   cbt opened, five pages {'at': 1798613439370, 'done': False, 'far': 0.0, 'frac': 0.0, 'part': 0, 'parts': 5}
+  493  ok   cbt turns (2, 0.0)
+  554  random touches ## Network stats: elapsed time=43838ms (0ms mobile, 0ms wifi, 43838ms not connected) | // Monkey finished
+  555  report 30 Dec 06:51:30  a page's words couldn't be read: com.google.mlkit.common.MlKitException: Waiting for the text optional module to be downloaded. Please wait.
+30 Dec 06:51:32  a page's words couldn't be read: com.google.mlkit.common.MlKitException: Waiting for the text optional module to be downloaded. Please wait.
+  562  ok   nothing fell over
+  562  === BAD 0
