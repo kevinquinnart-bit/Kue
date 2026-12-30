@@ -1,7 +1,7 @@
 [
   {"shot": "1-start"},
   {"link": "tests/books/low-water.epub"},
-  {"wait": 45},
+  {"wait": 60},
   {"shot": "book-01"},
   {"swipe": "left"},
   {"wait": 6},
@@ -15,6 +15,9 @@
   {"press": "0.4 0.42"},
   {"wait": 3},
   {"shot": "book-05-word"},
+  {"press": "0.6 0.5"},
+  {"wait": 3},
+  {"shot": "book-05-word-again"},
   {"tap": "Highlight, ", "maybe": true},
   {"wait": 2},
   {"shot": "book-06-highlight"},

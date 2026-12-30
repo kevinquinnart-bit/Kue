@@ -394,6 +394,7 @@ open class WebView(context: Context) : View(context) {
             didReceiveScriptMessage: WKScriptMessage,
         ) {
             val said = (didReceiveScriptMessage.body as? List<*>)?.map { it.toString() } ?: return
+            told("said: " + said.joinToString(" ").take(160))
             ways[said.firstOrNull()]?.invoke(said.drop(1))
         }
     }
@@ -427,8 +428,11 @@ open class WebView(context: Context) : View(context) {
 
         @ObjCSignatureOverride
         override fun webView(webView: WKWebView, didFinishNavigation: WKNavigation?) {
-            told("here: " + url?.substringAfterLast('/'))
-            if (seen) return
+            val name = url.orEmpty().substringAfterLast('/')
+            val there = webView.URL?.absoluteString.orEmpty()
+            told("here: " + there.substringAfterLast('/'))
+            // The end of a file asked for before this one says nothing of this one.
+            if (seen || there.startsWith("file:") && !there.endsWith(name)) return
             seen = true
             webViewClient.onPageFinished(this@WebView, url)
         }

@@ -206,7 +206,7 @@ final class Checks: XCTestCase {
             usleep(900_000)
         }
         if let at = s.press {
-            spot(at).press(forDuration: 1.2)
+            spot(at).press(forDuration: 2.5)
             usleep(900_000)
         }
         if let text = s.type {
