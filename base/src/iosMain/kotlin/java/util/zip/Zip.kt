@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package java.util.zip
 
 import java.io.ByteArrayInputStream
@@ -30,6 +30,7 @@ import platform.zlib.ZLIB_VERSION
 import platform.zlib.Z_BUF_ERROR
 import platform.zlib.Z_DEFLATED
 import platform.zlib.Z_FINISH
+import platform.zlib.Z_NEED_DICT
 import platform.zlib.Z_NO_FLUSH
 import platform.zlib.Z_OK
 import platform.zlib.Z_STREAM_END
@@ -76,6 +77,8 @@ class CRC32 {
 /** Squeezed bytes let out as they are read. [bits] is zlib's: -15 is bare, 47 finds a zlib or gzip start by itself. */
 open class InflaterInputStream internal constructor(from: InputStream, bits: Int) : FilterInputStream(from) {
     constructor(from: InputStream) : this(from, 47)
+
+    constructor(from: InputStream, by: Inflater, room: Int = 0) : this(from, by.bits)
 
     private var z: z_stream? = nativeHeap.alloc<z_stream>()
     private val room = ByteArray(64 * 1024)
@@ -151,10 +154,98 @@ open class InflaterInputStream internal constructor(from: InputStream, bits: Int
 
 class GZIPInputStream(from: InputStream) : InflaterInputStream(from, 31)
 
+/** Lets squeezed bytes out by hand. [bare]: they have no zlib start or end of their own. */
+class Inflater(bare: Boolean = false) {
+    internal val bits = if (bare) -15 else 15
+    private var z: z_stream? = nativeHeap.alloc<z_stream>()
+    private var room = ByteArray(0)
+    private var at = 0
+    private var over = false
+    private var wants = false
+
+    init {
+        val s = z!!
+        s.zalloc = null
+        s.zfree = null
+        s.opaque = null
+        s.next_in = null
+        s.avail_in = 0u
+        if (inflateInit2_(s.ptr, bits, ZLIB_VERSION, sizeOf<z_stream>().toInt()) != Z_OK)
+            throw ZipException("no room")
+    }
+
+    fun setInput(bytes: ByteArray) = setInput(bytes, 0, bytes.size)
+
+    fun setInput(bytes: ByteArray, from: Int, count: Int) {
+        room = bytes.copyOfRange(from, from + count)
+        at = 0
+    }
+
+    fun finished(): Boolean = over
+
+    fun needsInput(): Boolean = at >= room.size
+
+    fun needsDictionary(): Boolean = wants
+
+    fun inflate(into: ByteArray): Int = inflate(into, 0, into.size)
+
+    fun inflate(into: ByteArray, from: Int, count: Int): Int {
+        val s = z ?: throw IllegalStateException("Inflater has been closed")
+        if (over || count == 0 || at >= room.size) return 0
+        var got = 0
+        var said = Z_OK
+        room.usePinned { r ->
+            into.usePinned { o ->
+                s.next_in = r.addressOf(at).reinterpret()
+                s.avail_in = (room.size - at).convert()
+                s.next_out = o.addressOf(from).reinterpret()
+                s.avail_out = count.convert()
+                said = inflate(s.ptr, Z_NO_FLUSH)
+                at = room.size - s.avail_in.toInt()
+                got = count - s.avail_out.toInt()
+            }
+        }
+        when (said) {
+            Z_STREAM_END -> over = true
+            Z_NEED_DICT -> wants = true
+            Z_OK,
+            Z_BUF_ERROR -> {}
+            else -> throw DataFormatException("bad squeezed bytes")
+        }
+        return got
+    }
+
+    fun end() {
+        z?.let {
+            inflateEnd(it.ptr)
+            nativeHeap.free(it)
+        }
+        z = null
+    }
+}
+
+class DataFormatException(message: String? = null) : Exception(message)
+
+/** How hard something is to be squeezed: 1, quickly, to 9, small. [bare]: with no zlib start or end of its own. */
+class Deflater(internal val level: Int = DEFAULT_COMPRESSION, bare: Boolean = false) {
+    internal val bits = if (bare) -15 else 15
+
+    fun end() {}
+
+    companion object {
+        const val DEFAULT_COMPRESSION = -1
+        const val NO_COMPRESSION = 0
+        const val BEST_SPEED = 1
+        const val BEST_COMPRESSION = 9
+    }
+}
+
 /** Squeezes what is written. */
 open class DeflaterOutputStream internal constructor(out: OutputStream, bits: Int, level: Int) :
     FilterOutputStream(out) {
     constructor(out: OutputStream) : this(out, 15, 6)
+
+    constructor(out: OutputStream, by: Deflater, room: Int = 0) : this(out, by.bits, by.level)
 
     private var z: z_stream? = nativeHeap.alloc<z_stream>()
     private val room = ByteArray(64 * 1024)

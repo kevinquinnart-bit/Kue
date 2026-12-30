@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package java.util
 
 /** Something that may not be there. */
@@ -20,7 +20,9 @@ class Optional<T : Any> private constructor(private val held: T?) {
 }
 
 /** A map whose keys are the same only when they are the very same thing. */
-class IdentityHashMap<K, V> : AbstractMutableMap<K, V>() {
+class IdentityHashMap<K, V>() : AbstractMutableMap<K, V>() {
+    constructor(size: Int) : this()
+
     private class Key(val it: Any?) {
         override fun equals(other: Any?): Boolean = other is Key && other.it === it
 

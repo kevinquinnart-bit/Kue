@@ -1,9 +1,12 @@
-// v2026.12.25
+// v2026.12.30
 package androidx.media3.exoplayer
 
 /** How many pictures have been shown. */
 class DecoderCounters(val renderedOutputBufferCount: Int) {
     val droppedBufferCount = 0
+    val skippedOutputBufferCount = 0
+    /** The iPhone's players don't say how much has gone in. */
+    val queuedInputBufferCount = 0
 
     fun ensureUpdated() {}
 }

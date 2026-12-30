@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package androidx.media3.common
 
 import android.net.Uri
@@ -45,6 +45,7 @@ object C {
 }
 
 object MimeTypes {
+    const val AUDIO_RAW = "audio/raw"
     const val AUDIO_AAC = "audio/mp4a-latm"
     const val AUDIO_AC3 = "audio/ac3"
     const val AUDIO_E_AC3 = "audio/eac3"
@@ -59,6 +60,11 @@ object MimeTypes {
     const val APPLICATION_SS = "application/vnd.ms-sstr+xml"
     const val APPLICATION_SUBRIP = "application/x-subrip"
     const val APPLICATION_TTML = "application/ttml+xml"
+    const val APPLICATION_CEA608 = "application/cea-608"
+    const val APPLICATION_CEA708 = "application/cea-708"
+    const val APPLICATION_MP4CEA608 = "application/x-mp4-cea-608"
+    const val APPLICATION_DVBSUBS = "application/dvbsubs"
+    const val APPLICATION_MEDIA3_CUES = "application/x-media3-cues"
     const val TEXT_VTT = "text/vtt"
     const val TEXT_SSA = "text/x-ssa"
 

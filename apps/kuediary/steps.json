@@ -15,5 +15,9 @@
   {"shot": "5-journal"},
   {"tap": "Daily"},
   {"wait": 3},
-  {"shot": "6-daily"}
+  {"shot": "6-daily"},
+  {"look": "light"},
+  {"wait": 2},
+  {"shot": "light"},
+  {"look": "dark"}
 ]

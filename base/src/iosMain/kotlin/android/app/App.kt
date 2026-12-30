@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package android.app
 
 import android.content.Context
@@ -166,6 +166,9 @@ open class Activity : Context() {
     fun getPreferences(mode: Int) = getSharedPreferences("activity", mode)
 
     fun startActivityForResult(intent: Intent, asked: Int) = startActivity(intent)
+
+    /** On Android every page opened goes through here, and an app may listen; what they hear for isn't needed here. */
+    open fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) = startActivity(intent)
 
     fun overridePendingTransition(a: Int, b: Int) {}
 

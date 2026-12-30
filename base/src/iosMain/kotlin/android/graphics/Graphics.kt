@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package android.graphics
 
 import android.os.Parcelable
@@ -168,15 +168,33 @@ class Bitmap(val skia: Skia) : Parcelable {
 
     fun recycle() {
         isRecycled = true
+        still = null
+    }
+
+    /** The same as it stands now, kept while nothing is painted on it: drawn on the screen again and again. */
+    internal val image: Image
+        get() = still ?: Image.makeFromBitmap(skia).also { still = it }
+
+    private var still: Image? = null
+
+    /** Something is being painted on it. */
+    internal fun changed() {
+        still = null
     }
 
     fun hasAlpha(): Boolean = true
 
     fun getPixel(x: Int, y: Int): Int = skia.getColor(x, y)
 
-    fun setPixel(x: Int, y: Int, c: Int) = skia.erase(c, IRect.makeXYWH(x, y, 1, 1))
+    fun setPixel(x: Int, y: Int, c: Int) {
+        changed()
+        skia.erase(c, IRect.makeXYWH(x, y, 1, 1))
+    }
 
-    fun eraseColor(c: Int) = skia.erase(c)
+    fun eraseColor(c: Int) {
+        changed()
+        skia.erase(c)
+    }
 
     fun getPixels(into: IntArray, at: Int, row: Int, x: Int, y: Int, w: Int, h: Int) {
         val info = ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.UNPREMUL)
@@ -282,36 +300,37 @@ class Bitmap(val skia: Skia) : Parcelable {
     }
 }
 
-/** How a picture is turned, moved and sized. */
-class Matrix {
-    private var a = 1f
-    private var b = 0f
-    private var c = 0f
-    private var d = 1f
-    private var e = 0f
-    private var f = 0f
+/** How a picture is turned, moved, sized and, seen aslant, drawn together. */
+class Matrix() {
+    /** Its nine numbers, row by row. */
+    private var m = same()
 
-    private fun then(a2: Float, b2: Float, c2: Float, d2: Float, e2: Float, f2: Float): Boolean {
-        val na = a2 * a + c2 * b
-        val nb = b2 * a + d2 * b
-        val nc = a2 * c + c2 * d
-        val nd = b2 * c + d2 * d
-        val ne = a2 * e + c2 * f + e2
-        val nf = b2 * e + d2 * f + f2
-        a = na
-        b = nb
-        c = nc
-        d = nd
-        e = ne
-        f = nf
+    constructor(from: Matrix) : this() {
+        m = from.m.copyOf()
+    }
+
+    private fun times(p: DoubleArray, q: DoubleArray) =
+        DoubleArray(9) { i -> (0..2).sumOf { p[i / 3 * 3 + it] * q[it * 3 + i % 3] } }
+
+    private fun then(next: DoubleArray): Boolean {
+        m = times(next, m)
+        return true
+    }
+
+    fun set(from: Matrix?) {
+        m = from?.m?.copyOf() ?: same()
+    }
+
+    fun postConcat(next: Matrix): Boolean = then(next.m)
+
+    fun preConcat(first: Matrix): Boolean {
+        m = times(m, first.m)
         return true
     }
 
     fun postRotate(degrees: Float): Boolean {
         val r = degrees * PI / 180
-        val s = sin(r).toFloat()
-        val k = cos(r).toFloat()
-        return then(k, s, -s, k, 0f, 0f)
+        return then(doubleArrayOf(cos(r), -sin(r), 0.0, sin(r), cos(r), 0.0, 0.0, 0.0, 1.0))
     }
 
     fun postRotate(degrees: Float, x: Float, y: Float): Boolean {
@@ -320,7 +339,7 @@ class Matrix {
         return postTranslate(x, y)
     }
 
-    fun postScale(x: Float, y: Float): Boolean = then(x, 0f, 0f, y, 0f, 0f)
+    fun postScale(x: Float, y: Float): Boolean = then(sized(x, y))
 
     fun postScale(x: Float, y: Float, px: Float, py: Float): Boolean {
         postTranslate(-px, -py)
@@ -329,14 +348,12 @@ class Matrix {
     }
 
     fun preScale(x: Float, y: Float): Boolean {
-        a *= x
-        b *= x
-        c *= y
-        d *= y
+        m = times(m, sized(x, y))
         return true
     }
 
-    fun postTranslate(x: Float, y: Float): Boolean = then(1f, 0f, 0f, 1f, x, y)
+    fun postTranslate(x: Float, y: Float): Boolean =
+        then(doubleArrayOf(1.0, 0.0, x.toDouble(), 0.0, 1.0, y.toDouble(), 0.0, 0.0, 1.0))
 
     fun setRotate(degrees: Float) {
         reset()
@@ -349,20 +366,71 @@ class Matrix {
     }
 
     fun reset() {
-        a = 1f
-        b = 0f
-        c = 0f
-        d = 1f
-        e = 0f
-        f = 0f
+        m = same()
     }
 
     val isIdentity: Boolean
-        get() = a == 1f && b == 0f && c == 0f && d == 1f && e == 0f && f == 0f
+        get() = m.contentEquals(same())
 
-    internal fun map(x: Float, y: Float) = a * x + c * y + e to b * x + d * y + f
+    /** Takes the four corners in [from] to the four in [to]. */
+    fun setPolyToPoly(from: FloatArray, fromAt: Int, to: FloatArray, toAt: Int, count: Int): Boolean {
+        require(count == 4) { "Four corners, not $count" }
+        val a = square(from, fromAt)?.let(::undone) ?: return false
+        val b = square(to, toAt) ?: return false
+        val all = times(b, a)
+        if (abs(all[8]) < 1e-12) return false
+        m = DoubleArray(9) { all[it] / all[8] }
+        return true
+    }
 
-    internal fun skia() = Matrix33(a, c, e, b, d, f, 0f, 0f, 1f)
+    /** What takes the plainest four corners there are to the four of [p]. */
+    private fun square(p: FloatArray, at: Int): DoubleArray? {
+        val three = DoubleArray(9) { i -> if (i < 6) p[at + i % 3 * 2 + i / 3].toDouble() else 1.0 }
+        val back = undone(three) ?: return null
+        val x = p[at + 6].toDouble()
+        val y = p[at + 7].toDouble()
+        val by = DoubleArray(3) { back[it * 3] * x + back[it * 3 + 1] * y + back[it * 3 + 2] }
+        return DoubleArray(9) { three[it] * by[it % 3] }
+    }
+
+    private fun undone(n: DoubleArray): DoubleArray? {
+        fun part(a: Int, b: Int, c: Int, d: Int) = n[a] * n[d] - n[b] * n[c]
+        val out =
+            doubleArrayOf(
+                part(4, 5, 7, 8),
+                -part(1, 2, 7, 8),
+                part(1, 2, 4, 5),
+                -part(3, 5, 6, 8),
+                part(0, 2, 6, 8),
+                -part(0, 2, 3, 5),
+                part(3, 4, 6, 7),
+                -part(0, 1, 6, 7),
+                part(0, 1, 3, 4),
+            )
+        val whole = n[0] * out[0] + n[1] * out[3] + n[2] * out[6]
+        return if (abs(whole) < 1e-12) null else DoubleArray(9) { out[it] / whole }
+    }
+
+    fun mapPoints(p: FloatArray) {
+        for (i in 0 until p.size / 2) {
+            val (x, y) = map(p[2 * i], p[2 * i + 1])
+            p[2 * i] = x
+            p[2 * i + 1] = y
+        }
+    }
+
+    internal fun map(x: Float, y: Float): Pair<Float, Float> {
+        val w = m[6] * x + m[7] * y + m[8]
+        return ((m[0] * x + m[1] * y + m[2]) / w).toFloat() to ((m[3] * x + m[4] * y + m[5]) / w).toFloat()
+    }
+
+    internal fun skia() = Matrix33(*FloatArray(9) { m[it].toFloat() })
+
+    private companion object {
+        fun same() = doubleArrayOf(1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)
+
+        fun sized(x: Float, y: Float) = doubleArrayOf(x.toDouble(), 0.0, 0.0, 0.0, y.toDouble(), 0.0, 0.0, 0.0, 1.0)
+    }
 }
 
 /** Pictures out of files, whatever kind the iPhone can read, its own HEIC included. */
@@ -469,7 +537,7 @@ object BitmapFactory {
     }
 }
 
-class Rect(var left: Int = 0, var top: Int = 0, var right: Int = 0, var bottom: Int = 0) {
+data class Rect(var left: Int = 0, var top: Int = 0, var right: Int = 0, var bottom: Int = 0) {
     fun width(): Int = right - left
 
     fun height(): Int = bottom - top
@@ -484,7 +552,11 @@ class Rect(var left: Int = 0, var top: Int = 0, var right: Int = 0, var bottom: 
     override fun toString(): String = "Rect($left, $top - $right, $bottom)"
 }
 
-class RectF(var left: Float = 0f, var top: Float = 0f, var right: Float = 0f, var bottom: Float = 0f) {
+data class RectF(var left: Float = 0f, var top: Float = 0f, var right: Float = 0f, var bottom: Float = 0f) {
+    fun centerX(): Float = (left + right) / 2
+
+    fun centerY(): Float = (top + bottom) / 2
+
     fun width(): Float = right - left
 
     fun height(): Float = bottom - top

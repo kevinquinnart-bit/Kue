@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package android.provider
 
 import android.content.Context
@@ -30,8 +30,8 @@ object DocumentsContract {
 
     fun getDocumentId(uri: Uri): String = getTreeDocumentId(uri)
 
-    fun buildDocumentUriUsingTree(tree: Uri, id: String): Uri {
-        val inside = id.removePrefix(getTreeDocumentId(tree)).trimStart('/')
+    fun buildDocumentUriUsingTree(tree: Uri, id: String?): Uri {
+        val inside = id.orEmpty().removePrefix(getTreeDocumentId(tree)).trimStart('/')
         return if (inside.isEmpty()) Uri.parse(root(tree) + "/")
         else Uri.parse(root(tree) + "/" + Uri.encode(inside, "/"))
     }

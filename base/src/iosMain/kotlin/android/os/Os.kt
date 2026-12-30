@@ -1,8 +1,10 @@
-// v2026.12.25
+// v2026.12.30
 package android.os
 
 import java.io.Closeable
 import java.io.File
+import java.io.FileNotFoundException
+import java.io.FileDescriptor
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.lang.Class
@@ -381,7 +383,22 @@ class ParcelFileDescriptor private constructor(internal val file: File, private 
     val statSize: Long
         get() = file.length()
 
-    override fun close() {}
+    private var inside: FileDescriptor? = null
+
+    /** The file itself, opened the first time it is asked for. */
+    val fileDescriptor: FileDescriptor
+        get() =
+            inside
+                ?: FileDescriptor(platform.posix.open(file.path, platform.posix.O_RDONLY))
+                    .also {
+                        if (it.fd < 0) throw FileNotFoundException(file.path)
+                        inside = it
+                    }
+
+    override fun close() {
+        inside?.let { platform.posix.close(it.fd) }
+        inside = null
+    }
 
     class AutoCloseInputStream(of: ParcelFileDescriptor) : FileInputStream(of.file)
 

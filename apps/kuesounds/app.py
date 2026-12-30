@@ -1,4 +1,4 @@
-# v2026.12.25
+# v2026.12.30
 import re
 
 name = 'KueSounds'
@@ -6,7 +6,7 @@ parts = ['google', 'media', 'sounds', 'convert', 'tags', 'speech', 'microphone',
          'pictures']
 saved = ['Saved', 'Mark', 'Book', 'Account', 'Where', 'Clip', 'List', 'LibraryData', 'Named', 'Found', 'Station', 'Seen',
          'Stored', 'Show', 'Episode', 'Result', 'Entry', 'Track', 'Folder', 'AlbumFacts', 'BetterHome', 'Part', 'Rule']
-skip = ['KueSoundsApp', 'KueWidget', 'KueWidgets', 'CastServer']
+skip = ['KueSoundsApp', 'KueWidget', 'KueWidgets', 'CastServer', 'BookShelfProvider', 'AudibleUi']
 plist = {
     # Radio stations that still send their sound the old, open way.
     'NSAppTransportSecurity': {'NSAllowsArbitraryLoads': True},
@@ -68,6 +68,8 @@ edits = {
     ],
     'BookUi.kt': [
         (' · get it on Google Play', ' · get it on the App Store'),
+        ("Audible plays its own books, worked from here. Kindle books open in Kindle.",
+         "Audible and Kindle books are locked to Amazon's own apps, so they open there."),
     ],
     'Fixer.kt': [
         (cut('    private fun rebuildMp4(from: File, to: File): Boolean = runCatching {', '    /** One try at one song.'),
@@ -138,6 +140,7 @@ edits = {
         ('"Cast to a TV or speaker"', '"AirPlay to a TV or speaker"'),
         (cut('                    var spotifyId by remember', '                    var aiKey by remember'), ''),
         ('"Progress in the pull-down"', '"Notices"'),
+        without('UpdateSwitch'),
     ],
     'SoundMatch.kt': [
         ('import android.media.MediaCodec\nimport android.media.MediaExtractor\nimport android.media.MediaFormat\n', ''),

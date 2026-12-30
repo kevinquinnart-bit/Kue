@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package com.google.gson
 
 import com.google.gson.reflect.Type
@@ -35,6 +35,8 @@ import kotlinx.serialization.serializerOrNull
  */
 class Gson internal constructor(private val nulls: Boolean, private val pretty: Boolean) {
     constructor() : this(false, false)
+
+    fun newBuilder(): GsonBuilder = GsonBuilder(nulls, pretty)
 
     fun toJson(what: Any?): String = toJsonTree(what).let { if (pretty) pretty(it, 0) else it.toString() }
 
@@ -249,9 +251,8 @@ class Gson internal constructor(private val nulls: Boolean, private val pretty: 
     }
 }
 
-class GsonBuilder {
-    private var nulls = false
-    private var pretty = false
+class GsonBuilder internal constructor(private var nulls: Boolean, private var pretty: Boolean) {
+    constructor() : this(false, false)
 
     fun serializeNulls(): GsonBuilder = apply { nulls = true }
 

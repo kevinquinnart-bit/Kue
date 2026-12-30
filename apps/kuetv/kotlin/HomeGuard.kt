@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -22,6 +22,12 @@ object HomeGuard {
     fun wakeIfAsleep(context: Context) {}
 
     fun shown() {}
+
+    fun left(context: Context, on: Boolean) {}
+
+    fun cancelAlarm(context: Context) {}
+
+    fun startedUp(context: Context) {}
 
     fun listenForScreen(context: Context) {}
 

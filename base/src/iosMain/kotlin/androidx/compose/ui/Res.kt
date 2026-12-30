@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package androidx.compose.ui.res
 
 import androidx.compose.runtime.Composable
@@ -21,6 +21,8 @@ fun painterResource(id: Int): Painter {
     if (drawn != null) return rememberVectorPainter(drawn)
     return remember(id) { if (id in Res.pictures) BitmapPainter(picture(id)) else ColorPainter(Color.Transparent) }
 }
+
+@Composable fun ImageBitmap.Companion.imageResource(id: Int): ImageBitmap = remember(id) { picture(id) }
 
 private fun picture(id: Int): ImageBitmap = Image.makeFromEncoded(Res.picture(id)).toComposeImageBitmap()
 

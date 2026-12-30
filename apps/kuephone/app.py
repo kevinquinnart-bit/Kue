@@ -1,9 +1,9 @@
-# v2026.12.25
+# v2026.12.30
 name = 'KuePhone'
 page = 0xFF0B1020
 parts = ['health', 'calendar', 'place', 'speech', 'microphone', 'senses', 'photos', 'lock', 'people', 'phone']
 skip = ['Apps', 'Contacts', 'Dots', 'Gone', 'IconLook', 'InCall', 'Messages', 'Screensaver', 'Sim', 'Spam', 'Texts',
-        'Widgets', 'KueUpdate']
+        'Widgets', 'KueUpdate', 'Adb', 'CallEar', 'CallTape', 'Ear', 'TapePlayer']
 queries = ['mobilenotes', 'x-apple-reminderkit', 'shareddocuments', 'shoebox', 'clock-alarm', 'weather',
            'videos', 'ibooks', 'whatsapp', 'fb-messenger', 'tg', 'sgnl', 'fb', 'instagram', 'twitter', 'tiktok',
            'snapchat', 'linkedin', 'youtube', 'spotify', 'nflx', 'aiv', 'waze', 'googlegmail', 'googlechrome',
@@ -16,6 +16,11 @@ plist = {
     'NSLocationWhenInUseUsageDescription': 'For the weather where you are, and to tell your people where you are in an SOS.',
 }
 edits = {
+    'Report.kt': [
+        # An iPhone doesn't say which part of an app is asking.
+        instead('by', '    fun by(): String = "-"'),
+        without('OWN'),
+    ],
     'Actions.kt': [
         without('pullDownQuickSettings', 'KueAccess'),
         instead('needsAccess', '    fun needsAccess(action: Int) = false'),
@@ -36,7 +41,7 @@ edits = {
         without('WidgetsCard', 'ScreenTimeCard'),
     ],
     'Dialler.kt': [
-        without('Recent', 'grouped', 'mayRead', 'recents', 'forget', 'looked', 'whenWas', 'Recents', 'Details', 'Choices',
+        without('Recent', 'grouped', 'mayRead', 'recents', 'forget', 'looked', 'whenWas', 'Recents', 'Details', 'Choices', 'Taped',
                 'phoneApps', 'DiallerActivity', 'voicemail', 'system', 'asking', 'become', 'ROLE', 'CallingApp'),
         instead('on', '    const val on = true'),
         instead('sync', '    fun sync(context: Context) {}'),
@@ -131,7 +136,7 @@ edits = {
         ('PrivacyCentre(dotsAllowed, accessOn)', 'PrivacyCentre()'),
         ('PrivacyCentre(dotsAllowed: Boolean, accessOn: Boolean)', 'PrivacyCentre()'),
         gone('if (!Nav.isHome) Button("Make KuePhone your home screen"', 'KueSettings.Go("Phone settings"', 'KueSettings.Go("SIM card"',
-             'KueSettings.Toggle("Turn with the phone"', 'KueSettings.Go("Add a widget"',
+             'KueSettings.Toggle("Turn with the phone"',
              'KueSettings.Toggle("Look up apps it can\'t place"', 'KueSettings.Go("Screensaver"', 'KueSettings.Go("Choose a wallpaper"',
              'DotsSetting(dotsAllowed)', 'row("Notification access"', 'row("Notifications", "When a new KuePhone is on"', 'row("Usage access"',
              'row("Accessibility"', 'row("Display over other apps"', 'row("Install updates"',
@@ -153,6 +158,9 @@ edits = {
         ('To need your fingerprint, hold the app and tap Lock.', 'To need your face, finger or passcode, hold the app and tap Lock.'),
     ],
     'Functions.kt': [
+        # Nor does an iPhone let another app read messages out.
+        ('Voice.KEY, Voice.READ, Sos.KEY', 'Voice.KEY, Sos.KEY'),
+        (re.compile(r'            Voice\.READ to Kind\([^\n]*\n'), ''),
         # The buttons for what only the iPhone itself does.
         ('            "fn_feed" to Kind("Feed", KueSettings.Icons.VIEW_PICTURES),\n        )',
          '            "fn_feed" to Kind("Feed", KueSettings.Icons.VIEW_PICTURES),\n        )\n'
@@ -196,20 +204,30 @@ edits = {
         gone('OverviewAction(PhoneIcons.WIDGET, "Add widgets")', 'OverviewAction(PhoneIcons.WALLPAPER, "Change wallpaper")'),
     ],
     'PanelsSheet.kt': [
-        gone('KueSettings.Go("Another app\'s widget"', 'if (!allowed || !Phone.dots)'),
+        gone('if (!allowed || !Phone.dots)'),
+        ('Voice.KEY, Voice.READ, Sos.KEY', 'Voice.KEY, Sos.KEY'),
+        ('        WIDGETS("Widgets"),\n', ''),
+        ('listOf(Tab.APPS, Tab.WIDGETS)', 'listOf(Tab.APPS)'),
+        ('                Tab.WIDGETS -> Sheets.WidgetList(null)\n', ''),
     ],
     'Voice.kt': [
-        gone(re.compile(r'KueSettings\.Go\(\s*"Hold a button to talk"')),
+        gone(re.compile(r'KueSettings\.Go\(\s*"Hold a button to talk"'), 'KueSettings.Choices("Read out new ones"', re.compile(r'if \(!dots\)\s*Sheets\.LinkRow\(')),
+        ('            val dots = remember(Nav.resumes) { Dots.allowed(context) }\n', ''),
+        ('"Message Mary", "Read my messages", "Help"', '"Message Mary", "Help"'),
         instead('swiped', '    private fun swiped(context: Context): Boolean = false'),
         instead('assistant', '    private fun assistant(context: Context) {}'),
     ],
+    'VoiceTalk.kt': [
+        ('            end("I can\'t see your messages yet. Allow notification access.")\n            unseen = true\n',
+         '            done("An iPhone lets no other app read your messages. Siri can read them to you.")\n'),
+    ],
     'Sheets.kt': [
-        without('WidgetPicker', 'WidgetChoice'),
+        without('WidgetPicker', 'WidgetChoice', 'WidgetList'),
         ('                        Sheet.WidgetPicker -> WidgetPicker(null)\n                        is Sheet.ShutterPicker -> WidgetPicker(s.key)\n',
          '                        Sheet.WidgetPicker,\n                        is Sheet.ShutterPicker -> {}\n'),
         ('                                Dialler.Choices()\n', ''),
         gone('if (entry != null && !builtIn)'),
-        ('                    KueSettings.Act(PhoneIcons.WIDGET, "Widgets") { Nav.sheet = Sheet.WidgetPicker },\n', ''),
+        ('                    KueSettings.Act(PhoneIcons.WIDGET, "Widgets") {\n                        Nav.sheet = Sheet.AddPanel(tab = PanelsSheet.Tab.WIDGETS)\n                    },\n', ''),
         gone('if (shortcuts.isEmpty() && entry != null && !Nav.isHome)', 'KueSettings.Toggle(\n                    "Show its notifications"',
              'KueSettings.Toggle(\n                    "Pop-up widget"'),
         ('                val shutter = layout.shutters[s.key]\n', ''),

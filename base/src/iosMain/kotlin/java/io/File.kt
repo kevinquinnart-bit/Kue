@@ -1,7 +1,8 @@
-// v2026.12.25
+// v2026.12.30
 package java.io
 
 import java.net.URI
+import java.nio.channels.FileChannel
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.convert
@@ -220,18 +221,21 @@ private fun trouble(file: File): Nothing {
     throw FileNotFoundException(file.path + " ($why)")
 }
 
-open class FileInputStream(file: File) : InputStream() {
+private fun opened(file: File): Int {
+    if (file.isDirectory) throw FileNotFoundException(file.path + " (Is a directory)")
+    return platform.posix.open(file.path, O_RDONLY).also { if (it < 0) trouble(file) }
+}
+
+open class FileInputStream private constructor(private var fd: Int) : InputStream() {
+    constructor(file: File) : this(opened(file))
+
     constructor(path: String) : this(File(path))
 
-    private var fd = platform.posix.open(file.path, O_RDONLY)
+    constructor(of: FileDescriptor) : this(of.fd)
 
-    init {
-        if (fd < 0) trouble(file)
-        if (file.isDirectory) {
-            close()
-            throw FileNotFoundException(file.path + " (Is a directory)")
-        }
-    }
+    /** The same file, read at any place in it. */
+    val channel: FileChannel
+        get() = FileChannel(fd)
 
     override fun read(): Int {
         val one = ByteArray(1)
@@ -262,7 +266,7 @@ open class FileInputStream(file: File) : InputStream() {
     }
 }
 
-class FileDescriptor internal constructor(private val fd: Int) {
+class FileDescriptor internal constructor(internal val fd: Int) {
     fun sync() {
         fsync(fd)
     }

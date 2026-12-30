@@ -11,5 +11,9 @@
   {"tap": "Settings", "maybe": true},
   {"shot": "4-settings"},
   {"swipe": "up"},
-  {"shot": "5-settings-more"}
+  {"shot": "5-settings-more"},
+  {"look": "light"},
+  {"wait": 2},
+  {"shot": "light"},
+  {"look": "dark"}
 ]

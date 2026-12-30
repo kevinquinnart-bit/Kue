@@ -1,6 +1,7 @@
-// v2026.12.25
+// v2026.12.30
 import kue.app.App
 import kue.base.Host
+import kue.base.Phone
 import kue.base.Screen
 import kue.base.Swift
 import platform.UIKit.UIViewController
@@ -28,6 +29,12 @@ object Kue {
     fun hides(): Boolean = Host.hides
 
     fun ready(): Boolean = Host.ready
+
+    /** The phone went to its dark look or its light one. */
+    fun look() = Phone.look()
+
+    /** Puts a new window of the app on the look its page has. */
+    fun dress() = Phone.dress()
 
     /** Whether the time and the line at the foot show, or a film has the whole screen. */
     fun bars(): Boolean = Screen.barsShow

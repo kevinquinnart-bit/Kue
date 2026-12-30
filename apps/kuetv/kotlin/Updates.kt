@@ -1,7 +1,8 @@
-// v2026.12.25
+// v2026.12.30
 package art.kquinn.kuetv
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,8 @@ object Updates {
 
     fun installIfReady(context: Context) {}
 
+    fun left(context: Context) {}
+
     fun mayInstall(context: Context): Boolean = true
 
     fun openInstallPermission(context: Context): Boolean = true
@@ -45,6 +48,30 @@ object Updates {
     fun installNow(context: Context) {}
 
     suspend fun updateByHand(context: Context, say: (String) -> Unit): String = "The App Store brings new versions."
+}
+
+/** Nor is there anything an update could cut off. */
+object KueUpdate {
+    @Composable fun Typing(text: String) {}
+
+    fun opens(page: Intent) {}
+
+    fun opened() {}
+
+    fun quiet(context: Context): Boolean = false
+}
+
+/** Putting an update on while a TV is off is Android's to do. */
+object Prepared {
+    const val LABEL = "Update while the TV is in standby"
+
+    fun suits(context: Context): Boolean = false
+
+    fun say(context: Context) {}
+
+    fun listen(context: Context) {}
+
+    fun onStart(context: Context) {}
 }
 
 @Composable internal fun UpdateOffer(modifier: Modifier = Modifier) {}

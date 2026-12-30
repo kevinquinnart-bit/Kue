@@ -1,9 +1,11 @@
-// v2026.12.25
+// v2026.12.30
 package androidx.media3.common.text
 
 /** Words shown over a film for a while. */
 class Cue private constructor(b: Builder) {
     val text: CharSequence? = b.text
+    /** Subtitles sent as pictures are drawn by the players themselves. */
+    val bitmap: android.graphics.Bitmap? = null
     val line: Float = b.line
     val lineType: Int = b.lineKind
     val lineAnchor: Int = b.lineAnchor

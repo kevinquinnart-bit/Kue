@@ -27,5 +27,9 @@
   {"wait": 2},
   {"tap": "Settings", "maybe": true},
   {"wait": 2},
-  {"shot": "8-settings"}
+  {"shot": "8-settings"},
+  {"look": "light"},
+  {"wait": 2},
+  {"shot": "light"},
+  {"look": "dark"}
 ]

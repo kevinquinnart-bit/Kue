@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package android.speech
 
 import android.content.Context
@@ -34,6 +34,7 @@ object RecognizerIntent {
     const val EXTRA_LANGUAGE_MODEL = "android.speech.extra.LANGUAGE_MODEL"
     const val EXTRA_MAX_RESULTS = "android.speech.extra.MAX_RESULTS"
     const val EXTRA_PARTIAL_RESULTS = "android.speech.extra.PARTIAL_RESULTS"
+    const val EXTRA_PREFER_OFFLINE = "android.speech.extra.PREFER_OFFLINE"
     const val EXTRA_PROMPT = "android.speech.extra.PROMPT"
     const val EXTRA_RESULTS = "android.speech.extra.RESULTS"
     const val EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS =

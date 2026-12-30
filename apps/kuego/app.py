@@ -1,4 +1,4 @@
-# v2026.12.25
+# v2026.12.30
 import re
 
 name = 'KueGo'
@@ -19,8 +19,11 @@ background = ['''android.content.pm.PackageManager.known += mapOf(
             "com.google.android.apps.maps" to "comgooglemaps://",
         )''']
 # The map is drawn by MapLibre's own iPhone library, which only Swift can use.
-skip = ['GoMap']
+skip = ['GoMap', 'GoSolid']
 edits = {
+    'MapStyle.kt': [
+        ('namesLast(root.getAsJsonArray("layers"))', 'namesLast(root.getAsJsonArray("layers")!!)'),
+    ],
     'Lines.kt': [
         (re.compile(r'\n/\*\*\n(?: \*[^\n]*\n)* \*/\nobject Offline \{.*\Z', re.S), '\n'),
         (re.compile(r'import org\.maplibre\.[^\n]*\n'), ''),

@@ -1,9 +1,10 @@
-# v2026.12.26
+# v2026.12.30
 name = 'KueTV'
 page = 0xFF0B1020
 parts = ['google', 'media', 'films', 'pictures', 'speech', 'microphone', 'photos']
 application = 'KueApp'
-skip = ['HomeGuard', 'Vpn', 'VpnPage', 'Torrents', 'TorrentPart', 'Dlna', 'AutoSubs', 'Vlc', 'Picture', 'PhoneLink', 'Relay', 'TvStart']
+skip = ['HomeGuard', 'Vpn', 'VpnPage', 'Torrents', 'TorrentPart', 'Dlna', 'AutoSubs', 'Vlc', 'Picture', 'PhoneLink', 'Relay', 'TvStart', 'Prepared',
+        'TvHome', 'TvDebugging']
 given = ['DRIVE_CLIENT_ID', 'DRIVE_CLIENT_SECRET']
 saved = []
 plist = {
@@ -50,19 +51,34 @@ edits = {
              'androidx.media3.exoplayer.drm.HttpMediaDrmCallback', 'androidx.media3.exoplayer.drm.LocalMediaDrmCallback',
              'androidx.media3.extractor.DefaultExtractorsFactory', 'androidx.media3.extractor.ts.TsExtractor',
              'androidx.media3.datasource.okhttp.OkHttpDataSource', 'okhttp3.Dns', 'okhttp3.dnsoverhttps.DnsOverHttps', 'java.net.InetAddress'),
+    'HelpPages.kt': [
+        instead('UpdateSwitch', '/** The App Store brings new versions, so there is no switch for them. */\n'
+                'object UpdateSwitch {\n    const val ON_A_PHONE = "Update by itself"\n\n'
+                '    fun suitsPhone(context: Context): Boolean = false\n\n    @Composable fun Row() {}\n}'),
+    ],
     'KueApp.kt': [
         ('        super.onCreate()\n', '        super.onCreate()\n        PlayerEngine.ready(this)\n'),
         ('class KueApp : ICSOpenVPNApplication() {', 'class KueApp : Application() {'),
         ('import de.blinkt.openvpn.core.ICSOpenVPNApplication\n', ''),
-        (re.compile(r'\n        // Posters and photos in memory:.*?\n        \}\n(?=    \})', re.S), '\n'),
+        (re.compile(r'\n        // Posters and photos in memory:.*?readyAhead\(\) \} \}\.start\(\)\n', re.S), '\n'),
+        without('readyAhead'),
         ('import coil3.memory.MemoryCache\n', ''),
+        ('import androidx.media3.exoplayer.trackselection.DefaultTrackSelector\n', ''),
         ('Application.getProcessName()', 'packageName'),
     ],
     'MainActivity.kt': [
         without('startActivityForResult', 'startIntentSenderForResult'),
-    ],
+        # VoiceOver may always read the page.
+        instead('ScreenReader', '''internal object ScreenReader {
+    const val on = true
+
+    fun watch(context: Context) {}
+
+    fun look(context: Context) {}
+}'''),
+    ] + drop('android.accessibilityservice.AccessibilityServiceInfo', 'android.view.accessibility.AccessibilityManager'),
     'MainScreen.kt': [
-        gone(re.compile(r'FocusRow\(\s*"DNS server"'), re.compile(r'FocusRow\(\s*"Make missing subtitles"'),
+        gone(re.compile(r'FocusRow\(\s*"DNS server"'),
              re.compile(r'FocusRow\(\s*"Picture to suit what\'s on"'), re.compile(r'FocusRow\(\s*"Make the TV open KueTV"'),
              'if (guide) {'),
         ('below = "VLC can\'t pause or record"', 'below = "Standard uses VLC only for what an iPhone can\'t play"'),
@@ -72,7 +88,7 @@ edits = {
     ],
     'SettingsIndex.kt': [
         (re.compile(r'            Entry\("(?:This TV|VPN)", .*?\),\n'), ''),
-        (re.compile(r'            Entry\("[^"]*", "[^"]*", "(?:DNS server|Picture to suit what\'s on|Match the TV to the movie|Make the TV open KueTV)"\),\n'), ''),
+        (re.compile(r'            Entry\("[^"]*", "[^"]*", "(?:DNS server|Make missing subtitles|Picture to suit what\'s on|Match the TV to the movie|Make the TV open KueTV)"\),\n'), ''),
     ],
     'Neighbours.kt': [
         ('            if (over != null) runCatching { over.bindSocket(socket) }\n', ''),
@@ -90,6 +106,7 @@ edits = {
         ('resolver.openAssetFileDescriptor(item.uri, "r")?.use { it.length }', 'resolver.openFileDescriptor(item.uri, "r")?.use { it.statSize }'),
     ],
     'Player.kt': [
+        (re.compile(r'\n *\.setSubtitleParserFactory\(subs\.parsers\)'), ''),
         (re.compile(r'\n *InHand\.extractors\(\),'), ''),
         (re.compile(r'\n *\.setDrmSessionManagerProvider\(Drm\.provider\(http\)\)'), ''),
         ('ExoPlayer.Builder(context, SyncedRenderers(context))', 'ExoPlayer.Builder(context)'),
@@ -99,6 +116,7 @@ edits = {
     ],
     'PlayerChoices.kt': [
         without('SyncedRenderers'),
+        instead('pictureView', 'internal fun pictureView(context: Context): PlayerView = PlayerView(context)'),
         ('        val where =\n            root.stackTrace.take(6).joinToString(" < ") {\n'
          '                it.className.substringAfterLast(\'.\') + "." + it.methodName + ":" + it.lineNumber\n            }\n',
          '        val where = root.stackTraceToString().lines().drop(1).take(6).joinToString(" < ") { it.trim() }\n'),
@@ -115,8 +133,8 @@ edits = {
          '        )\n'
          '    }\n\n'
          '    /** Puts the chosen look on a player\'s subtitles. */'),
-    ] + drop('androidx.media3.exoplayer.DefaultRenderersFactory', 'androidx.media3.exoplayer.ForwardingRenderer',
-             'androidx.media3.exoplayer.Renderer', 'androidx.media3.exoplayer.audio.AudioCapabilities',
+    ] + drop('android.view.LayoutInflater', 'androidx.media3.exoplayer.DefaultRenderersFactory', 'androidx.media3.exoplayer.ForwardingRenderer',
+             'androidx.media3.exoplayer.Renderer',
              'androidx.media3.exoplayer.audio.DefaultAudioSink',
              'androidx.media3.exoplayer.audio.ForwardingAudioSink', 'androidx.media3.exoplayer.text.TextOutput'),
     'PopUps.kt': [
@@ -126,6 +144,34 @@ edits = {
     ] + drop('android.media.tv.TvContract', 'android.media.tv.TvInputManager'),
     'Provider.kt': [
         (re.compile(r'\n *\.dns\(KueDns\)'), ''),
+    ],
+    # Subtitles made from the sound aren't made on an iPhone yet: only the recorder's own are.
+    'RecorderWords.kt': [
+        gone(re.compile(r'FocusRow\(\s*"Make missing subtitles"')),
+    ],
+    'Subtitles.kt': [
+        (re.compile(r'if \(on && none && english && !written && !AutoSubs\.on\(context\)\) \{.*?\} else on = !on', re.S), 'on = !on'),
+        ('"No subtitles sent. Press Subtitles to make them here."', '"No subtitles sent."'),
+        # The iPhone's players draw a stream's own subtitles themselves and say nothing of them, so none are ever missed.
+        without('ToldParsers', 'parsers'),
+        ('        watched = track?.takeIf { live || kindOf(it) in AS_IT_GOES }?.let(::nameOf)\n', '        watched = null\n'),
+        instead('put', '''    fun put(on: PlayerView) {
+        theirs = on.subtitleView ?: return
+        ours = on.moreSubtitles()
+        listOfNotNull(theirs, ours).forEach { SubtitleLook.apply(on.context, it) }
+    }'''),
+        instead('PlayerSubtitles.clear', '''    fun clear(top: Float?) {
+        covered = top
+        listOfNotNull(theirs, ours).forEach { v -> v.keepAbove(top.takeUnless { v === theirs && highUp }) }
+    }'''),
+    ] + drop('android.view.ViewGroup', 'androidx.media3.common.util.Consumer', 'androidx.media3.extractor.text.CuesWithTiming',
+             'androidx.media3.extractor.text.DefaultSubtitleParserFactory', 'androidx.media3.extractor.text.SubtitleParser'),
+    'Share.kt': [
+        # A code to scan is for a TV, which has nobody to send to.
+        without('squares', 'ShareCard'),
+        instead('ShareCode', 'internal fun ShareCode() {}'),
+        (re.compile(r'\n *\.putExtra\(\s*Intent\.EXTRA_EXCLUDE_COMPONENTS,.*?\n                \)(?=\n)', re.S), ''),
+        (re.compile(r'import com\.google\.zxing\.[^\n]*\n'), ''),
     ],
     'Shift.kt': [
         ('    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN") private val lock = Object()', '    private val lock = kue.base.Gate()'),

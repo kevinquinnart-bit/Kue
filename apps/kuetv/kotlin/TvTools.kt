@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -50,13 +50,30 @@ object TvStart {
 }
 
 object TvHome {
+    const val changes = 0
+    const val asking = false
+    const val doing = ""
+    const val wrong = ""
+
     fun isOn(context: Context): Boolean = false
 
-    fun switchedOff(context: Context): Boolean = false
+    fun wanted(context: Context): Boolean = false
 
-    fun repairIfBroken(context: Context) {}
+    fun start(app: Context) {}
 
-    fun set(context: Context, tv: String, on: Boolean, say: (String) -> Unit): String = "An iPhone can't do this."
+    fun look(context: Context, why: String) {}
+
+    fun lookNow(context: Context, why: String, atMostMs: Long) {}
+
+    fun yes(context: Context) {}
+
+    fun no(context: Context) {}
+
+    fun leaveIt(context: Context) {}
+
+    fun set(context: Context, on: Boolean, say: (String) -> Unit): String = "An iPhone can't do this."
+
+    fun lend(context: Context, say: (String) -> Unit): String? = "An iPhone can't do this."
 }
 
 /** Fetching for a TV over a phone's own connection is between Android devices. */

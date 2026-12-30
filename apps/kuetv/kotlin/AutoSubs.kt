@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -6,6 +6,8 @@ import android.content.Context
 /** Subtitles made from the sound aren't made on an iPhone yet, so they are never offered. */
 object AutoSubs {
     const val REST_MS = 40_000L
+    const val KEEP_MS = 3 * 60_000L
+    var held = false
     val progress = -1
     val problem = ""
     val words = ""

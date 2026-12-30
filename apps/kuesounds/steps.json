@@ -29,5 +29,9 @@
   {"shot": "8-back"},
   {"tap": "BBC World Service", "maybe": true},
   {"wait": 4},
-  {"shot": "9-player"}
+  {"shot": "9-player"},
+  {"look": "light"},
+  {"wait": 2},
+  {"shot": "light"},
+  {"look": "dark"}
 ]

@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package androidx.compose.ui.viewinterop
 
 import android.content.Context
@@ -8,6 +8,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import platform.UIKit.UIView
+
+/** How long the page has to take a touch that is shared, in thousandths of a second. */
+private const val FIRST_SAY = 250
 
 /** One of the phone's own views (a web page, a map, a film) in among the app's drawn page. */
 @Composable
@@ -25,6 +28,11 @@ fun <T : View> AndroidView(
         modifier = modifier,
         update = { update(view) },
         onRelease = { onRelease(view) },
-        properties = UIKitInteropProperties(interactionMode = UIKitInteropInteractionMode.NonCooperative),
+        properties =
+            UIKitInteropProperties(
+                interactionMode =
+                    if (view.shares) UIKitInteropInteractionMode.Cooperative(FIRST_SAY)
+                    else UIKitInteropInteractionMode.NonCooperative
+            ),
     )
 }

@@ -29,5 +29,9 @@
   {"wait": 2},
   {"explore": 10},
   {"tap": "Settings", "maybe": true},
-  {"shot": "10-settings"}
+  {"shot": "10-settings"},
+  {"look": "light"},
+  {"wait": 2},
+  {"shot": "light"},
+  {"look": "dark"}
 ]

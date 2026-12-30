@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package android.view
 
 import android.os.Handler
@@ -83,6 +83,13 @@ class WindowInsetsController internal constructor() {
 }
 
 abstract class ViewGroup {
+    open class LayoutParams(var width: Int, var height: Int) {
+        companion object {
+            const val MATCH_PARENT = -1
+            const val WRAP_CONTENT = -2
+        }
+    }
+
     companion object {
         const val FOCUS_BEFORE_DESCENDANTS = 0x20000
         const val FOCUS_AFTER_DESCENDANTS = 0x40000

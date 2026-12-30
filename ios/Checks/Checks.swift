@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 import XCTest
 
 /// Opens the app on a simulated iPhone, goes through the steps in steps.json and keeps a picture of each page.
@@ -17,12 +17,16 @@ final class Checks: XCTestCase {
         var back: Bool?
         var home: Bool?
         var link: String?
+        var look: String?
         var maybe: Bool?
         var key: String?
         var explore: Int?
     }
 
     private let app = XCUIApplication()
+    /// This project's folder on the Mac, which a simulated iPhone can read.
+    private let home = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent()
     private let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
     override func setUp() {
@@ -229,7 +233,12 @@ final class Checks: XCTestCase {
             sleep(2)
         }
         if let link = s.link {
-            XCUIDevice.shared.system.open(URL(string: link)!)
+            // One of this project's own test files is handed to the app as the Files app would.
+            if link.hasPrefix("tests/") { app.open(home.appendingPathComponent(link)) } else { XCUIDevice.shared.system.open(URL(string: link)!) }
+            sleep(2)
+        }
+        if let look = s.look {
+            XCUIDevice.shared.appearance = look == "light" ? .light : .dark
             sleep(2)
         }
         if let n = s.wait { usleep(UInt32(n * 1_000_000)) }

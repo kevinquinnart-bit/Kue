@@ -1,8 +1,9 @@
-// v2026.12.25
+// v2026.12.30
 package androidx.core.view
 
 import android.view.View
 import android.view.Window
+import kue.base.Phone
 import kue.base.Screen
 
 object WindowInsetsCompat {
@@ -17,8 +18,15 @@ object WindowInsetsCompat {
 
 class WindowInsetsControllerCompat internal constructor() {
     var systemBarsBehavior = 0
-    var isAppearanceLightStatusBars = false
-    var isAppearanceLightNavigationBars = false
+
+    /** Dark signs along the top, for a light page; the phone's own sheets and keyboard are light with it. */
+    var isAppearanceLightStatusBars: Boolean
+        get() = Phone.light
+        set(on) = Phone.show(on)
+
+    var isAppearanceLightNavigationBars: Boolean
+        get() = Phone.light
+        set(on) {}
 
     fun hide(which: Int) = Screen.bars(false)
 

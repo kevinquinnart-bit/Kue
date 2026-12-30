@@ -1,14 +1,20 @@
-// v2026.12.25
+// v2026.12.30
 package android.view
 
 import android.content.Context
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.os.Handler
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import java.lang.Runnable
 import kue.base.Phone
 import platform.UIKit.UIImpactFeedbackGenerator
 import platform.UIKit.UIImpactFeedbackStyle
 import platform.UIKit.UISelectionFeedbackGenerator
 import platform.UIKit.UIView
+import platform.UIKit.setAccessibilityElementsHidden
 
 /** A part of the screen: which one the caller stands on, its buzz, and keeping the screen on. */
 open class View(open val context: Context) {
@@ -18,6 +24,41 @@ open class View(open val context: Context) {
 
     val rootView: View
         get() = this
+
+    /** How large it is to be: here the page around it says so. */
+    var layoutParams: ViewGroup.LayoutParams? = null
+
+    /** The page around it sees each touch first, so that a swipe there can be the page's own. */
+    var shares by mutableStateOf(false)
+
+    open var isHorizontalScrollBarEnabled = true
+    open var isVerticalScrollBarEnabled = true
+
+    /** Whether VoiceOver reads it. */
+    var importantForAccessibility: Int = IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        set(to) {
+            field = to
+            native?.setAccessibilityElementsHidden(to == IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS)
+        }
+
+    fun interface OnLayoutChangeListener {
+        fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, oldL: Int, oldT: Int, oldR: Int, oldB: Int)
+    }
+
+    private val laid = ArrayList<OnLayoutChangeListener>()
+
+    fun addOnLayoutChangeListener(told: OnLayoutChangeListener) {
+        laid += told
+    }
+
+    fun removeOnLayoutChangeListener(told: OnLayoutChangeListener) {
+        laid -= told
+    }
+
+    /** It was given a size, in dots. */
+    protected fun laidOut(wide: Int, tall: Int) {
+        for (l in laid.toList()) l.onLayoutChange(this, 0, 0, wide, tall, 0, 0, 0, 0)
+    }
 
     fun setPadding(left: Int, top: Int, right: Int, bottom: Int) {}
 
@@ -68,8 +109,13 @@ open class View(open val context: Context) {
         const val VISIBLE = 0
         const val INVISIBLE = 4
         const val GONE = 8
+        const val IMPORTANT_FOR_ACCESSIBILITY_AUTO = 0
+        const val IMPORTANT_FOR_ACCESSIBILITY_YES = 1
+        const val IMPORTANT_FOR_ACCESSIBILITY_NO = 2
+        const val IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS = 4
     }
 }
+
 
 object HapticFeedbackConstants {
     const val LONG_PRESS = 0
@@ -114,7 +160,10 @@ class Window internal constructor() {
         Phone.hidden = to and WindowManager.LayoutParams.FLAG_SECURE != 0
     }
 
-    fun setBackgroundDrawable(what: Any?) {}
+    /** The colour behind the page, which shows along the top and foot of the screen. */
+    fun setBackgroundDrawable(what: Drawable?) {
+        if (what is ColorDrawable) Phone.behind = what.color
+    }
 
     fun setLayout(width: Int, height: Int) {}
 }

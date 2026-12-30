@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package art.kquinn.kuego
 
 import android.content.Context
@@ -37,6 +37,9 @@ object Offline {
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }
 
+    /** As KueGo opens. */
+    fun opened(context: Context) = keepUp(context)
+
     /** Starts or carries on the download when the switch is on and the phone is on Wi-Fi. */
     fun keepUp(context: Context) {
         if (!Go.offline) {
@@ -61,7 +64,7 @@ object Offline {
     }
 
     /** Takes the kept map off the phone. */
-    fun remove(after: () -> Unit) {
+    fun remove(@Suppress("UNUSED_PARAMETER") context: Context, after: () -> Unit) {
         Swift.hear("map.gone") { said ->
             (said.firstOrNull() as? String)?.let { Report.note("offline map delete: $it") }
             progress = -1f

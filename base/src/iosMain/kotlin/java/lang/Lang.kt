@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package java.lang
 
 import kotlin.concurrent.atomics.AtomicBoolean
@@ -208,6 +208,8 @@ object Integer {
 
     fun bitCount(x: Int): Int = x.countOneBits()
 
+    fun highestOneBit(x: Int): Int = x.takeHighestOneBit()
+
     fun compare(a: Int, b: Int): Int = a.compareTo(b)
 }
 
@@ -238,6 +240,23 @@ object Character {
     fun charCount(code: Int): Int = if (code >= 0x10000) 2 else 1
 
     const val MIN_HIGH_SURROGATE = '\uD800'
+
+    fun isSpaceChar(c: Char): Boolean =
+        c.category == CharCategory.SPACE_SEPARATOR ||
+            c.category == CharCategory.LINE_SEPARATOR ||
+            c.category == CharCategory.PARAGRAPH_SEPARATOR
+
+    /** What kind of sign it is, by the numbers below. */
+    fun getType(c: Char): Int = c.category.ordinal
+
+    const val UPPERCASE_LETTER: Byte = 1
+    const val LOWERCASE_LETTER: Byte = 2
+    const val TITLECASE_LETTER: Byte = 3
+    const val MODIFIER_LETTER: Byte = 4
+    const val OTHER_LETTER: Byte = 5
+    const val DECIMAL_DIGIT_NUMBER: Byte = 9
+    const val LETTER_NUMBER: Byte = 10
+    const val OTHER_NUMBER: Byte = 11
 }
 
 /** Work on its own thread. */

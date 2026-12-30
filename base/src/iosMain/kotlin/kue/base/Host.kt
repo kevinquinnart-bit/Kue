@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package kue.base
 
 import android.app.Application
@@ -33,7 +33,6 @@ import kotlinx.coroutines.launch
 import platform.UIKit.UIApplication
 import platform.UIKit.UIBackgroundTaskInvalid
 import platform.UIKit.UIColor
-import platform.UIKit.UIUserInterfaceStyle
 import platform.UIKit.UIViewController
 
 /** Runs an app's one page on an iPhone, from the phone's own word that it has opened, come forward or gone back. */
@@ -51,6 +50,7 @@ object Host {
     fun wake(app: () -> Application, activity: () -> ComponentActivity) {
         if (Phone.activity != null) return
         Phone.app = app()
+        Phone.look()
         Way.start()
         Notices.start()
         Phone.app.onCreate()
@@ -59,7 +59,7 @@ object Host {
 
     fun page(page: Long, light: Boolean): UIViewController {
         val activity = Phone.activity!!
-        val background = Color(page)
+        val first = Color(page)
         val view = View(activity)
         val controller =
             ComposeUIViewController(
@@ -81,25 +81,28 @@ object Host {
                     LocalView provides view,
                     LocalConfiguration provides configuration,
                 ) {
-                    Box(Modifier.fillMaxSize().background(background)) { activity.content?.invoke() }
+                    Box(Modifier.fillMaxSize().background(Phone.behind?.let { Color(it) } ?: first)) {
+                        activity.content?.invoke()
+                    }
                 }
                 ready = true
             }
         controller.view.backgroundColor =
             UIColor(
-                red = background.red.toDouble(),
-                green = background.green.toDouble(),
-                blue = background.blue.toDouble(),
+                red = first.red.toDouble(),
+                green = first.green.toDouble(),
+                blue = first.blue.toDouble(),
                 alpha = 1.0,
             )
-        controller.overrideUserInterfaceStyle =
-            if (light) UIUserInterfaceStyle.UIUserInterfaceStyleLight else UIUserInterfaceStyle.UIUserInterfaceStyleDark
         Phone.page = controller
+        Phone.show(light)
+        Phone.dress()
         return controller
     }
 
     /** The app is in front. */
     fun forward() {
+        Phone.look()
         if (here) return
         here = true
         Notices.look {}

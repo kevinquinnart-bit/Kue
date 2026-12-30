@@ -1,18 +1,21 @@
-// v2026.12.25
+// v2026.12.30
 package kue.base
 
 import android.app.Application
+import android.content.res.Configuration
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.cinterop.useContents
 import platform.Foundation.NSBundle
 import platform.Foundation.NSThread
 import platform.Foundation.NSURL
 import platform.UIKit.UIApplication
 import platform.UIKit.UIScreen
-import platform.UIKit.UITraitCollection
 import platform.UIKit.UIUserInterfaceStyle
 import platform.UIKit.UIViewController
-import platform.UIKit.currentTraitCollection
+import platform.UIKit.UIWindow
 import platform.UIKit.popoverPresentationController
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
@@ -48,8 +51,41 @@ object Phone {
 
     fun height(): Int = UIScreen.mainScreen.bounds.useContents { size.height.toInt() }
 
-    fun dark(): Boolean =
-        UITraitCollection.currentTraitCollection.userInterfaceStyle == UIUserInterfaceStyle.UIUserInterfaceStyleDark
+    /** Whether the phone itself is on its dark look, whatever the app shows. */
+    var night by mutableStateOf(true)
+        private set
+
+    fun dark(): Boolean = night
+
+    /** Looks at which look the phone is on. */
+    fun look() {
+        val now = UIScreen.mainScreen.traitCollection.userInterfaceStyle != UIUserInterfaceStyle.UIUserInterfaceStyleLight
+        if (now == night) return
+        night = now
+        activity?.onConfigurationChanged(Configuration())
+    }
+
+    /** Whether the app's page is a light one, with dark signs on it. */
+    var light = false
+        private set
+
+    fun show(light: Boolean) = onMain {
+        if (this.light == light) return@onMain
+        this.light = light
+        dress()
+    }
+
+    /** The colour behind the page, all of it opaque; null until the app says. */
+    var behind by mutableStateOf<Int?>(null)
+
+    /** Every window of the app on the look its page has. */
+    fun dress() {
+        val look =
+            if (light) UIUserInterfaceStyle.UIUserInterfaceStyleLight else UIUserInterfaceStyle.UIUserInterfaceStyleDark
+        for (w in UIApplication.sharedApplication.windows) (w as? UIWindow)?.overrideUserInterfaceStyle = look
+        page.overrideUserInterfaceStyle = look
+        (page.parentViewController ?: page).setNeedsStatusBarAppearanceUpdate()
+    }
 
     /** The page on top of all the others. */
     fun top(): UIViewController {

@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package androidx.activity
 
 import android.app.Activity
@@ -51,4 +51,16 @@ class OnBackPressedDispatcher {
     }
 }
 
-fun ComponentActivity.enableEdgeToEdge() {}
+/** How the strips along the top and foot look: an iPhone app always draws under them, and says so elsewhere. */
+class SystemBarStyle private constructor() {
+    companion object {
+        fun dark(scrim: Int): SystemBarStyle = SystemBarStyle()
+
+        fun light(scrim: Int, darkScrim: Int): SystemBarStyle = SystemBarStyle()
+    }
+}
+
+fun ComponentActivity.enableEdgeToEdge(
+    statusBarStyle: SystemBarStyle = SystemBarStyle.dark(0),
+    navigationBarStyle: SystemBarStyle = SystemBarStyle.dark(0),
+) {}

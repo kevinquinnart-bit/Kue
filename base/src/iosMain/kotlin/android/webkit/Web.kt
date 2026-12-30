@@ -1,11 +1,17 @@
-// v2026.12.25
+// v2026.12.30
 package android.webkit
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.view.View
 import com.google.gson.JsonPrimitive
+import kotlin.coroutines.resume
+import kotlin.math.roundToInt
 import kotlinx.cinterop.cValue
+import kotlinx.cinterop.useContents
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kue.base.Base64Text
 import kue.base.Phone
 import kue.base.Res
@@ -19,6 +25,7 @@ import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.create
 import platform.Foundation.setValue
 import platform.UIKit.UIColor
+import platform.UIKit.UIScreen
 import platform.UIKit.UIView
 import platform.WebKit.WKNavigation
 import platform.WebKit.WKNavigationAction
@@ -27,6 +34,7 @@ import platform.WebKit.WKNavigationDelegateProtocol
 import platform.WebKit.WKNavigationTypeLinkActivated
 import platform.WebKit.WKScriptMessage
 import platform.WebKit.WKScriptMessageHandlerProtocol
+import platform.WebKit.WKSnapshotConfiguration
 import platform.WebKit.WKUserContentController
 import platform.WebKit.WKUserScript
 import platform.WebKit.WKUserScriptInjectionTime
@@ -139,7 +147,7 @@ open class WebView(context: Context) : View(context) {
     init {
         way.userContentController.addScriptMessageHandler(door, "kue")
         way.preferences.setValue(true, "allowFileAccessFromFileURLs")
-        web = WKWebView(cValue<platform.CoreGraphics.CGRect>(), way)
+        web = Page(way) { wide, tall -> laidOut(wide, tall) }
         web.navigationDelegate = ears
         web.opaque = false
         web.backgroundColor = UIColor.clearColor
@@ -261,6 +269,57 @@ open class WebView(context: Context) : View(context) {
         web.stopLoading()
         web.navigationDelegate = null
         way.userContentController.removeScriptMessageHandlerForName("kue")
+    }
+
+    override var isHorizontalScrollBarEnabled: Boolean
+        get() = web.scrollView.showsHorizontalScrollIndicator
+        set(on) {
+            web.scrollView.showsHorizontalScrollIndicator = on
+        }
+
+    override var isVerticalScrollBarEnabled: Boolean
+        get() = web.scrollView.showsVerticalScrollIndicator
+        set(on) {
+            web.scrollView.showsVerticalScrollIndicator = on
+        }
+
+    /** Whether a finger scrolls it. */
+    var scrolls: Boolean
+        get() = web.scrollView.scrollEnabled
+        set(on) {
+            web.scrollView.scrollEnabled = on
+        }
+
+    abstract class VisualStateCallback {
+        abstract fun onComplete(requestId: Long)
+    }
+
+    /** Tells [then] once the page has done all it was asked until now. */
+    fun postVisualStateCallback(id: Long, then: VisualStateCallback) =
+        web.evaluateJavaScript("0") { _, _ -> then.onComplete(id) }
+
+    /** What it shows now, as a picture. */
+    suspend fun picture(): Bitmap? = suspendCancellableCoroutine { c ->
+        val how = WKSnapshotConfiguration()
+        how.afterScreenUpdates = true
+        web.takeSnapshotWithConfiguration(how) { image, _ ->
+            if (c.isActive) c.resume(image?.CGImage?.let { BitmapFactory.drawn(it) })
+        }
+    }
+
+    /** The web view itself, which says when it is given a size. */
+    private class Page(way: WKWebViewConfiguration, private val laid: (Int, Int) -> Unit) :
+        WKWebView(cValue<platform.CoreGraphics.CGRect>(), way) {
+        private var last = 0 to 0
+
+        override fun layoutSubviews() {
+            super.layoutSubviews()
+            val by = UIScreen.mainScreen.scale
+            val now = bounds.useContents { (size.width * by).roundToInt() to (size.height * by).roundToInt() }
+            if (now == last) return
+            last = now
+            laid(now.first, now.second)
+        }
     }
 
     private class Door : NSObject(), WKScriptMessageHandlerProtocol {

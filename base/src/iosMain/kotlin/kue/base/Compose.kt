@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package kue.base
 
 import android.view.View
@@ -21,6 +21,9 @@ import androidx.compose.ui.window.DialogProperties
 /** One of the app's own fonts, by the number its code calls it by. */
 fun Font(id: Int, weight: FontWeight = FontWeight.Normal, style: FontStyle = FontStyle.Normal): OwnFont =
     LoadedFont("kue-font-$id-" + weight.weight, Res.font(id), weight, style)
+
+/** Whether the phone is on its dark look: the app's own page may be on the other. */
+@Composable fun isSystemInDarkTheme(): Boolean = Phone.night
 
 /** What VoiceOver reads for something drawn that has no words on it. */
 fun Modifier.named(name: String): Modifier = semantics { contentDescription = name }

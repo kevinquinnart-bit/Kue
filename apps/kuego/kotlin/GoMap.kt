@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package art.kquinn.kuego
 
 import androidx.compose.foundation.background
@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.UIKitInteropInteractionMode
@@ -64,7 +65,8 @@ object GoMap {
         }
         DisposableEffect(Unit) { onDispose { Swift.hear("map.hold.$name") {} } }
         // Dark is KueGo's own: wait for it to be made, else (if it can't be fetched) the plain dark map.
-        val want = Go.mapLook.coerceIn(0, 2)
+        val want = Go.mapShown
+        val solid = Go.solid
         val dark = MapStyle.dark
         val look =
             when {
@@ -87,6 +89,8 @@ object GoMap {
                     collection(listOfNotNull(me).map { feature(point(it), "") }),
                     all.flatMap { listOf(it.lat, it.lon) },
                     (centre ?: all.firstOrNull())?.let { listOf(it.lat, it.lon) } ?: emptyList<Double>(),
+                    solid,
+                    want == 0,
                 )
             },
             onRelease = { Swift.ask("map.drop", name) },
@@ -109,6 +113,14 @@ object GoMap {
         return f.absolutePath
     }
 
+    /** The Northern line's colour, black or nearly white, whichever shows on the map there is. */
+    private fun shown(c: Color): Color =
+        when {
+            Go.mapShown == 0 && c.luminance() < 0.02f -> Color(0xFFE6E6E6)
+            Go.mapShown != 0 && c.luminance() > 0.75f -> Color(0xFF111111)
+            else -> c
+        }
+
     private fun hex(c: Color) = "#%06X".format(0xFFFFFF and c.toArgb())
 
     private fun spot(p: Pt) = "[" + p.lon + "," + p.lat + "]"
@@ -121,11 +133,11 @@ object GoMap {
     private fun line(l: MapLine) =
         feature(
             "{\"type\":\"LineString\",\"coordinates\":[" + l.path.joinToString(",") { spot(it) } + "]}",
-            "\"c\":\"" + hex(l.colour) + "\",\"d\":" + (if (l.dashed) 1 else 0),
+            "\"c\":\"" + hex(shown(l.colour)) + "\",\"d\":" + (if (l.dashed) 1 else 0),
         )
 
     private fun mark(m: MapMark) =
-        feature(point(m.pt), "\"c\":\"" + hex(m.colour) + "\",\"r\":" + (if (m.big) 8 else 5))
+        feature(point(m.pt), "\"c\":\"" + hex(shown(m.colour)) + "\",\"r\":" + (if (m.big) 8 else 5))
 
     private fun collection(of: List<String>) =
         "{\"type\":\"FeatureCollection\",\"features\":[" + of.joinToString(",") + "]}"

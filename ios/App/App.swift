@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 import BackgroundTasks
 import KueCode
 import UIKit
@@ -59,6 +59,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         for c in contexts { Kue.shared.link(address: c.url.absoluteString) }
     }
 
+    func windowScene(
+        _ windowScene: UIWindowScene, didUpdate before: UICoordinateSpace,
+        interfaceOrientation: UIInterfaceOrientation, traitCollection: UITraitCollection
+    ) {
+        Kue.shared.look()
+    }
+
     func sceneDidBecomeActive(_ scene: UIScene) {
         cover?.removeFromSuperview()
         cover = nil
@@ -110,6 +117,7 @@ final class PageController: UIViewController, UIGestureRecognizerDelegate {
         let kind = String(describing: type(of: window))
         if kind.contains("Keyboard") || kind.contains("TextEffects") { return }
         if window.gestureRecognizers?.contains(where: { $0.delegate === self }) == true { return }
+        Kue.shared.dress()
         let swipe = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swiped))
         swipe.edges = .left
         swipe.delegate = self

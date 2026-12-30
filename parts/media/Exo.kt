@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package androidx.media3.exoplayer
 
 import android.content.Context
@@ -41,6 +41,10 @@ interface ExoPlayer : Player {
     val videoFormat: Format?
     val audioFormat: Format?
     val videoDecoderCounters: DecoderCounters?
+
+    /** The iPhone's players say nothing of the sound. */
+    val audioDecoderCounters: DecoderCounters?
+        get() = null
 
     fun setVideoEffects(to: List<Effect>)
 

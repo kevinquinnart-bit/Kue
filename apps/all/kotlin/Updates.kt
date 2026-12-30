@@ -1,7 +1,8 @@
-// v2026.12.25
+// v2026.12.30
 package art.kquinn.kueapp
 
 import android.content.Context
+import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +13,10 @@ import androidx.core.app.NotificationCompat
 /** On an iPhone the App Store brings new versions, so there is nothing to look for, fetch or offer. */
 object Updates {
     var doing by mutableStateOf("")
+
+    fun opened() {}
+
+    fun left(context: Context) {}
 
     fun checkAndFetch(context: Context) {}
 
@@ -28,7 +33,16 @@ object Updates {
     suspend fun updateByHand(context: Context, say: (String) -> Unit): String = "The App Store brings new versions."
 }
 
+/** Nor is there anything an update could cut off. */
+object KueUpdate {
+    @Composable fun Typing(text: String) {}
+
+    fun opens(page: Intent) {}
+}
+
 @Composable internal fun UpdateOffer(modifier: Modifier = Modifier) {}
+
+@Composable internal fun UpdateSwitch(look: KueSettings.Look) {}
 
 /** An iPhone puts the app's own icon on every notice, and a tap opens the app. */
 fun NotificationCompat.Builder.kueLook(context: Context): NotificationCompat.Builder = this

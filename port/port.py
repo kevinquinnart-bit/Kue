@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# v2026.12.25
+# v2026.12.30
 """port.py APP SOURCE
 
 Makes a Kue app's own code ready to build for the iPhone. APP is the app's short name (kuecar) and SOURCE a copy of its
@@ -15,6 +15,9 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHARED_SKIP = {'Updates.kt', 'KueUpdate.kt', 'UpdateOffer.kt', 'KuePanelProvider.kt'}
 IMPORTS = {
     'androidx.compose.ui.text.font.Font': 'kue.base.Font',
+    'androidx.compose.foundation.isSystemInDarkTheme': 'kue.base.isSystemInDarkTheme',
+    'android.view.ViewGroup.LayoutParams.MATCH_PARENT': 'android.view.ViewGroup.LayoutParams.Companion.MATCH_PARENT',
+    'androidx.compose.ui.graphics.nativeCanvas': 'android.graphics.nativeCanvas',
     'androidx.compose.ui.window.Dialog': 'kue.base.Dialog',
     'androidx.compose.ui.window.Popup': 'kue.base.Popup',
     'kotlin.concurrent.thread': 'kue.base.thread',
@@ -34,6 +37,8 @@ WORDS = [
     (re.compile(r'java\.lang\.Long\.bitCount\(([^()]*)\)'), r'(\1).countOneBits()'),
     (re.compile(r'java\.lang\.Long\.toString\((.+?), (\d+)\)'), r'(\1).toString(\2)'),
     (re.compile(r'\.getParcelableExtra<(\w+)>\(([^()]*)\)'), r'.getParcelableExtra(\2, \1::class.java)'),
+    # The number of the version comes with the app here, so it isn't known as the code is built.
+    (re.compile(r'\bconst val (\w+) = BuildConfig\.VERSION'), r'val \1 = BuildConfig.VERSION'),
     ('object : LinkedHashMap<', 'object : java.util.ForgettingMap<'),
     ("Fingerprint, face or your phone's PIN", "Face ID, Touch ID or your passcode"),
     ("Lock with fingerprint, face or PIN", "Lock with Face ID, Touch ID or passcode"),
@@ -604,7 +609,6 @@ def project(app, said, out, kept):
             'UIWindowSceneSessionRoleApplication': [{'UISceneConfigurationName': 'Main', 'UISceneDelegateClassName': '$(PRODUCT_MODULE_NAME).SceneDelegate'}]}},
         'BGTaskSchedulerPermittedIdentifiers': ['art.kquinn.' + app + '.work'],
         'UIBackgroundModes': ['fetch'],
-        'UIUserInterfaceStyle': 'Light' if said['light'] else 'Dark',
     }
     for p in said['parts']:
         more = json.load(open(os.path.join(HERE, 'parts', p, 'part.json'), encoding='utf-8'))

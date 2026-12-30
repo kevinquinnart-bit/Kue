@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package androidx.media3.ui
 
 import android.content.Context
@@ -13,6 +13,7 @@ import platform.UIKit.NSTextAlignmentCenter
 import platform.UIKit.UIColor
 import platform.UIKit.UIFont
 import platform.UIKit.UILabel
+import platform.UIKit.UIScreen
 import platform.UIKit.UIView
 import platform.UIKit.UIViewAutoresizingFlexibleHeight
 import platform.UIKit.UIViewAutoresizingFlexibleWidth
@@ -38,6 +39,9 @@ class PlayerView(context: Context) : View(context) {
         get() = room
 
     val subtitleView: SubtitleView? = SubtitleView(room)
+
+    /** One more, for words that aren't the stream's own. */
+    fun moreSubtitles(): SubtitleView = SubtitleView(room)
 
     var player: Player? = null
         set(to) {
@@ -101,35 +105,78 @@ class CaptionStyleCompat(
 /** The subtitles. VLC and the iPhone's player draw a film's own on the picture themselves; words made here go here. */
 class SubtitleView internal constructor(private val on: UIView) {
     private var words: UILabel? = null
+    private var style = CaptionStyleCompat(-1, 0x99000000.toInt(), 0, CaptionStyleCompat.EDGE_TYPE_NONE, 0, null)
+    private var letters = DEFAULT_TEXT_SIZE_FRACTION
+    private var foot = DEFAULT_BOTTOM_PADDING_FRACTION
+    private var covered: Float? = null
 
     fun setCues(to: List<Cue>?) {
         val text = to.orEmpty().mapNotNull { it.text?.toString() }.joinToString("\n").trim()
-        val label = words ?: if (text.isEmpty()) return else label()
+        val label = words ?: if (text.isEmpty()) return else UILabel().also(::ready)
         label.text = text
         label.hidden = text.isEmpty()
+        lay()
+    }
+
+    private fun ready(label: UILabel) {
+        label.numberOfLines = 0
+        label.textAlignment = NSTextAlignmentCenter
+        on.addSubview(label)
+        words = label
+        dress()
+    }
+
+    private fun dress() {
+        val label = words ?: return
+        label.textColor = colour(style.foregroundColor)
+        label.backgroundColor = colour(style.backgroundColor)
+        val edged = style.edgeType != CaptionStyleCompat.EDGE_TYPE_NONE
+        label.shadowColor = if (edged) colour(style.edgeColor) else null
+        label.shadowOffset = CGSizeMake(1.0, 1.0)
+        lay()
+    }
+
+    private fun colour(c: Int) =
+        UIColor(
+            red = ((c shr 16) and 255) / 255.0,
+            green = ((c shr 8) and 255) / 255.0,
+            blue = (c and 255) / 255.0,
+            alpha = (c ushr 24) / 255.0,
+        )
+
+    /** At the foot of the picture, or above what stands over that. */
+    private fun lay() {
+        val label = words?.takeIf { !it.hidden } ?: return
         val (wide, high) = on.bounds.useContents { size.width to size.height }
-        val room = label.sizeThatFits(CGSizeMake(wide * 0.9, high))
-        val (w, h) = room.useContents { width + 16 to height + 8 }
-        label.setFrame(CGRectMake((wide - w) / 2, high * 0.94 - h, w, h))
+        label.font = UIFont.boldSystemFontOfSize((high * letters).coerceAtLeast(SMALLEST))
+        val (w, h) = label.sizeThatFits(CGSizeMake(wide * 0.9, high)).useContents { width + 16 to height + 6 }
+        val top = on.convertRect(on.bounds, toView = null).useContents { origin.y }
+        val clear = covered?.let { it / UIScreen.mainScreen.scale - top } ?: high
+        val y = minOf(high * (1 - foot), clear) - h
+        label.setFrame(CGRectMake((wide - w) / 2, y.coerceAtLeast(0.0), w, h))
         on.bringSubviewToFront(label)
     }
 
-    private fun label(): UILabel =
-        UILabel().also {
-            it.numberOfLines = 0
-            it.textAlignment = NSTextAlignmentCenter
-            it.textColor = UIColor.whiteColor
-            it.font = UIFont.systemFontOfSize(18.0)
-            it.backgroundColor = UIColor.blackColor.colorWithAlphaComponent(0.6)
-            on.addSubview(it)
-            words = it
-        }
+    /** Something stands over the picture from [top] of the window down, in dots; null when nothing does. */
+    fun keepAbove(top: Float?) {
+        covered = top
+        lay()
+    }
 
-    fun setStyle(to: CaptionStyleCompat) {}
+    fun setStyle(to: CaptionStyleCompat) {
+        style = to
+        dress()
+    }
 
-    fun setFractionalTextSize(to: Float) {}
+    fun setFractionalTextSize(to: Float) {
+        letters = to
+        lay()
+    }
 
-    fun setBottomPaddingFraction(to: Float) {}
+    fun setBottomPaddingFraction(to: Float) {
+        foot = to
+        lay()
+    }
 
     fun setApplyEmbeddedStyles(to: Boolean) {}
 
@@ -138,5 +185,7 @@ class SubtitleView internal constructor(private val on: UIView) {
     companion object {
         const val DEFAULT_TEXT_SIZE_FRACTION = 0.0533f
         const val DEFAULT_BOTTOM_PADDING_FRACTION = 0.08f
+        /** Letters smaller than this can't be read on a phone. */
+        private const val SMALLEST = 14.0
     }
 }

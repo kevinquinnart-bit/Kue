@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package java.util.concurrent
 
 import java.lang.Runnable
@@ -440,6 +440,8 @@ open class LinkedBlockingQueue<T>(private val most: Int = Int.MAX_VALUE) {
         get() = held.size
 
     fun isEmpty(): Boolean = held.isEmpty()
+
+    operator fun plusAssign(more: Iterable<T>) = more.forEach(::put)
 
     fun put(what: T) {
         gate.lock()

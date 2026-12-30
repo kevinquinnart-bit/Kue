@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package java.util.concurrent.atomic
 
 import kotlin.concurrent.atomics.AtomicBoolean as Flag
@@ -79,3 +79,6 @@ class AtomicReference<T>(now: T) {
 
     fun compareAndSet(from: T, to: T): Boolean = v.compareAndSet(from, to)
 }
+
+/** One that holds nothing yet. */
+fun <T> AtomicReference(): AtomicReference<T?> = AtomicReference(null)

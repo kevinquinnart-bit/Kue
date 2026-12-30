@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package android.content
 
 import android.content.pm.PackageManager
@@ -233,6 +233,7 @@ open class Intent() : Parcelable {
         const val FLAG_ACTIVITY_NO_HISTORY = 0x40000000
         const val FLAG_ACTIVITY_NO_USER_ACTION = 0x00040000
         const val FLAG_ACTIVITY_NEW_DOCUMENT = 0x00080000
+        const val FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY = 0x00100000
         const val FLAG_ACTIVITY_MULTIPLE_TASK = 0x08000000
         const val FLAG_GRANT_READ_URI_PERMISSION = 1
         const val FLAG_GRANT_WRITE_URI_PERMISSION = 2

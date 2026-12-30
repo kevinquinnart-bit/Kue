@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.30
 package art.kquinn.kuephone
 
 import android.app.PendingIntent
@@ -45,6 +45,8 @@ object Dots {
     fun clear(note: Note) {}
 
     fun ask(context: Context) {}
+
+    fun wake(context: Context) {}
 }
 
 /** What another app is playing, which an iPhone keeps to itself. */
@@ -112,6 +114,7 @@ object IconLook {
 
 /** Messages waiting in other apps, which an iPhone reads out itself. */
 object Messages {
+    const val TEXT = "text"
     class Answer {
         fun send(context: Context, words: String): Boolean = false
     }
@@ -127,6 +130,14 @@ object Messages {
     )
 
     val waiting: List<Waiting> = emptyList()
+    val all: List<Waiting> = emptyList()
+    var texts: List<Waiting> = emptyList()
+
+    fun unheard(): List<Waiting> = emptyList()
+
+    fun wasHeard(list: List<Waiting>) {}
+
+    fun report(context: Context): String = "Messages: an iPhone shows them to no other app"
 
     fun seen() {}
 
@@ -135,9 +146,26 @@ object Messages {
     fun spoken(w: Waiting): String = ""
 }
 
+/** Calls can be recorded only by the iPhone itself, from its own call page. */
+object Ear {
+    const val can = false
+
+    fun follow(context: Context) {}
+
+    fun back(context: Context) {}
+}
+
+object CallTape {
+    const val OPEN = "tapes"
+
+    @Composable fun Settings() {}
+}
+
 /** Texts are read, written and sent on the iPhone's own page. */
 object Texts {
     const val on = false
+
+    fun unread(context: Context): List<Messages.Waiting> = emptyList()
 
     fun open(context: Context, number: String? = null) = to(context, number.orEmpty())
 
