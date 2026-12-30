@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.30.5
 package art.kquinn.kuebooks
 
 import android.graphics.Bitmap
@@ -7,11 +7,14 @@ import android.util.LruCache
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -26,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -55,6 +59,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -209,7 +214,7 @@ object ShelfPage {
     private val shows = listOf("All", "Reading", "Ebooks", "Kindle", "Audiobooks", "PDFs", "Comics", "Finished")
 
     @Composable
-    fun Show(onSettings: () -> Unit, onAdd: () -> Unit, onOpen: (String) -> Unit) {
+    fun Show(onSettings: () -> Unit, onAdd: () -> Unit, onFree: () -> Unit, onOpen: (String) -> Unit) {
         val look = K.look
         val context = LocalContext.current
         var show by rememberSaveable { mutableStateOf(shows.first()) }
@@ -245,6 +250,7 @@ object ShelfPage {
                     Words("Ebooks, PDFs and comics from this phone or your Google Drive.", 15, K.Soft, centre = true)
                     Spacer(Modifier.height(20.dp))
                     Button("Add books", main = true, icon = KueSettings.Icons.PLUS, onClick = onAdd)
+                    Button("Free books", icon = BookIcons.BOOK, onClick = onFree)
                 }
                 return@Column
             }
@@ -253,19 +259,23 @@ object ShelfPage {
                     val p = places[it.id]
                     p != null && p.at > 0 && !p.done
                 }
-            val all = Rules.order(books, places)
+            val all = ShelfWays.sorted(books, places, ShelfWays.sort)
+            val kept = ShelfWays.collections
+            // A collection that has since gone shows them all.
+            if (show.startsWith(COLLECTION) && show.removePrefix(COLLECTION) !in kept) show = shows.first()
             val list =
                 Rules.find(all, search).filter { b ->
                     val p = places[b.id]
                     when (show) {
                         "Reading" -> p != null && p.at > 0 && !p.done
-                        "Ebooks" -> b.kind == "epub" || b.kind == "txt" || b.kind == Amazon.Shop.KINDLE.kind
+                        "Ebooks" -> b.kind in OtherBooks.kinds || b.kind == "epub" || b.kind == Amazon.Shop.KINDLE.kind
                         "Kindle" -> b.kind == Amazon.Shop.KINDLE.kind
                         "Audiobooks" -> b.kind == Audiobooks.KIND || b.kind == Amazon.Shop.AUDIBLE.kind
                         "PDFs" -> b.kind == "pdf"
-                        "Comics" -> b.kind == "cbz"
+                        "Comics" -> b.kind == "cbz" || b.kind == "cbr"
                         "Finished" -> p?.done == true
-                        else -> true
+                        in shows -> true
+                        else -> b.id in kept[show.removePrefix(COLLECTION)].orEmpty()
                     }
                 }
             // A book opens here, with its cover coming near; an audiobook in KueSounds; one from Amazon in its own app.
@@ -281,6 +291,8 @@ object ShelfPage {
             }
             val kindle = books.any { it.kind == Amazon.Shop.KINDLE.kind }
             val audible = books.any { it.kind == Amazon.Shop.AUDIBLE.kind }
+            // Three covers across on a phone, more where there is more room.
+            val across = (LocalConfiguration.current.screenWidthDp / 124).coerceIn(2, 8)
             LazyColumn(Modifier.fillMaxSize()) {
                 if (reading != null && search.isEmpty())
                     item("carry") {
@@ -313,6 +325,7 @@ object ShelfPage {
                             }
                         }
                     }
+                item("time") { ReadingTime.Line(Shelf.places) }
                 item("tools") {
                     Column(Modifier.padding(horizontal = 16.dp)) {
                         Row(
@@ -337,6 +350,17 @@ object ShelfPage {
                                 (s != "Audiobooks" || listened.isNotEmpty() || audible) && (s != "Kindle" || kindle)
                             )
                                 KueSettings.SubChip(s, show == s, look) { show = s }
+                            for (name in kept.keys) KueSettings.SubChip(name, show == COLLECTION + name, look) {
+                                show = COLLECTION + name
+                            }
+                        }
+                        if (books.size > 1) ShelfWays.Line()
+                        if (show.startsWith(COLLECTION)) {
+                            val name = show.removePrefix(COLLECTION)
+                            Button("Remove the collection " + name, icon = KueSettings.Icons.BIN) {
+                                ShelfWays.drop(context, name)
+                                Shelf.told = "Its books are still on the shelf."
+                            }
                         }
                     }
                 }
@@ -349,17 +373,43 @@ object ShelfPage {
                             modifier = Modifier.padding(16.dp),
                         )
                     }
-                items(list, key = { it.id }) { b ->
-                    Box(glides()) {
-                        BookRow(
-                            b,
-                            places[b.id] ?: Place(),
-                            more == b.id,
-                            onOpen = { open(b, Motion.row(b.id)) },
-                            onMore = { more = if (more == b.id) "" else b.id },
-                        )
+                val onMore = { b: Book -> more = if (more == b.id) "" else b.id }
+                if (ShelfWays.grid)
+                    items(list.chunked(across), key = { "covers " + it.first().id }) { row ->
+                        Column(glides()) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
+                                for (b in row) BookCover(
+                                    b,
+                                    places[b.id] ?: Place(),
+                                    Modifier.weight(1f),
+                                    onOpen = { open(b, Motion.row(b.id)) },
+                                    onMore = { onMore(b) },
+                                )
+                                repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                            row.firstOrNull { it.id == more }
+                                ?.let {
+                                    More(it, places[it.id] ?: Place(), Modifier.padding(horizontal = 16.dp)) {
+                                        more = ""
+                                    }
+                                }
+                        }
                     }
-                }
+                else
+                    items(list, key = { it.id }) { b ->
+                        Column(glides()) {
+                            BookRow(
+                                b,
+                                places[b.id] ?: Place(),
+                                onOpen = { open(b, Motion.row(b.id)) },
+                                onMore = { onMore(b) },
+                            )
+                            if (more == b.id)
+                                More(b, places[b.id] ?: Place(), Modifier.padding(start = 72.dp, end = 12.dp)) {
+                                    more = ""
+                                }
+                        }
+                    }
                 item("end") { Spacer(Modifier.height(24.dp)) }
             }
         }
@@ -374,8 +424,10 @@ object ShelfPage {
             .drop(if (books == 0 && audiobooks > 0) 1 else 0)
             .joinToString(" · ")
 
+    /** A box to look for a book in, with [hint] in it until something is typed. */
     @Composable
-    private fun SearchField(value: String, onChange: (String) -> Unit) {
+    internal fun SearchField(value: String, hint: String = "Find a book", onChange: (String) -> Unit) {
+        KueUpdate.Typing(value)
         Row(
             Modifier.padding(top = 6.dp).field(K.look, KueSettings.FIELD_ROW),
             verticalAlignment = Alignment.CenterVertically,
@@ -383,7 +435,7 @@ object ShelfPage {
             KueSettings.Icon(KueSettings.Icons.SEARCH, 20.dp, K.Soft)
             Spacer(Modifier.width(10.dp))
             Box(Modifier.weight(1f)) {
-                if (value.isEmpty()) Words("Find a book", 15, K.Soft.copy(alpha = 0.6f))
+                if (value.isEmpty()) Words(hint, 15, K.Soft.copy(alpha = 0.6f))
                 BasicTextField(
                     value,
                     onChange,
@@ -391,7 +443,7 @@ object ShelfPage {
                     textStyle = TextStyle(color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins),
                     cursorBrush = SolidColor(K.Accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = hint },
                 )
             }
             if (value.isNotEmpty()) KueSettings.Clear(K.look) { onChange("") }
@@ -399,7 +451,7 @@ object ShelfPage {
     }
 
     @Composable
-    private fun BookRow(b: Book, p: Place, open: Boolean, onOpen: () -> Unit, onMore: () -> Unit) {
+    private fun BookRow(b: Book, p: Place, onOpen: () -> Unit, onMore: () -> Unit) {
         val listened = b.kind == Audiobooks.KIND
         val shop = Amazon.shopOf(b.kind)
         // Heard, not read: here or in Audible.
@@ -451,39 +503,113 @@ object ShelfPage {
                 }
                 IconButton(KueSettings.Icons.MORE, "More for " + b.title, onClick = onMore)
             }
-            // What else can be done with it, in place (no pop-up).
-            if (open)
-                FlowRow(
-                    Modifier.fillMaxWidth().padding(start = 72.dp, end = 12.dp, bottom = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
-                ) {
-                    if (!listened && (p.done || p.at > 0))
-                        Button(if (shop != null) "Mark as new" else "Start again") {
-                            Shelf.keep(b.id, Place(parts = p.parts))
-                            onMore()
-                        }
-                    if (!listened && !p.done)
-                        Button("Mark finished") {
-                            Shelf.keep(b.id, p.copy(done = true, at = System.currentTimeMillis()))
-                            onMore()
-                        }
-                    Button("Remove", icon = KueSettings.Icons.BIN) {
-                        if (listened) Audiobooks.remove(b.id) else Shelf.remove(b.id)
-                        val still =
-                            if (listened) "It's still in KueSounds."
-                            else if (shop != null) "It's still in " + shop.title + "."
-                            else if (b.account.isNotEmpty()) "It's still in your Drive." else ""
-                        Shelf.told = b.title + " taken off. " + still
-                    }
-                }
         }
     }
+
+    /** A book as its cover, its name under it. Held, what else can be done with it is shown. */
+    @OptIn(ExperimentalFoundationApi::class)
+    @Composable
+    private fun BookCover(b: Book, p: Place, modifier: Modifier, onOpen: () -> Unit, onMore: () -> Unit) {
+        val heard = b.kind == Audiobooks.KIND || Amazon.shopOf(b.kind)?.listened == true
+        BoxWithConstraints(
+            modifier
+                .clip(RoundedCornerShape(12.dp))
+                .combinedClickable(
+                    onClickLabel = if (heard) "Listen" else "Read",
+                    onLongClickLabel = "More",
+                    onLongClick = onMore,
+                    onClick = onOpen,
+                )
+                .padding(6.dp)
+        ) {
+            val wide = maxWidth
+            Column {
+                Box {
+                    Box(with(Motion) { Modifier.standing(row(b.id)) }) { Cover(b, wide) }
+                    if (heard)
+                        Box(
+                            Modifier.align(Alignment.BottomEnd)
+                                .padding(6.dp)
+                                .clip(CircleShape)
+                                .background(K.Page)
+                                .padding(6.dp)
+                        ) {
+                            KueSettings.Icon(BookIcons.HEADPHONES, 14.dp, K.Accent)
+                        }
+                }
+                // As tall under every cover, so that those in a row stay in line.
+                Column(Modifier.height(NAMED).padding(top = 4.dp)) {
+                    if (p.at > 0 && !p.done && Amazon.shopOf(b.kind) == null)
+                        ReaderUi.Progress(Rules.progress(b.kind, p), Modifier.padding(vertical = 2.dp))
+                    Text(
+                        b.title,
+                        color = K.Ink,
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                        fontFamily = K.Poppins,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        if (p.done) "Finished" else b.author,
+                        color = K.Soft,
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                        fontFamily = K.Poppins,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+
+    /** What else can be done with a book, in its place (no pop-up). */
+    @Composable
+    private fun More(b: Book, p: Place, modifier: Modifier, onDone: () -> Unit) {
+        val listened = b.kind == Audiobooks.KIND
+        val shop = Amazon.shopOf(b.kind)
+        var gather by remember(b.id) { mutableStateOf(false) }
+        Column(modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+            // Under its cover it isn't plain which of them is meant.
+            if (ShelfWays.grid) Words(b.title, 13, K.Soft)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                if (!listened && (p.done || p.at > 0))
+                    Button(if (shop != null) "Mark as new" else "Start again") {
+                        Shelf.keep(b.id, Place(parts = p.parts))
+                        onDone()
+                    }
+                if (!listened && !p.done)
+                    Button("Mark finished") {
+                        Shelf.keep(b.id, p.copy(done = true, at = System.currentTimeMillis()))
+                        onDone()
+                    }
+                Button("Collections", icon = BookIcons.FOLDER) { gather = !gather }
+                Button("Remove", icon = KueSettings.Icons.BIN) {
+                    if (listened) Audiobooks.remove(b.id) else Shelf.remove(b.id)
+                    val still =
+                        if (listened) "It's still in KueSounds."
+                        else if (shop != null) "It's still in " + shop.title + "."
+                        else if (b.account.isNotEmpty()) "It's still in your Drive." else ""
+                    Shelf.told = b.title + " taken off. " + still
+                }
+            }
+            if (gather) ShelfWays.Collections(b.id)
+        }
+    }
+
+    /** Goes before a collection's name where the shelf's own parts are told apart by theirs. */
+    private const val COLLECTION = "collection:"
+
+    /** The room for a book's name under its cover. */
+    private val NAMED = 58.dp
 }
 
 /** Where books come from: this phone (files or whole folders) and Google accounts. */
 object AddPage {
     @Composable
-    fun Show(onBack: () -> Unit, onOpened: (String) -> Unit) {
+    fun Show(onBack: () -> Unit, onFree: () -> Unit, onOpened: (String) -> Unit) {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val look = K.look
@@ -590,6 +716,19 @@ object AddPage {
                             "application/pdf",
                             "application/vnd.comicbook+zip",
                             "application/x-cbz",
+                            "application/vnd.comicbook-rar",
+                            "application/x-cbr",
+                            "application/x-cb7",
+                            "application/rar",
+                            "application/vnd.rar",
+                            "application/x-rar-compressed",
+                            "application/x-mobipocket-ebook",
+                            "application/vnd.amazon.ebook",
+                            "application/vnd.amazon.mobi8-ebook",
+                            "application/x-fictionbook+xml",
+                            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            "text/html",
+                            "text/markdown",
                             "application/zip",
                             "text/plain",
                             "application/octet-stream",
@@ -615,6 +754,10 @@ object AddPage {
                     13,
                     K.Soft,
                 )
+
+                KueSettings.GroupLabel("Free books", look, Modifier.padding(top = 14.dp))
+                Button("Find free books", icon = BookIcons.BOOK, onClick = onFree)
+                Words("Classics out of copyright, from Project Gutenberg.", 13, K.Soft)
 
                 KueSettings.GroupLabel("Google Drive", look, Modifier.padding(top = 14.dp))
                 for (a in Google.accounts()) Row(

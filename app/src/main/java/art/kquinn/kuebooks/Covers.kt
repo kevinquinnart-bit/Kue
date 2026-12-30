@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.30.3
 package art.kquinn.kuebooks
 
 import android.content.Context
@@ -154,6 +154,8 @@ object Covers {
         val picture =
             when (b.kind) {
                 "epub" -> ebook(b)
+                "mobi",
+                "fb2" -> withContext(Dispatchers.IO) { within(b) } ?: beside(b) ?: byName(b.title, b.author, "")
                 "cbz" -> peek(b)?.use { z -> firstPicture(z.zip)?.let(::decoded) }
                 "pdf" -> beside(b) ?: firstPage(b)
                 Amazon.Shop.KINDLE.kind,
@@ -163,6 +165,15 @@ object Covers {
         if (picture != null) withContext(Dispatchers.IO) { Shelf.keepCover(b.id, picture) }
         else prefs().edit().putLong(b.id, System.currentTimeMillis()).apply()
     }
+
+    /** The cover inside a book that has to be read whole for it, so only once it is on the phone. */
+    private fun within(b: Book): Bitmap? = runCatching {
+        val file = Shelf.fileOnPhone(b) ?: return null
+        val made = OtherBooks.make(b.kind, file) ?: return null
+        if (!b.named) names[b.id] = made.title to made.author
+        made.cover?.let { made.files[it] }?.let(::decoded)
+    }
+        .getOrNull()
 
     private suspend fun ebook(b: Book): Bitmap? {
         var title = b.title

@@ -1,4 +1,4 @@
-// v2026.12.30.3
+// v2026.12.30.4
 package art.kquinn.kuebooks
 
 import android.app.Activity
@@ -106,7 +106,7 @@ object ReaderUi {
                         centre = true,
                     )
                 }
-            b.kind == "pdf" || b.kind == "cbz" -> PictureReader.Show(b, f, back)
+            Rules.isPictures(b.kind) -> PictureReader.Show(b, f, back)
             else -> TextReader.Show(b, f, here, back)
         }
     }

@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.30.5
 package art.kquinn.kuebooks
 
 import android.annotation.SuppressLint
@@ -78,6 +78,9 @@ class ChapterView(context: Context, private val onLink: (Uri) -> Boolean) {
     /** Touched at a spot, each way 0 to 1, on the highlight called [light] or on none. */
     var onTapped: (x: Float, y: Float, light: String) -> Unit = { _, _, _ -> }
 
+    /** A finger was held on a picture in the words: its address. */
+    var onPicture: (Uri) -> Unit = {}
+
     /** The mark of a note was touched: its address in the book. */
     var onNote: (Uri) -> Unit = {}
 
@@ -119,6 +122,14 @@ class ChapterView(context: Context, private val onLink: (Uri) -> Boolean) {
                     }
 
                     @JavascriptInterface
+                    fun picture(address: String) {
+                        post {
+                            picks = false
+                            onPicture(Uri.parse(address))
+                        }
+                    }
+
+                    @JavascriptInterface
                     fun note(address: String) {
                         post { onNote(Uri.parse(address)) }
                     }
@@ -143,6 +154,9 @@ class ChapterView(context: Context, private val onLink: (Uri) -> Boolean) {
 
     /** A web page whose words can be picked out without the phone's own menu over them: the reader has its own. */
     private class Quiet(context: Context) : WebView(context) {
+        /** Nothing is picked out at all, as while a picture lies over the page. */
+        var deaf = false
+
         private fun quiet(own: ActionMode.Callback?) =
             object : ActionMode.Callback2() {
                 override fun onCreateActionMode(mode: ActionMode, menu: Menu) =
@@ -162,10 +176,10 @@ class ChapterView(context: Context, private val onLink: (Uri) -> Boolean) {
             }
 
         override fun startActionMode(callback: ActionMode.Callback?): ActionMode? =
-            super.startActionMode(quiet(callback))
+            if (deaf) null else super.startActionMode(quiet(callback))
 
         override fun startActionMode(callback: ActionMode.Callback?, type: Int): ActionMode? =
-            super.startActionMode(quiet(callback), type)
+            if (deaf) null else super.startActionMode(quiet(callback), type)
     }
 
     private fun told(json: String): Chosen? {
@@ -179,6 +193,13 @@ class ChapterView(context: Context, private val onLink: (Uri) -> Boolean) {
             o.get("bottom").asFloat,
         )
     }
+
+    /** Whether words can be picked out by a finger. */
+    var picks: Boolean
+        get() = !(view as Quiet).deaf
+        set(on) {
+            (view as Quiet).deaf = !on
+        }
 
     /** Waits until it has a size to lay anything out in. */
     suspend fun sized(): Pair<Int, Int> = size.first { it.first > 0 && it.second > 0 }
@@ -317,6 +338,9 @@ class TextPages(
     /** Touched at a spot that is no link: on the highlight called [light], or on none. */
     var onTapped: (x: Float, y: Float, light: String) -> Unit = { _, _, _ -> }
 
+    /** A finger was held on a picture in the words. */
+    var onPicture: (Uri) -> Unit = {}
+
     /** The mark of a note was touched. */
     var onNote: (Uri) -> Unit = {}
 
@@ -372,6 +396,7 @@ class TextPages(
         live.onChosen = { chosen = it }
         live.onTapped = { x, y, light -> onTapped(x, y, light) }
         live.onNote = { onNote(it) }
+        live.onPicture = { onPicture(it) }
         press.view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         scope.launch {
             var first = true

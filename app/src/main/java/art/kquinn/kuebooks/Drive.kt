@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.30.2
 package art.kquinn.kuebooks
 
 import com.google.gson.JsonParser
@@ -115,7 +115,8 @@ object Drive {
 
     private const val QUERY =
         "trashed = false and (mimeType = '$FOLDER' or name contains '.epub' or name contains '.pdf' or " +
-            "name contains '.cbz' or name contains '.txt' or mimeType = 'application/epub+zip' or mimeType = 'application/pdf')"
+            "name contains '.cbz' or name contains '.cbr' or name contains '.cb7' or name contains '.mobi' or " +
+            "name contains '.azw' or name contains '.azw3' or name contains '.fb2' or name contains '.txt' or mimeType = 'application/epub+zip' or mimeType = 'application/pdf')"
 
     /**
      * Every book in [account]'s Drive; with [only], without papers and the text files that only tell of a book. Off the

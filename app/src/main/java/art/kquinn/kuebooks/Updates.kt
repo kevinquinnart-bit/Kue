@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.30
 package art.kquinn.kuebooks
 
 import android.Manifest
@@ -355,6 +355,7 @@ object Updates {
         when {
             Voice.speaking && !Voice.paused -> "it is reading aloud"
             Shelf.doing.isNotEmpty() -> "it is looking for books"
+            FreeBooks.coming.isNotEmpty() -> "a book is on its way"
             else -> null
         }
 

@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.30.3
 package art.kquinn.kuebooks
 
 import android.content.Context
@@ -197,6 +197,11 @@ object Pace {
             minutes % 60 == 0 -> "${minutes / 60} h"
             else -> "${minutes / 60} h ${minutes % 60} min"
         }
+
+    /** Minutes to be read each day; 0 for none set. */
+    fun goal(c: Context): Int = prefs(c).getInt("goal", 0)
+
+    fun aim(c: Context, minutes: Int) = prefs(c).edit().putInt("goal", minutes).apply()
 
     /** Adds [ms] to what was read on [day], counted in days. */
     fun spent(c: Context, ms: Long, day: Long) {

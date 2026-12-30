@@ -53,6 +53,12 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Before Android 16 Back comes as a key. The page of a book, touched last, would take the first one only to let
+        // go of the focus, and nothing would be seen to happen.
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) onBackPressedDispatcher.onBackPressed()
+            return true
+        }
         val volume = event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
         val turn = if (volume) Ui.onVolume else Ui.onKeys
         val by =

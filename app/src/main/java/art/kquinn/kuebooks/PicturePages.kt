@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.30.3
 package art.kquinn.kuebooks
 
 import android.graphics.Bitmap
@@ -26,15 +26,25 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** A PDF, through Android's own page drawer, or a comic, its pictures straight from its zip. */
-class PictureBook(kind: String, file: File) {
+/**
+ * A PDF, through Android's own page drawer, or a comic: its pictures straight from its zip, or taken out of what else
+ * it is packed in, into [cache].
+ */
+class PictureBook(kind: String, file: File, cache: File) {
     private val lock = Mutex()
     private val pdf =
         if (kind != "pdf") null
         else
             runCatching { PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)) }
                 .getOrNull()
-    private val zip = if (kind != "cbz") null else runCatching { ZipFile(file) }.getOrNull()
+    private val zip = if (kind != "cbz" && kind != "cbr") null else runCatching { ZipFile(file) }.getOrNull()
+    private val taken =
+        // Many a comic named as a RAR is a zip.
+        if (kind == "pdf" || zip != null) emptyList()
+        else
+            runCatching { Packed.pictures(file, cache) }
+                .onFailure { Report.note("a comic couldn't be unpacked: $it") }
+                .getOrDefault(emptyList())
     private val pictures =
         zip?.entries()
             ?.toList()
@@ -43,7 +53,7 @@ class PictureBook(kind: String, file: File) {
             .orEmpty()
 
     val count: Int
-        get() = pdf?.pageCount ?: pictures.size
+        get() = pdf?.pageCount ?: if (zip != null) pictures.size else taken.size
 
     /** Page [i], [wide] dots across, or as much less as keeps it to [tall]. */
     suspend fun page(i: Int, wide: Int, tall: Int = Int.MAX_VALUE): Bitmap? =
@@ -104,12 +114,12 @@ class PictureBook(kind: String, file: File) {
         }
 
     private fun picture(i: Int, wide: Int): Bitmap? {
-        val e = pictures[i]
+        fun read() = zip?.getInputStream(pictures[i]) ?: taken[i].inputStream()
         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        zip!!.getInputStream(e).use { BitmapFactory.decodeStream(it, null, size) }
+        read().use { BitmapFactory.decodeStream(it, null, size) }
         var sample = 1
         while (size.outWidth / (sample * 2) >= wide) sample *= 2
-        return zip.getInputStream(e).use {
+        return read().use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         }
     }

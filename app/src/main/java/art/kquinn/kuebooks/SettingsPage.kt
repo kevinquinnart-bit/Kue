@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.30.4
 package art.kquinn.kuebooks
 
 import android.Manifest
@@ -61,6 +61,7 @@ object SettingsPage {
             KueSettings.Place("help", "Help and about", "Version and updates", "Check for updates"),
             KueSettings.Place("help", "Help and about", "Version and updates", "Update by itself"),
             KueSettings.Place("help", "Help and about", "Problem report", "Copy problem report"),
+            KueSettings.Place("help", "Help and about", "Made with", "Licences"),
         )
 
     @Composable
@@ -293,13 +294,14 @@ object SettingsPage {
                 KueSettings.Group(
                     KueSettings.Icons.PRIVACY,
                     "Privacy and storage",
-                    if (Shelf.lookUp) "Only names of ebooks with no cover" else "Nothing leaves this phone",
+                    if (Shelf.lookUp) "Names of ebooks with no cover, and what you look up"
+                    else "Only what you look up",
                     open == "privacy",
                     look,
                     { toggle("privacy") },
                 ) {
                     KueSettings.Note(
-                        "There is no KueBooks server. Books come straight from your Drive to this phone, and KueBooks checks for a newer KueBooks. The title and author of an ebook with no cover inside go to Open Library, to find one: a switch in KueBooks, Covers. A book shared from Kindle or Audible has its link followed at Amazon, to open it there. Words you pick out go to Wiktionary for Meaning and to Google for Translate, only when you ask. A reading voice marked \"needs the internet\" is sent the words it reads; the others work on the phone. What you read, highlight and write stays on this phone.",
+                        "There is no KueBooks server. Books come straight from your Drive to this phone, and KueBooks checks for a newer KueBooks. The title and author of an ebook with no cover inside go to Open Library, to find one: a switch in KueBooks, Covers. A book shared from Kindle or Audible has its link followed at Amazon, to open it there. Free books come straight from Project Gutenberg. Words you pick out go to Wiktionary for Meaning and to Google for Translate, only when you ask. A reading voice marked \"needs the internet\" is sent the words it reads; the others work on the phone. Scanned pages are read on the phone by a part of Google Play, which may tell Google how well it worked, never what the page says. What you read, highlight and write stays on this phone.",
                         look,
                     )
                     Button("Device permissions") { KueSettings.openPermissions(context) }
@@ -357,6 +359,17 @@ object SettingsPage {
                             clip?.setPrimaryClip(ClipData.newPlainText("KueBooks report", Report.text()))
                             Shelf.told = "Report copied. Paste it where you want to send it."
                         }
+                    }
+                    KueSettings.Section(
+                        "Made with",
+                        sectionOpen("help|Made with"),
+                        look,
+                        { flip("help|Made with") },
+                    ) {
+                        KueSettings.Note(
+                            "Letters: Poppins, Literata, Atkinson Hyperlegible, Lexend and OpenDyslexic, under the SIL Open Font Licence. Comics packed as RAR, 7z or tar: libarchive, under the BSD licence. The rest of what it stands on: AndroidX, Kotlin, OkHttp and Gson, under the Apache Licence 2.0. Meanings: Wiktionary, CC BY-SA. Free books: Project Gutenberg. Covers: Open Library.",
+                            look,
+                        )
                     }
                 }
             }

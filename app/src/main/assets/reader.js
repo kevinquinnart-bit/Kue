@@ -560,23 +560,39 @@
         }, 120);
     });
 
-    // A finger held between words picks out the word nearest to it, where the phone by itself would pick none.
+    // The address of a picture that was touched; empty for anything else, and for a small one within a line of words.
+    function pictureIn(i) {
+        if (way === DRAWN || !i.getBoundingClientRect || i.getBoundingClientRect().height < 60) return '';
+        if (i.tagName === 'image' && i.href) return new URL(i.href.baseVal, document.baseURI).href;
+        return i.tagName === 'IMG' && i.naturalWidth > 120 ? i.currentSrc || i.src : '';
+    }
+
+    // A finger held on a picture opens it large. Held between words it picks out the word nearest to it, where the phone
+    // by itself would pick none.
     var held = 0;
     var from = null;
+    var opened = false;
     document.addEventListener(
         'touchstart',
         function (e) {
             clearTimeout(held);
             if (e.touches.length !== 1) return;
             from = e.touches[0];
+            opened = false;
+            var picture = pictureIn(e.target);
             held = setTimeout(function () {
+                if (picture) {
+                    opened = true;
+                    KueBook.picture(picture);
+                    return;
+                }
                 var s = window.getSelection();
                 if (!s || !s.isCollapsed) return;
                 var w = wordNear(from.clientX, from.clientY);
                 if (!w) return;
                 s.removeAllRanges();
                 s.addRange(w);
-            }, 750);
+            }, picture ? 420 : 750);
         },
         { passive: true }
     );
@@ -588,6 +604,10 @@
         },
         { passive: true }
     );
+    // A picture that was opened isn't picked out as well.
+    document.addEventListener('contextmenu', function (e) {
+        if (opened) e.preventDefault();
+    });
     ['touchend', 'touchcancel'].forEach(function (n) {
         document.addEventListener(n, function () {
             clearTimeout(held);

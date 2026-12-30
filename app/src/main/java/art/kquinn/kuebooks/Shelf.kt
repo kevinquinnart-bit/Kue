@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.30.5
 package art.kquinn.kuebooks
 
 import android.content.Context
@@ -72,20 +72,48 @@ data class Mark(
 object Rules {
     /** The kinds KueBooks reads, by file ending. */
     fun kindOf(name: String): String? =
-        when (name.substringAfterLast('.', "").lowercase()) {
-            "epub" -> "epub"
-            "pdf" -> "pdf"
+        when (name.lowercase().removeSuffix(".zip").substringAfterLast('.', "")) {
+            "epub" -> "epub".takeIf { !name.endsWith(".zip", true) }
+            "pdf" -> "pdf".takeIf { !name.endsWith(".zip", true) }
             "cbz" -> "cbz"
-            "txt" -> "txt"
+            "cbr",
+            "cb7",
+            "cbt" -> "cbr"
+            "mobi",
+            "azw",
+            "azw3",
+            "prc",
+            "kf8" -> "mobi".takeIf { !name.endsWith(".zip", true) }
+            "fb2",
+            "fbz" -> "fb2"
+            "docx" -> "docx".takeIf { !name.endsWith(".zip", true) }
+            "htm",
+            "html",
+            "xhtml" -> "html".takeIf { !name.endsWith(".zip", true) }
+            "txt",
+            "md" -> "txt".takeIf { !name.endsWith(".zip", true) }
             else -> null
         }
+
+    /** The kinds drawn a page at a time as pictures. */
+    fun isPictures(kind: String): Boolean = kind == "pdf" || kind == "cbz" || kind == "cbr"
+
+    /**
+     * The kinds that are as often papers or pages from the web as books: only those put on by hand are on the shelf.
+     */
+    fun byHandOnly(kind: String?): Boolean = kind == "docx" || kind == "html"
 
     fun kindWords(kind: String) =
         when (kind) {
             "epub",
+            "mobi",
+            "fb2",
             Amazon.Shop.KINDLE.kind -> "Ebook"
             "pdf" -> "PDF"
-            "cbz" -> "Comic"
+            "cbz",
+            "cbr" -> "Comic"
+            "docx" -> "Word"
+            "html" -> "Web page"
             "txt" -> "Text"
             Audiobooks.KIND,
             Amazon.Shop.AUDIBLE.kind -> "Audiobook"
@@ -134,8 +162,13 @@ object Rules {
         kind: String? = kindOf(name),
     ): Boolean =
         when (kind) {
-            null -> false
+            null,
+            "docx",
+            "html" -> false
             "epub",
+            "mobi",
+            "fb2",
+            "cbr",
             "cbz" -> true
             else ->
                 !isPaper(name, folders) &&
@@ -207,7 +240,7 @@ object Rules {
         if (p.done) return 1f
         if (p.far > 0) return p.far.coerceAtMost(1f)
         if (p.parts <= 0) return 0f
-        return if (kind == "pdf" || kind == "cbz") ((p.part + 1f) / p.parts).coerceIn(0f, 1f)
+        return if (isPictures(kind)) ((p.part + 1f) / p.parts).coerceIn(0f, 1f)
         else ((p.part + p.frac) / p.parts).coerceIn(0f, 1f)
     }
 
@@ -297,7 +330,9 @@ object Rules {
         if (main(title).isEmpty() || main(title) != main(found)) return false
         val known = bare(author).split(' ').filter { it.length > 2 }
         val names = by.flatMap { bare(it).split(' ') }
-        return known.isEmpty() || known.any { it in names }
+        // With no author to go by, a short title may be any of several books.
+        if (known.isEmpty()) return main(title).split(' ').size > 2
+        return known.any { it in names }
     }
 
     /** Whether two books go by the same name; one with no author given may be anyone's. */
@@ -379,6 +414,7 @@ object Shelf {
         Audiobooks.init(app)
         ReadLook.init(app)
         Voice.init(app)
+        ShelfWays.init(context)
         runCatching {
             val list: List<Book>? = gson.fromJson(p.getString("books", null), object : TypeToken<List<Book>>() {}.type)
             books.addAll(list.orEmpty().filter { it.id.isNotEmpty() })
@@ -499,6 +535,14 @@ object Shelf {
     /**
      * Takes a book off the shelf. A book from a Drive or a folder is not found again; nothing in the Drive is touched.
      */
+    /** Puts a book that is already on the phone on the shelf. */
+    fun addOwn(b: Book) {
+        prefs().edit().putStringSet("hidden", hidden() - b.id).apply()
+        books.removeAll { it.id == b.id }
+        books.add(b)
+        saveBooks()
+    }
+
     fun remove(id: String) {
         val b = get(id) ?: return
         books.remove(b)
@@ -612,6 +656,7 @@ object Shelf {
                     !onlyBooks || book.id in wanted -> out += book
                     Rules.isAbout(name, size, names, sound) -> continue
                     Rules.isBook(name, above.asReversed(), forBooks = true, beside = names) -> out += book
+                    Rules.byHandOnly(kind) -> continue
                     else -> left += book
                 }
             }
@@ -652,7 +697,12 @@ object Shelf {
                             when {
                                 "epub" in t -> "epub"
                                 "pdf" in t -> "pdf"
+                                "cbr" in t || "comicbook-rar" in t -> "cbr"
                                 "cbz" in t || "comicbook" in t -> "cbz"
+                                "mobipocket" in t || "amazon.ebook" in t || "amazon.mobi" in t -> "mobi"
+                                "fictionbook" in t || "x-fb2" in t -> "fb2"
+                                "wordprocessingml" in t -> "docx"
+                                t == "text/html" || t == "application/xhtml+xml" -> "html"
                                 t == "text/plain" -> "txt"
                                 else -> null
                             }
@@ -693,7 +743,7 @@ object Shelf {
     // Files
 
     /** Books copied onto the phone to keep (picked one by one). */
-    private fun own(): File = File(app.filesDir, "mine").apply { mkdirs() }
+    fun own(): File = File(app.filesDir, "mine").apply { mkdirs() }
 
     /** Drive books, downloaded the first time they are opened. */
     private fun downloads(): File = File(app.filesDir, "drive").apply { mkdirs() }

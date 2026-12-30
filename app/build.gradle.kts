@@ -86,6 +86,8 @@ android {
     }
 
     packaging {
+        // Kept small in the download; unpacked when the app is put on.
+        jniLibs { useLegacyPackaging = true }
         resources {
             excludes +=
                 setOf(
@@ -117,6 +119,8 @@ dependencies {
     // Reads the words on a scanned page, on the phone. Its reader comes with Play services, not in the download.
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
+    // Opens comics packed as RAR, 7z or tar.
+    implementation("me.zhanghai.android.libarchive:library:1.1.6")
     testImplementation("junit:junit:4.13.2")
 }
 

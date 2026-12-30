@@ -1,4 +1,4 @@
-// v2026.12.30.4
+// v2026.12.30.5
 package art.kquinn.kuebooks
 
 import android.graphics.Bitmap
@@ -110,11 +110,29 @@ internal object PictureReader {
     @Composable
     fun Show(b: Book, file: File, back: () -> Unit) {
         val ctx = LocalContext.current
+        // A comic that has to be unpacked first takes a moment.
+        val book by
+            produceState<PictureBook?>(null, file) {
+                val opened = withContext(Dispatchers.IO) { PictureBook(b.kind, file, ctx.cacheDir) }
+                value = opened
+                awaitDispose { CoroutineScope(Dispatchers.IO).launch { opened.close() } }
+            }
+        val opened = book
+        if (opened == null)
+            Column(Modifier.fillMaxSize().background(K.Page)) {
+                Title(b.title, back, form = true)
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Waiting() }
+            }
+        else Pages(b, opened, back)
+    }
+
+    @Composable
+    private fun Pages(b: Book, book: PictureBook, back: () -> Unit) {
+        val ctx = LocalContext.current
         val density = LocalDensity.current
         val widthPx = with(density) { LocalConfiguration.current.screenWidthDp.dp.roundToPx() }
         val scope = rememberCoroutineScope()
-        val book = remember(file) { PictureBook(b.kind, file) }
-        DisposableEffect(book) { onDispose { CoroutineScope(Dispatchers.IO).launch { book.close() } } }
+
         val count = book.count
         if (count == 0) {
             ReaderUi.Message("This file couldn't be opened.", back)

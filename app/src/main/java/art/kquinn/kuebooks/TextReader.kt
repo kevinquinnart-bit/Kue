@@ -1,11 +1,10 @@
-// v2026.12.30.4
+// v2026.12.30.11
 package art.kquinn.kuebooks
 
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
-import android.text.TextUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -78,33 +77,42 @@ internal object TextReader {
         data class Note(val light: Light) : Open
 
         data class Footnote(val words: String, val at: Uri) : Open
+
+        data class Picture(val at: File) : Open
     }
 
     @Composable
     fun Show(b: Book, file: File, here: Boolean, back: () -> Unit) {
         val ctx = LocalContext.current
         var epub by remember(b.id) { mutableStateOf<Epub?>(null) }
-        var bad by remember(b.id) { mutableStateOf(false) }
+        var bad by remember(b.id) { mutableStateOf("") }
         LaunchedEffect(b.id) {
-            epub =
-                withContext(Dispatchers.IO) {
-                    if (b.kind == "txt") textBook(b, file, ctx.cacheDir) else Epub.open(b.id, file, ctx.cacheDir)
+            val e =
+                try {
+                    withContext(Dispatchers.IO) {
+                        if (b.kind in OtherBooks.kinds) OtherBooks.open(b, file, ctx.cacheDir)
+                        else Epub.open(b.id, file, ctx.cacheDir)
+                    }
+                } catch (_: Locked) {
+                    bad = "This book is locked by the shop it came from, so only that shop's own app can open it."
+                    return@LaunchedEffect
                 }
-            val e = epub
+            epub = e
             if (e == null) {
-                bad = true
+                bad = "This file isn't a book KueBooks can read."
                 return@LaunchedEffect
             }
             Shelf.keep(b.id, Shelf.place(b.id).copy(parts = e.chapters.size))
             // The title, author and cover from inside the book, the first time it is opened.
             if (!b.named) Shelf.name(mapOf(b.id to (e.title to e.author)))
             val cover = e.cover
-            if (cover != null && !Shelf.coverFile(b.id).exists())
+            // The book's own cover comes before one found by its name.
+            if (cover != null && (!Shelf.coverFile(b.id).exists() || (!b.named && b.kind in OtherBooks.kinds)))
                 withContext(Dispatchers.IO) { Shelf.keepCover(b.id, cover) }
         }
         val e = epub
-        if (bad) {
-            ReaderUi.Message("This file isn't a book KueBooks can read.", back)
+        if (bad.isNotEmpty()) {
+            ReaderUi.Message(bad, back)
             return
         }
         if (e == null || !here) {
@@ -288,6 +296,16 @@ internal object TextReader {
                     else -> bars = !bars
                 }
             }
+
+            pages.onPicture = { at ->
+                val file = File(at.path.orEmpty())
+                if (!file.exists() || open != Open.Nothing) pages.live.picks = true
+                else {
+                    // Held, it may have been picked out as well.
+                    pages.unpick()
+                    open = Open.Picture(file)
+                }
+            }
             pages.onNote = { at ->
                 scope.launch {
                     val words =
@@ -302,6 +320,7 @@ internal object TextReader {
         LaunchedEffect(pages) { snapshotFlow { pages.turner.busy }.collect { if (it && !Voice.speaking) bars = false } }
         ReaderUi.Comforts(came, open != Open.Nothing, bars, paper) { pages.turn(it) }
 
+        LaunchedEffect(open is Open.Picture) { pages.live.picks = open !is Open.Picture }
         LaunchedEffect(open is Open.Find || open is Open.Note) { pages.typing = open is Open.Find || open is Open.Note }
 
         /** Goes elsewhere in the book, with a way back. */
@@ -534,6 +553,7 @@ internal object TextReader {
                         },
                         close,
                     )
+                is Open.Picture -> PicturePanel(o.at, close)
                 is Open.Footnote ->
                     FootnotePanel(
                         o.words,
@@ -564,26 +584,4 @@ internal object TextReader {
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         return true
     }
-
-    /** A text book as a book of parts: its paragraphs in plain web pages. */
-    private fun textBook(b: Book, file: File, cache: File): Epub? = runCatching {
-        val dir = File(cache, "txt/" + b.id.replace(Regex("[^A-Za-z0-9_-]"), "_")).apply { mkdirs() }
-        val raw = file.readBytes().toString(Charsets.UTF_8)
-        val paras = raw.replace("\r", "").split(Regex("\n\\s*\n")).filter { it.isNotBlank() }
-        // Long books in parts of about 60 paragraphs, so a page loads quickly.
-        val parts =
-            paras.chunked(60).mapIndexed { i, chunk ->
-                val f = File(dir, "part$i.html")
-                f.writeText(
-                    "<html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'></head><body>" +
-                        chunk.joinToString("") {
-                            "<p>" + TextUtils.htmlEncode(it.trim()).replace("\n", "<br>") + "</p>"
-                        } +
-                        "</body></html>"
-                )
-                f
-            }
-        if (parts.isEmpty()) null else Epub(dir, b.title, b.author, parts, emptyList(), null)
-    }
-        .getOrNull()
 }

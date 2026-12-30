@@ -210,4 +210,27 @@ class RulesTest {
             Drive.sorted(all, "readerbooks@example.com", true, emptyList(), setOf("g:l2")).books.map { it.id } - "g:a1",
         )
     }
+
+    @Test
+    fun kindsByTheirEndings() {
+        val kinds =
+            mapOf(
+                "a.epub" to "epub",
+                "a.AZW3" to "mobi",
+                "a.mobi" to "mobi",
+                "a.fb2.zip" to "fb2",
+                "a.fbz" to "fb2",
+                "a.cbr" to "cbr",
+                "a.cb7" to "cbr",
+                "a.docx" to "docx",
+                "a.html" to "html",
+                "a.md" to "txt",
+                "a.pdf.zip" to null,
+                "a.zip" to null,
+                "a.doc" to null,
+            )
+        assertEquals(kinds, kinds.mapValues { Rules.kindOf(it.key) })
+        assertTrue(Rules.isBook("Emma.azw3", listOf("Downloads")) && Rules.isBook("Tank.cbr", emptyList()))
+        assertFalse("Word files and web pages are put on by hand", Rules.isBook("Letter.docx", listOf("Books")))
+    }
 }

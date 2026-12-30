@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.30.3
 package art.kquinn.kuebooks
 
 import android.Manifest
@@ -326,6 +326,8 @@ sealed class Screen {
 
     data object Add : Screen()
 
+    data object Free : Screen()
+
     data class Read(val id: String) : Screen()
 }
 
@@ -413,9 +415,16 @@ object Ui {
                                     ShelfPage.Show(
                                         onSettings = { screen = Screen.Settings },
                                         onAdd = { screen = Screen.Add },
+                                        onFree = { screen = Screen.Free },
                                         onOpen = { screen = Screen.Read(it) },
                                     )
-                                Screen.Add -> AddPage.Show(onBack = home, onOpened = { screen = Screen.Read(it) })
+                                Screen.Add ->
+                                    AddPage.Show(
+                                        onBack = home,
+                                        onFree = { screen = Screen.Free },
+                                        onOpened = { screen = Screen.Read(it) },
+                                    )
+                                Screen.Free -> FreeBooks.Show(onBack = home, onOpen = { screen = Screen.Read(it) })
                                 is Screen.Read -> ReaderUi.Reader(s.id, back = home)
                                 Screen.Settings -> SettingsPage.Show(onBack = home, onAdd = { screen = Screen.Add })
                             }
