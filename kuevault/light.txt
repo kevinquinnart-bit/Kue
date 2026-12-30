@@ -6,13 +6,18 @@
 * KueVault, Make films smaller first
   KueVault
   Make films smaller first
-  Make films smaller first
-  KueVault Shrink, on your Windows PC, makes films about half the size before they go in, looking the same and still playi
-* Copy the PC download link
-  Copy the PC download link
 * Look and feel, Text size 3 of 5
   Look and feel
   Text size 3 of 5
+* Theme, Theme, Same as the phone
+  Theme
+  Same as the phone
+  Text size
+  Aa
+  Aa
+  Stronger contrast, Stronger contrast, Fainter words made stronger.
+  Stronger contrast
+  Fainter words made stronger.
 * Notifications, Warranty reminders: on
   Notifications
   Warranty reminders: on
