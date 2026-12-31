@@ -1,4 +1,4 @@
-// v2026.12.30.3
+// v2026.12.31.3
 package art.kquinn.kuebooks
 
 import android.Manifest
@@ -328,6 +328,12 @@ sealed class Screen {
 
     data object Free : Screen()
 
+    /** Libraries added by their address. */
+    data object Libraries : Screen()
+
+    /** The words looked up, to go over. */
+    data object Words : Screen()
+
     data class Read(val id: String) : Screen()
 }
 
@@ -417,12 +423,19 @@ object Ui {
                                         onAdd = { screen = Screen.Add },
                                         onFree = { screen = Screen.Free },
                                         onOpen = { screen = Screen.Read(it) },
+                                        onWords = { screen = Screen.Words },
                                     )
+                                Screen.Libraries ->
+                                    art.kquinn.kuebooks.Libraries.Show(onBack = { screen = Screen.Add }) {
+                                        screen = Screen.Read(it)
+                                    }
+                                Screen.Words -> KnowPages.WordsPage(home)
                                 Screen.Add ->
                                     AddPage.Show(
                                         onBack = home,
                                         onFree = { screen = Screen.Free },
                                         onOpened = { screen = Screen.Read(it) },
+                                        onLibraries = { screen = Screen.Libraries },
                                     )
                                 Screen.Free -> FreeBooks.Show(onBack = home, onOpen = { screen = Screen.Read(it) })
                                 is Screen.Read -> ReaderUi.Reader(s.id, back = home)

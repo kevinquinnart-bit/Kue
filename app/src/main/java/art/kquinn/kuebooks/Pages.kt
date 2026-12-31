@@ -1,4 +1,4 @@
-// v2026.12.30.6
+// v2026.12.31.6
 package art.kquinn.kuebooks
 
 import android.graphics.Bitmap
@@ -214,7 +214,13 @@ object ShelfPage {
     private val shows = listOf("All", "Reading", "Ebooks", "Kindle", "Audiobooks", "PDFs", "Comics", "Finished")
 
     @Composable
-    fun Show(onSettings: () -> Unit, onAdd: () -> Unit, onFree: () -> Unit, onOpen: (String) -> Unit) {
+    fun Show(
+        onSettings: () -> Unit,
+        onAdd: () -> Unit,
+        onFree: () -> Unit,
+        onOpen: (String) -> Unit,
+        onWords: () -> Unit = {},
+    ) {
         val look = K.look
         val context = LocalContext.current
         var show by rememberSaveable { mutableStateOf(shows.first()) }
@@ -321,11 +327,16 @@ object ShelfPage {
                                 else {
                                     ReaderUi.Progress(Rules.progress(reading.kind, p), Modifier.padding(top = 4.dp))
                                     Words(Rules.progressWords(reading.kind, p), 12, K.Soft)
+                                    val plan = FinishBy.changes.let {
+                                        FinishBy.words(context, reading, p, java.time.LocalDate.now().toEpochDay())
+                                    }
+                                    if (plan.isNotEmpty()) Words(plan, 12, K.Accent)
                                 }
                             }
                         }
                     }
                 item("time") { ReadingTime.Line(Shelf.places) }
+                item("words") { KnowPages.WordsLine(onWords) }
                 item("tools") {
                     Column(Modifier.padding(horizontal = 16.dp)) {
                         Row(
@@ -571,6 +582,7 @@ object ShelfPage {
         val listened = b.kind == Audiobooks.KIND
         val shop = Amazon.shopOf(b.kind)
         var gather by remember(b.id) { mutableStateOf(false) }
+        var by by remember(b.id) { mutableStateOf(false) }
         Column(modifier.fillMaxWidth().padding(bottom = 6.dp)) {
             // Under its cover it isn't plain which of them is meant.
             if (ShelfWays.grid) Words(b.title, 13, K.Soft)
@@ -586,6 +598,8 @@ object ShelfPage {
                         onDone()
                     }
                 Button("Collections", icon = BookIcons.FOLDER) { gather = !gather }
+                if (!listened && shop == null && !p.done)
+                    Button("Finish by a day", icon = KueSettings.Icons.CALENDAR) { by = !by }
                 Button("Remove", icon = KueSettings.Icons.BIN) {
                     if (listened) Audiobooks.remove(b.id) else Shelf.remove(b.id)
                     val still =
@@ -596,6 +610,7 @@ object ShelfPage {
                 }
             }
             if (gather) ShelfWays.Collections(b.id)
+            if (by) KnowPages.FinishChoices(b) { by = false }
         }
     }
 
@@ -609,7 +624,7 @@ object ShelfPage {
 /** Where books come from: this phone (files or whole folders) and Google accounts. */
 object AddPage {
     @Composable
-    fun Show(onBack: () -> Unit, onFree: () -> Unit, onOpened: (String) -> Unit) {
+    fun Show(onBack: () -> Unit, onFree: () -> Unit, onOpened: (String) -> Unit, onLibraries: () -> Unit = {}) {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         val look = K.look
@@ -758,6 +773,10 @@ object AddPage {
                 KueSettings.GroupLabel("Free books", look, Modifier.padding(top = 14.dp))
                 Button("Find free books", icon = BookIcons.BOOK, onClick = onFree)
                 Words("Classics out of copyright, from Project Gutenberg.", 13, K.Soft)
+
+                KueSettings.GroupLabel("Libraries", look, Modifier.padding(top = 14.dp))
+                Button("Your own library, or another", icon = BookIcons.CLOUD, onClick = onLibraries)
+                Words("Calibre at home, Kavita, Komga, or any with an OPDS address.", 13, K.Soft)
 
                 KueSettings.GroupLabel("Google Drive", look, Modifier.padding(top = 14.dp))
                 for (a in Google.accounts()) Row(

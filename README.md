@@ -1,4 +1,4 @@
-<!-- v2026.12.30 -->
+<!-- v2026.12.31 -->
 # KueBooks
 
 The Kue family's reading app for Android. One shelf of books, from this phone (books picked, or whole folders), from any
@@ -16,6 +16,14 @@ number of Google accounts' Drives (read only: nothing there is changed) and from
 - **Finding** words in the whole book, their meaning, and their translation.
 - **The page**: seven colours, six kinds of letters (one for dyslexia), size, lines, sides, a reading ruler, bold
   starts, brightness, full screen, and turning by swipe, tap, volume button or keyboard.
+
+- **Who's who**: everyone and everywhere named so far, where they came in and were last seen; or hold a name and ask who it
+  is. Worked out on the phone from the pages already read, so nothing to come is given away.
+- **The story so far**: the sentences that say most of what was read last, offered after some days away.
+- **Words looked up** are kept with their sentences and come back to be gone over, each just before it would be forgotten.
+- **Hands free**: pages that turn by themselves at the reader's own pace, and one word at a time in one place.
+- **Finish by a day**: how many minutes a day that takes. Words shared as a picture. The book being read on the home screen.
+- **Libraries** by their OPDS address: Calibre, Kavita or Komga at home, or a public one.
 
 "Open with KueBooks" from
 another app adds the book and opens it. Audiobooks play in KueSounds. Kindle and Audible books, which

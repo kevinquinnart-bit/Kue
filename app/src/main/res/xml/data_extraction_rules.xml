@@ -8,6 +8,8 @@
         <include domain="sharedpref" path="reader.xml" />
         <include domain="sharedpref" path="lights.xml" />
         <include domain="sharedpref" path="pace.xml" />
+        <include domain="sharedpref" path="words.xml" />
+        <include domain="sharedpref" path="libraries.xml" />
         <include domain="sharedpref" path="google.xml" />
         <include domain="sharedpref" path="kue-look.xml" />
     </cloud-backup>
@@ -16,6 +18,8 @@
         <include domain="sharedpref" path="reader.xml" />
         <include domain="sharedpref" path="lights.xml" />
         <include domain="sharedpref" path="pace.xml" />
+        <include domain="sharedpref" path="words.xml" />
+        <include domain="sharedpref" path="libraries.xml" />
         <include domain="sharedpref" path="google.xml" />
         <include domain="sharedpref" path="kue-look.xml" />
     </device-transfer>

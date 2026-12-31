@@ -1,4 +1,4 @@
-// v2026.12.30.4
+// v2026.12.31
 package art.kquinn.kuebooks
 
 import android.Manifest
@@ -301,7 +301,7 @@ object SettingsPage {
                     { toggle("privacy") },
                 ) {
                     KueSettings.Note(
-                        "There is no KueBooks server. Books come straight from your Drive to this phone, and KueBooks checks for a newer KueBooks. The title and author of an ebook with no cover inside go to Open Library, to find one: a switch in KueBooks, Covers. A book shared from Kindle or Audible has its link followed at Amazon, to open it there. Free books come straight from Project Gutenberg. Words you pick out go to Wiktionary for Meaning and to Google for Translate, only when you ask. A reading voice marked \"needs the internet\" is sent the words it reads; the others work on the phone. Scanned pages are read on the phone by a part of Google Play, which may tell Google how well it worked, never what the page says. What you read, highlight and write stays on this phone.",
+                        "There is no KueBooks server. Books come straight from your Drive to this phone, and KueBooks checks for a newer KueBooks. The title and author of an ebook with no cover inside go to Open Library, to find one: a switch in KueBooks, Covers. A book shared from Kindle or Audible has its link followed at Amazon, to open it there. Free books come straight from Project Gutenberg, and a library's from the address you added; its password is kept locked on this phone and goes nowhere else. Who's who and the story so far are worked out on this phone. Words you pick out go to Wiktionary for Meaning and to Google for Translate, only when you ask. A reading voice marked \"needs the internet\" is sent the words it reads; the others work on the phone. Scanned pages are read on the phone by a part of Google Play, which may tell Google how well it worked, never what the page says. What you read, highlight and write stays on this phone.",
                         look,
                     )
                     Button("Device permissions") { KueSettings.openPermissions(context) }

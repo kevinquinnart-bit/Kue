@@ -1,4 +1,4 @@
-// v2026.12.30.3
+// v2026.12.31.3
 package art.kquinn.kuebooks
 
 import android.content.ClipData
@@ -58,6 +58,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,6 +92,7 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** What the ebook reader and the PDF reader share: the bars over the page, and the panels they open. */
 internal object ReaderParts {
@@ -543,8 +545,10 @@ internal object ReaderParts {
         onRemove: () -> Unit,
         book: Book,
         onDone: () -> Unit,
+        onWho: (() -> Unit)? = null,
     ) {
         val ctx = LocalContext.current
+        val scope = rememberCoroutineScope()
         Column(
             Modifier.align(if (high) Alignment.TopCenter else Alignment.BottomCenter)
                 .fillMaxWidth()
@@ -581,6 +585,8 @@ internal object ReaderParts {
                     icon = KueSettings.Icons.EDIT,
                     onClick = onNote,
                 )
+                if (onWho != null && Names.likely(words))
+                    Button("Who is this?", main = true, icon = KueSettings.Icons.PERSON, onClick = onWho)
                 Button("Read from here", icon = BookIcons.ALOUD, onClick = onRead)
                 Button("Hear it", icon = KueSettings.Icons.PLAY) { Voice.say(words) }
                 Button("Meaning", icon = BookIcons.BOOK, onClick = onMeaning)
@@ -598,6 +604,9 @@ internal object ReaderParts {
                             "\u201D\n" +
                             listOf(book.title, book.author).filter { it.isNotBlank() }.joinToString(", "),
                     )
+                }
+                Button("As a picture", icon = KueSettings.Icons.PHOTO) {
+                    scope.launch { KnowPages.picture(ctx, words, book) }
                 }
                 if (light != null) Button("Remove", icon = KueSettings.Icons.BIN, onClick = onRemove)
             }
@@ -658,9 +667,26 @@ internal object ReaderParts {
 
     /** What a word means, from Wiktionary. */
     @Composable
-    fun BoxScope.MeaningPanel(words: String, onClose: () -> Unit) {
+    fun BoxScope.MeaningPanel(words: String, onClose: () -> Unit, book: Book? = null, sentence: String = "") {
         val ctx = LocalContext.current
-        val found by produceState<Meanings.Found?>(null, words) { value = Meanings.of(words) }
+        val found by
+            produceState<Meanings.Found?>(null, words) {
+                val f = Meanings.of(words)
+                value = f
+                // Kept with its sentence, to go over again later.
+                val means = f.kinds.firstOrNull()?.second?.firstOrNull()
+                if (book != null && means != null)
+                    WordBook.keep(
+                        ctx,
+                        Learnt(
+                            words.trim().trim { !it.isLetterOrDigit() },
+                            sentence,
+                            book.title,
+                            means,
+                            System.currentTimeMillis(),
+                        ),
+                    )
+            }
         Panel(words.trim().take(40), onClose, tall = 0.5f) {
             val f = found
             when {
@@ -685,7 +711,13 @@ internal object ReaderParts {
                         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, page)) }
                 }
             }
-            if (f != null && f.said.isEmpty()) Words("From Wiktionary, CC BY-SA.", 12, K.Soft)
+            if (f != null && f.said.isEmpty())
+                Words(
+                    "From Wiktionary, CC BY-SA." +
+                        (if (book != null) " Kept in Words looked up, on the front page." else ""),
+                    12,
+                    K.Soft,
+                )
         }
     }
 
@@ -707,17 +739,27 @@ internal object ReaderParts {
         onUnmark: (Mark) -> Unit,
         onUnlight: (Light) -> Unit,
         onClose: () -> Unit,
+        more: List<Pair<String, @Composable () -> Unit>> = emptyList(),
+        first: String = "",
     ) {
         val ctx = LocalContext.current
         val look = K.look
-        val tabs = listOf("Contents", "Highlights", "Bookmarks")
-        var tab by remember { mutableStateOf(if (contents.isEmpty()) tabs[1] else tabs[0]) }
+        val tabs = listOf("Contents", "Highlights", "Bookmarks") + more.map { it.first }
+        var tab by remember { mutableStateOf(if (first in tabs) first else if (contents.isEmpty()) tabs[1] else tabs[0]) }
         Panel(book.title, onClose, tall = 0.9f, scrolls = false) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 for (t in tabs) if (t != tabs[0] || contents.isNotEmpty()) {
                     val n = if (t == tabs[1]) lights.size else if (t == tabs[2]) marks.size else 0
                     KueSettings.SubChip(if (n > 0) "$t $n" else t, tab == t, look) { tab = t }
                 }
+            }
+            val own = more.firstOrNull { it.first == tab }
+            if (own != null) {
+                Box(Modifier.weight(1f)) { own.second() }
+                return@Panel
             }
             val here = contents.indexOfLast { it.part <= part }
             LazyColumn(

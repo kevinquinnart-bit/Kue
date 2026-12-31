@@ -2,4 +2,6 @@
 <!-- The folder KueBooks shares with the installer: a newer KueBooks. -->
 <paths>
     <cache-path name="update" path="update/" />
+    <!-- Words shared as a picture. -->
+    <cache-path name="pictures" path="pictures/" />
 </paths>

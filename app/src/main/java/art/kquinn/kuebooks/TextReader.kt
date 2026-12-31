@@ -1,4 +1,4 @@
-// v2026.12.30.11
+// v2026.12.31.11
 package art.kquinn.kuebooks
 
 import android.content.Context
@@ -7,12 +7,14 @@ import android.net.Uri
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -30,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -54,6 +57,7 @@ import java.io.File
 import java.time.LocalDate
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -72,7 +76,11 @@ internal object TextReader {
 
         data class Find(val words: String) : Open
 
-        data class Meaning(val words: String) : Open
+        data class Meaning(val words: String, val sentence: String) : Open
+
+        data class Who(val words: String) : Open
+
+        data object Flash : Open
 
         data class Note(val light: Light) : Open
 
@@ -166,6 +174,12 @@ internal object TextReader {
                 value = withContext(Dispatchers.IO) { e.chapters.map { f -> BookText.lines(f).sumOf { it.length } } }
             }
         val all = letters.sum().coerceAtLeast(1)
+        LaunchedEffect(letters) { if (letters.isNotEmpty()) FinishBy.letters(ctx, b.id, letters.sum()) }
+        // Turning by itself, at the pace this reader has been seen to read.
+        var byItself by remember { mutableStateOf(false) }
+        // Come back to after some days away, a reader is offered the story so far, until a page is turned.
+        var away by remember(b.id) { mutableIntStateOf(if (e.drawn || pages.chapter == 0) 0 else ReaderUi.away) }
+        var first by remember { mutableStateOf("") }
         fun farAt(ch: Int, frac: Float): Float =
             if (letters.isEmpty()) (ch + frac) / e.chapters.size.coerceAtLeast(1)
             else (letters.take(ch).sum() + letters[ch] * frac) / all
@@ -278,6 +292,7 @@ internal object TextReader {
         SideEffect {
             pages.onRest = { byHand ->
                 timed(byHand)
+                if (byHand) away = 0
                 if (source.nextUp) {
                     source.nextUp = false
                     scope.launch { Voice.go(pages.lines()) }
@@ -322,6 +337,13 @@ internal object TextReader {
 
         LaunchedEffect(open is Open.Picture) { pages.live.picks = open !is Open.Picture }
         LaunchedEffect(open is Open.Find || open is Open.Note) { pages.typing = open is Open.Find || open is Open.Note }
+
+        LaunchedEffect(byItself, pages.chapter, pages.frac, open, speaking, bars, letters) {
+            val n = letters.getOrNull(pages.chapter)
+            if (!byItself || open != Open.Nothing || speaking || bars || n == null) return@LaunchedEffect
+            delay((n.toFloat() / pages.pagesHere / Pace.of(ctx) * 60_000).toLong().coerceIn(4_000, LONG_PAGE - 5_000))
+            pages.turn(1)
+        }
 
         /** Goes elsewhere in the book, with a way back. */
         fun leap(go: () -> Unit) {
@@ -385,7 +407,10 @@ internal object TextReader {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Words(e.nameOf(chapter), 12, K.Soft, modifier = Modifier.weight(1f))
-                    ReaderParts.Sign(BookIcons.CONTENTS, "Contents, highlights and bookmarks") { open = Open.Contents }
+                    ReaderParts.Sign(BookIcons.CONTENTS, "Contents, highlights and bookmarks") {
+                        first = ""
+                        open = Open.Contents
+                    }
                     ReaderParts.Sign(KueSettings.Icons.SEARCH, "Find in this book") { open = Open.Find("") }
                     ReaderParts.Sign(BookIcons.TEXT, "How the page looks") { open = Open.Look }
                     ReaderParts.Sign(BookIcons.ALOUD, if (speaking) "Stop reading aloud" else "Read aloud", speaking) {
@@ -440,6 +465,25 @@ internal object TextReader {
                 )
             }
 
+            if (away >= AWAY && open == Open.Nothing && chosen == null && touched == null)
+                Column(
+                    Modifier.align(Alignment.TopCenter)
+                        .padding(top = if (bars) 150.dp else 12.dp, start = 16.dp, end = 16.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(K.Panel)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    Words("$away days since you were here.", 13, K.Soft)
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Button("The story so far", main = true, icon = BookIcons.BOOK) {
+                            away = 0
+                            first = SO_FAR
+                            open = Open.Contents
+                        }
+                        Button("Not now") { away = 0 }
+                    }
+                }
+
             // The words picked out, or the highlight touched
             val light = touched
             if (open == Open.Nothing && (chosen != null || light != null)) {
@@ -470,7 +514,13 @@ internal object TextReader {
                     onNote = {
                         open = Open.Note(light ?: lit(Lights.inks.first().id))
                     },
-                    onMeaning = { open = Open.Meaning(words) },
+                    onMeaning = {
+                        val spot = chosen?.from ?: light?.from
+                        scope.launch {
+                            val line = spot?.let { pages.lines().getOrNull(it.line) }.orEmpty()
+                            open = Open.Meaning(words, if (line.isEmpty()) "" else Sentences.around(line, spot!!.at))
+                        }
+                    },
                     onRead = { read(chosen?.from ?: light?.from) },
                     onFind = { open = Open.Find(words.trim().take(60)) },
                     onRemove = {
@@ -479,13 +529,52 @@ internal object TextReader {
                     },
                     b,
                     ::done,
+                    onWho = if (e.drawn) null else ({ open = Open.Who(words) }),
                 )
             }
 
             val close = { open = Open.Nothing }
             when (val o = open) {
                 Open.Nothing -> {}
-                Open.Look -> LookPanel(words = !e.drawn, close)
+                Open.Look ->
+                    LookPanel(words = !e.drawn, close) {
+                        KueSettings.Toggle(
+                            "Turn by itself",
+                            "At the pace you read, learnt from the pages you turn. Turn one yourself and it keeps up.",
+                            byItself,
+                            K.look,
+                        ) {
+                            byItself = it
+                            if (it) bars = false
+                        }
+                        if (!e.drawn)
+                            Button("One word at a time", icon = BookIcons.TEXT) {
+                                if (Voice.speaking) Voice.stop()
+                                open = Open.Flash
+                            }
+                    }
+                is Open.Who ->
+                    with(KnowPages) {
+                        WhoPanel(
+                            o.words,
+                            e,
+                            chapter,
+                            pages.frac,
+                            { part, spot ->
+                                close()
+                                pages.unpick()
+                                leap { pages.jump(part, spot) }
+                            },
+                            close,
+                        )
+                    }
+                Open.Flash ->
+                    with(KnowPages) {
+                        FlashPanel({ pages.lines() to pages.first() }) { spot ->
+                            close()
+                            if (spot != null) pages.jump(chapter, spot)
+                        }
+                    }
                 Open.Sound -> VoicePanel(close)
                 Open.Contents ->
                     NotesPanel(
@@ -514,6 +603,20 @@ internal object TextReader {
                         },
                         onUnlight = { Lights.remove(ctx, b.id, it.id) },
                         close,
+                        more =
+                            if (e.drawn) emptyList()
+                            else
+                                listOf(
+                                    "Who's who" to
+                                        {
+                                            KnowPages.NamesTab(e, chapter, pages.frac) { part, spot ->
+                                                close()
+                                                leap { pages.jump(part, spot) }
+                                            }
+                                        },
+                                    SO_FAR to { KnowPages.SoFarTab(e, chapter, pages.frac) },
+                                ),
+                        first = first,
                     )
                 is Open.Find ->
                     FindPanel(
@@ -540,7 +643,7 @@ internal object TextReader {
                         },
                         close,
                     )
-                is Open.Meaning -> MeaningPanel(o.words, close)
+                is Open.Meaning -> MeaningPanel(o.words, close, b, o.sentence)
                 is Open.Note ->
                     NotePanel(
                         o.light.text,
@@ -569,6 +672,11 @@ internal object TextReader {
 
     /** This much of the page at each side turns it when touched. */
     private const val EDGE = 0.24f
+
+    private const val SO_FAR = "Story so far"
+
+    /** This many days away, and a reader may have forgotten where the story was. */
+    private const val AWAY = 4
 
     /** Longer than this on one page, the reader is taken to have put the book down. */
     private const val LONG_PAGE = 4 * 60_000L

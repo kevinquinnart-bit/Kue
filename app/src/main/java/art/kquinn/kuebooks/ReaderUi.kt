@@ -1,4 +1,4 @@
-// v2026.12.30.4
+// v2026.12.31.4
 package art.kquinn.kuebooks
 
 import android.app.Activity
@@ -36,6 +36,10 @@ import java.io.File
 import kotlinx.coroutines.delay
 
 object ReaderUi {
+    /** How many days it was since the open book was last read; 0 for one just begun. */
+    internal var away = 0
+        private set
+
     /** The thin cyan line of how far through, the same as KueSounds. */
     @Composable
     fun Progress(frac: Float, modifier: Modifier = Modifier) {
@@ -78,6 +82,8 @@ object ReaderUi {
             if (file == null) failed = true
             else {
                 page?.arrived()
+                val before = Shelf.place(b.id).at
+                away = if (before == 0L) 0 else ((System.currentTimeMillis() - before) / 86_400_000L).toInt()
                 Shelf.keep(b.id, Shelf.place(b.id).copy(at = System.currentTimeMillis(), done = false))
             }
         }

@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 package art.kquinn.kuebooks
 
 import android.content.Intent
@@ -20,6 +20,8 @@ class MainActivity : ComponentActivity() {
         KueSettings.init(this)
         Google.init(this)
         Shelf.init(this)
+        WordBook.init(this)
+        Libraries.init(this)
         // Opened again later from the phone's recent apps, what was shared then isn't shared anew.
         if (savedInstanceState == null || intent?.action != Intent.ACTION_SEND) handOver(intent)
         KuePanels.opened(intent)
@@ -94,6 +96,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return
+        BookWidget.refresh(applicationContext)
         Updates.left(applicationContext)
     }
 

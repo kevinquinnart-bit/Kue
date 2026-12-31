@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2026.12.31 -->
+<!-- Book servers in the house (Calibre and others) speak plain http. KueBooks itself only ever uses it for an address in the house (Opds.allowed). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
