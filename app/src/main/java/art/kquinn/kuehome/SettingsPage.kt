@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuehome
 
 import android.Manifest
@@ -104,7 +104,7 @@ object SettingsPage {
                     { toggle("account") },
                 ) {
                     KueSettings.Note(
-                        "KueHome talks to your lights directly over Bluetooth. No account, no sign-in, nothing to pay.",
+                        "KueHome talks to your lights and plugs directly, over Bluetooth or your own Wi-Fi: WiZ, LIFX, Philips Hue, Yeelight, WLED, Shelly, Tasmota, TP-Link Kasa and Govee. No account, no sign-in, nothing to pay. Yeelight and Govee need LAN control turned on once in their own app.",
                         look,
                     )
                 }

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuehome
 
 import android.content.Context
@@ -60,23 +60,19 @@ object HomePage {
         onSettings: () -> Unit,
         onOpen: (String?) -> Unit,
         onPreset: (String) -> Unit = {},
+        onMoods: () -> Unit = {},
     ) {
         val context = LocalContext.current
         val lights = Lights.list
         // An empty home finds lights by itself the first time (fewest pop-ups: do the sensible thing).
         LaunchedEffect(btOn) {
-            if (btOn && lights.isEmpty() && !Ble.finding)
-                Ble.find(context) { added, _ ->
-                    Lights.told =
-                        if (added == 0) "No lights found yet."
-                        else if (added == 1) "Found 1 light." else "Found $added lights."
-                }
+            if (lights.isEmpty() && !looking()) find(context)
         }
         Column(Modifier.fillMaxSize()) {
             TopBar(onHome = {}, onSettings = onSettings)
             // A newer KueHome: under the title, as KueSounds shows it.
             UpdateOffer(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp))
-            if (!btOn) {
+            if (!btOn && !Lights.wifiOnly) {
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -89,7 +85,7 @@ object HomePage {
                     Button("Turn on", main = true, onClick = onTurnOn)
                 }
             }
-            if (lights.isEmpty() && !Ble.finding) {
+            if (lights.isEmpty() && !looking()) {
                 Column(
                     Modifier.fillMaxSize().padding(24.dp),
                     verticalArrangement = Arrangement.Center,
@@ -100,23 +96,41 @@ object HomePage {
                     Words("No lights yet", 20, bold = true, centre = true)
                     Spacer(Modifier.height(8.dp))
                     Words(
-                        "Plug your lights in and close the remote app on any phone nearby, then find them.",
+                        "Switch your lights and plugs on, with the phone on the same Wi-Fi, then find them. For Bluetooth ones, close the remote app on any phone nearby.",
                         15,
                         K.Soft,
                         centre = true,
                     )
                     Spacer(Modifier.height(20.dp))
-                    if (btOn) Button("Find lights", main = true, icon = KueSettings.Icons.SEARCH) { find(context) }
+                    Button("Find lights", main = true, icon = KueSettings.Icons.SEARCH) { find(context) }
+                    Bridge()
+                    ByAddress()
                     Others(onOpen)
                 }
                 return@Column
             }
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                if (lights.size >= 2) item("all") { AllRow(lights, onOpen) }
-                items(lights, key = { it.address }) { l -> Box(glides()) { LightRow(l, onOpen) } }
+                val all = lights.filter { it.isLight }
+                if (all.size >= 2) item("all") { AllRow(all, onOpen) }
+                // By room, once any light has one; the rest come first.
+                val rooms = Lights.rooms()
+                val loose = lights.filter { it.room == null }
+                items(loose, key = { it.address }) { l -> Box(glides()) { LightRow(l, onOpen) } }
+                for (room in rooms) {
+                    val here = lights.filter { it.room == room }
+                    item("room$room") { Room(room, here.filter { it.isLight }) }
+                    items(here, key = { it.address }) { l -> Box(glides()) { LightRow(l, onOpen) } }
+                }
                 item("find") {
                     if (Ble.finding) Working("Looking for lights · " + Ble.secondsLeft + " s")
-                    else if (btOn) Button("Find lights", icon = KueSettings.Icons.SEARCH) { find(context) }
+                    else if (LanLink.finding) Working("Looking on the Wi-Fi")
+                    else
+                        Column {
+                            Button("Moods: sunrise, sleep, music and more", icon = HomeIcons.MOON, onClick = onMoods)
+                            Button("Find lights and plugs", icon = KueSettings.Icons.SEARCH) { find(context) }
+                            Bridge()
+                            ByAddress()
+                        }
                 }
                 item("others") { Others(onOpen) }
                 item("presetsLabel") {
@@ -136,8 +150,16 @@ object HomePage {
         }
     }
 
+    private fun looking() = Ble.finding || LanLink.finding
+
+    /** Over Bluetooth and on the Wi-Fi at the same time. */
     private fun find(context: Context) {
-        Ble.find(context) { added, others ->
+        val near = Ble.allowed(context) && Ble.on(context)
+        LanLink.find(context) { added ->
+            if (added > 0) Lights.told = if (added == 1) "Found 1 on the Wi-Fi." else "Found $added on the Wi-Fi."
+            else if (!near) Lights.told = "Nothing new found on the Wi-Fi."
+        }
+        if (near) Ble.find(context) { added, others ->
             Lights.told =
                 when {
                     added > 0 -> if (added == 1) "Found 1 new light." else "Found $added new lights."
@@ -145,6 +167,56 @@ object HomePage {
                     else -> "No new lights found."
                 }
         }
+    }
+
+    /** A room: its name, how many are on, and all of it on or off. */
+    @Composable
+    private fun Room(name: String, here: List<Light>) {
+        val context = LocalContext.current
+        val on = here.count { it.on }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            KueSettings.GroupLabel(name, K.look, Modifier.weight(1f))
+            if (here.isEmpty()) return@Row
+            Words(if (on == 0) "Off" else "$on on", 13, K.Soft)
+            IconButton(HomeIcons.POWER, if (on > 0) "Turn $name off" else "Turn $name on", on = on > 0) {
+                Lights.setPower(context, here.map { it.address }, on == 0)
+            }
+        }
+    }
+
+    /** A Hue bridge found, waiting for its button. */
+    @Composable
+    private fun Bridge() {
+        val context = LocalContext.current
+        if (LanLink.bridge == null) return
+        Button("Philips Hue bridge found. Press its round button, then here", main = true, icon = HomeIcons.WIFI) {
+            LanLink.joinBridge(context) { ok ->
+                Lights.told = if (ok) "Your Hue lights are here." else "Not yet: press the bridge's button and try again within half a minute."
+            }
+        }
+    }
+
+    /** One that can't be found by itself, by the number the router gave it. */
+    @Composable
+    private fun ByAddress() {
+        val context = LocalContext.current
+        var open by remember { mutableStateOf(false) }
+        var typed by remember { mutableStateOf("") }
+        if (!open) {
+            Button("Add one by its Wi-Fi address", icon = HomeIcons.WIFI) { open = true }
+            return
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { LightPage.Typed(typed, "192.168.1.50") { typed = it.filter { c -> c.isDigit() || c == '.' }.take(15) } }
+            Spacer(Modifier.width(12.dp))
+            Button("Add", main = true) {
+                LanLink.addAt(context, typed) { n ->
+                    Lights.told = if (n == 0) "Nothing KueHome knows is there." else "Added."
+                    if (n > 0) open = false
+                }
+            }
+        }
+        Words("For WLED, Shelly, Tasmota or a Hue bridge.", 13, K.Soft)
     }
 
     /** Every light at once. */
@@ -201,7 +273,7 @@ object HomePage {
             Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                 // A soft glow of the light's own colour behind its bulb when it is on.
                 if (l.on) Box(Modifier.size(36.dp).clip(CircleShape).background(tint(l).copy(alpha = 0.22f)))
-                KueSettings.Icon(HomeIcons.BULB, 24.dp, tint(l))
+                KueSettings.Icon(if (Lan.plug(l.address)) HomeIcons.PLUG else HomeIcons.BULB, 24.dp, if (Lan.plug(l.address) && l.on) K.Accent else tint(l))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuehome
 
 import org.junit.Assert.assertArrayEquals
@@ -27,7 +27,7 @@ class ProtocolTest {
 
     @Test
     fun everyCommandIsNineBytesFrom7EtoEF() {
-        for (k in Protocol.Kind.values()) for (c in
+        for (k in Protocol.Kind.values().filter { it != Protocol.Kind.WIFI }) for (c in
             listOf(
                 Protocol.power(k, true),
                 Protocol.power(k, false),

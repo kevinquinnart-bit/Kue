@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuehome
 
 import android.Manifest
@@ -29,6 +29,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -162,13 +163,14 @@ object Ble {
     /** Connects to a saved light now, so it answers straight away when tapped. */
     fun connect(context: Context, address: String) {
         val light = Lights.byAddress(address) ?: return
+        if (Lan.isNet(address)) return
         val link = linkFor(context, light)
         scope.launch { link.ready() }
     }
 
     fun connectAll(context: Context) {
         if (!allowed(context) || !on(context)) return
-        Lights.list.toList().forEachIndexed { i, l ->
+        Lights.list.filter { !Lan.isNet(it.address) }.forEachIndexed { i, l ->
             scope.launch {
                 delay(i * 300L)
                 linkFor(context, l).ready()
@@ -178,6 +180,7 @@ object Ble {
 
     /** Queues [bytes] for [light]. A newer command of the same kind ([slot]) replaces one still waiting. */
     fun send(context: Context, light: Light, slot: String, bytes: ByteArray) {
+        if (Lan.isNet(light.address)) return LanLink.send(context, light, slot, bytes)
         if (!allowed(context)) return
         linkFor(context, light).queue(slot, bytes)
     }
@@ -188,6 +191,7 @@ object Ble {
     }
 
     fun drop(address: String) {
+        if (Lan.isNet(address)) return LanLink.drop(address)
         synchronized(links) { links.remove(address) }?.close("forgotten")
     }
 
@@ -201,6 +205,17 @@ object Ble {
      * addresses that took the command.
      */
     suspend fun sendNow(context: Context, commands: List<Pair<Light, ByteArray>>, budgetMs: Long = 8_000): Set<String> {
+        val (net, near) = commands.partition { Lan.isNet(it.first.address) }
+        if (net.isEmpty()) return sendNear(context, near, budgetMs)
+        val there = scope.async { LanLink.sendNow(context, net) }
+        return (if (near.isEmpty()) emptySet() else sendNear(context, near, budgetMs)) + there.await()
+    }
+
+    private suspend fun sendNear(
+        context: Context,
+        commands: List<Pair<Light, ByteArray>>,
+        budgetMs: Long,
+    ): Set<String> {
         if (!allowed(context) || !on(context)) return emptySet()
         val done = Collections.synchronizedSet(HashSet<String>())
         val jobs =

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuehome
 
 import android.content.Context
@@ -38,8 +38,8 @@ object KuePanels {
                     lights
                         .filter { it.address == action.removePrefix("toggle:") }
                         .let { l -> l to !(l.firstOrNull()?.on ?: false) }
-                action == "all:on" -> lights to true
-                action == "all:off" -> lights to false
+                action == "all:on" -> lights.filter { it.isLight } to true
+                action == "all:off" -> lights.filter { it.isLight } to false
                 else -> return null
             }
         if (which.isEmpty()) return null

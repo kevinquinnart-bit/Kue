@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuehome
 
 import android.content.Intent
@@ -16,6 +16,7 @@ class MainActivity : ComponentActivity() {
         Report.init(this)
         KueSettings.init(this)
         Lights.init(this)
+        Moods.init(this)
         Times.schedule(applicationContext)
         // Words on screen can be held to select and copy.
         setContent { SelectionContainer { Ui.App() } }

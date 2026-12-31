@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuehome
 
 import android.Manifest
@@ -118,6 +118,9 @@ object K {
 
 /** KueHome's own drawn icons, in the Kue style (24 by 24, drawn as lines). Drawn for Kue, never stock emoji. */
 object HomeIcons {
+    const val WIFI = "M3 9.5a13 13 0 0 1 18 0M6 13a8.5 8.5 0 0 1 12 0M9 16.3a4.3 4.3 0 0 1 6 0M12 19.5v.3"
+    const val PLUG = "M8 3v5M16 3v5M5.5 8h13v3a6.5 6.5 0 0 1-13 0zM12 17.5V21"
+    const val MOON = "M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"
     const val BULB =
         "M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.1v.1h5v-.1c0-.8.4-1.5 1.1-2.1A6 6 0 0 0 12 3z"
     const val POWER = "M12 3v8M7.1 6.4a7 7 0 1 0 9.8 0"
@@ -314,6 +317,9 @@ sealed class Screen {
     data class Light(val address: String?) : Screen()
 
     data class Preset(val id: String) : Screen()
+
+    /** The sunrise, fading to sleep, following the sun, somebody home, colours from a photo, and music. */
+    data object Moods : Screen()
 }
 
 object Ui {
@@ -362,7 +368,7 @@ object Ui {
                 btOn = Ble.on(context)
                 if (btOn && allowed && Lights.connectOnOpen) Ble.connectAll(context)
             }
-        LaunchedEffect(Unit) { if (!allowed) ask.launch(Ble.permissions()) }
+        LaunchedEffect(Unit) { if (!allowed && !Lights.wifiOnly) ask.launch(Ble.permissions()) }
         // Bluetooth turned on or off, or allowed in the phone's own settings, while KueHome is open.
         Every(1500) {
             val nowOn = Ble.on(context)
@@ -388,7 +394,7 @@ object Ui {
                     Box(Modifier.weight(1f)) {
                         val home = { screen = Screen.Lights }
                         val settings = { screen = Screen.Settings }
-                        if (!allowed && screen != Screen.Settings) {
+                        if (!allowed && !Lights.wifiOnly && screen != Screen.Settings) {
                             Allow(onlyInSettings, onAllow = { ask.launch(Ble.permissions()) }, onSettings = settings)
                         } else
                             KueMotion.Pages(screen, Screen.Lights, K.Page) { s ->
@@ -404,7 +410,9 @@ object Ui {
                                             onSettings = settings,
                                             onOpen = { screen = Screen.Light(it) },
                                             onPreset = { screen = Screen.Preset(it) },
+                                            onMoods = { screen = Screen.Moods },
                                         )
+                                    Screen.Moods -> MoodPage.Show(onBack = home)
                                     is Screen.Light ->
                                         LightPage.Show(
                                             s.address,
@@ -442,7 +450,7 @@ object Ui {
                 Words("Your lights", 20, bold = true, centre = true)
                 Spacer(Modifier.height(8.dp))
                 Words(
-                    "KueHome talks to your lights over Bluetooth. Android asks you to allow nearby devices first.",
+                    "Bluetooth lights are found through nearby devices, which Android asks you to allow first. Wi-Fi lights and plugs don't need it.",
                     15,
                     K.Soft,
                     centre = true,
@@ -455,6 +463,8 @@ object Ui {
                     Spacer(Modifier.height(10.dp))
                     Words("Then tap Permissions › Nearby devices › Allow.", 13, K.Soft, centre = true)
                 } else Button("Let KueHome find your lights", main = true, onClick = onAllow)
+                Spacer(Modifier.height(10.dp))
+                Button("Mine are all on Wi-Fi") { Lights.chooseWifiOnly(true) }
             }
         }
     }

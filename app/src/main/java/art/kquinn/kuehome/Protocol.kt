@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuehome
 
 // What the lights are told, and what they answer. Plain Kotlin, no Android, so every command is checked by the tests.
@@ -19,6 +19,8 @@ object Protocol {
         LOTUS,
         MELK,
         LEDBLE,
+        /** Not Bluetooth at all: a letter and three numbers, put into its own words by [Lan]. */
+        WIFI,
     }
 
     /** The start of the names these controllers show. Anything else nearby can still be tried by hand. */
@@ -32,6 +34,7 @@ object Protocol {
     fun kindOf(name: String?): Kind {
         val n = name?.trim()?.uppercase().orEmpty()
         return when {
+            n.startsWith("WI-FI ") -> Kind.WIFI
             n.startsWith("MELK") || n.startsWith("MODELX") -> Kind.MELK
             n.startsWith("LEDBLE") -> Kind.LEDBLE
             else -> Kind.LOTUS
@@ -42,6 +45,9 @@ object Protocol {
      * The Lotus Lantern app scrambles some commands for controllers whose name holds "ELK-*" (the star is in the name).
      */
     fun scrambled(name: String?): Boolean = name?.contains("ELK-*") == true
+
+    private fun wifi(op: Char, a: Int, b: Int = 0, c: Int = 0) =
+        byteArrayOf(op.code.toByte(), a.toByte(), b.toByte(), c.toByte())
 
     private fun frame(vararg b: Int): ByteArray = ByteArray(9) { b[it].toByte() }
 
@@ -58,7 +64,13 @@ object Protocol {
             Kind.LEDBLE ->
                 if (on) frame(0x7E, 0x00, 0x04, 0x01, 0x00, 0x00, 0x00, 0x00, 0xEF)
                 else frame(0x7E, 0x00, 0x04, 0x00, 0x00, 0x00, 0xFF, 0x00, 0xEF)
+            Kind.WIFI -> wifi('P', if (on) 1 else 0)
         }
+
+    /** White, 0 candle warm to 100 daylight. The Bluetooth ones make it out of colours. */
+    fun white(kind: Kind, warmth: Int): ByteArray =
+        if (kind == Kind.WIFI) wifi('W', warmth.coerceIn(0, 100))
+        else Colours.white(warmth).let { (r, g, b) -> colour(kind, r, g, b) }
 
     /** A colour, each part 0 to 255. Whites are sent as colours too, so they work on every strip. */
     fun colour(kind: Kind, r: Int, g: Int, b: Int): ByteArray =
@@ -66,6 +78,7 @@ object Protocol {
             Kind.LOTUS -> frame(0x7E, 0x07, 0x05, 0x03, r and 0xFF, g and 0xFF, b and 0xFF, 0x10, 0xEF)
             Kind.MELK -> frame(0x7E, 0x00, 0x05, 0x03, r and 0xFF, g and 0xFF, b and 0xFF, 0x0A, 0xEF)
             Kind.LEDBLE -> frame(0x7E, 0x00, 0x05, 0x03, r and 0xFF, g and 0xFF, b and 0xFF, 0x00, 0xEF)
+            Kind.WIFI -> wifi('C', r, g, b)
         }
 
     /** Brightness, 0 to 100. */
@@ -75,6 +88,7 @@ object Protocol {
             Kind.LOTUS -> frame(0x7E, 0x04, 0x01, p, 0x00, 0xFF, 0xFF, 0x00, 0xEF)
             Kind.MELK -> frame(0x7E, 0x04, 0x01, p, 0x01, 0xFF, 0x02, 0x01, 0xEF)
             Kind.LEDBLE -> frame(0x7E, 0x04, 0x01, p, 0xFF, 0x00, 0xFF, 0x00, 0xEF)
+            Kind.WIFI -> wifi('B', p)
         }
     }
 
@@ -84,6 +98,7 @@ object Protocol {
             Kind.LOTUS -> frame(0x7E, 0x05, 0x03, code and 0xFF, 0x03, 0xFF, 0xFF, 0x00, 0xEF)
             Kind.MELK -> frame(0x7E, 0x00, 0x03, code and 0xFF, 0x03, 0xFF, 0xFF, 0x00, 0xEF)
             Kind.LEDBLE -> frame(0x7E, 0x00, 0x03, code and 0xFF, 0x03, 0x00, 0x00, 0x00, 0xEF)
+            Kind.WIFI -> wifi('E', code)
         }
 
     /** How fast an effect runs, 0 to 100. */
@@ -91,6 +106,7 @@ object Protocol {
         val p = percent.coerceIn(0, 100)
         return when (kind) {
             Kind.LOTUS -> frame(0x7E, 0x04, 0x02, p, 0xFF, 0xFF, 0xFF, 0x00, 0xEF)
+            Kind.WIFI -> wifi('S', p)
             else -> frame(0x7E, 0x00, 0x02, p, 0x00, 0x00, 0x00, 0x00, 0xEF)
         }
     }

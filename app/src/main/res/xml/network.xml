@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v2026.12.31 -->
+<!-- Lamps on the home network have no certificates, so they are spoken to plainly. Everything on the internet is still
+     over https: the addresses KueHome's own code uses all begin with it. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

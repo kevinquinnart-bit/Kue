@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuehome
 
 import android.content.Context
@@ -38,7 +38,15 @@ data class Light(
     val dailyOn: Int = -1,
     val dailyOff: Int = -1,
     val days: Int = 127,
+    /** The room it is in, or null. */
+    val room: String? = null,
+    /** A plug with a lamp in it. Any other plug (a heater, a kettle) is only ever switched by itself. */
+    val lamp: Boolean? = null,
 ) {
+    /** Whether it goes with the others: All lights, presets for all, and Somebody home. */
+    val isLight: Boolean
+        get() = !Lan.plug(address) || lamp == true
+
     val kind: Protocol.Kind
         get() = Protocol.kindOf(btName)
 }
@@ -62,7 +70,7 @@ data class Preset(
     val days: Int = 127,
 ) {
     /** The saved lights this preset is for. */
-    fun targets(all: List<Light>): List<Light> = if (lights.isEmpty()) all else all.filter { it.address in lights }
+    fun targets(all: List<Light>): List<Light> = if (lights.isEmpty()) all.filter { it.isLight } else all.filter { it.address in lights }
 }
 
 /** How a light can be reached right now. */
@@ -97,6 +105,10 @@ object Lights {
     var connectOnOpen by mutableStateOf(true)
         private set
 
+    /** No Bluetooth lights here: it isn't asked for. */
+    var wifiOnly by mutableStateOf(false)
+        private set
+
     private var prefs: SharedPreferences? = null
     private val gson = Gson()
     private var appContext: Context? = null
@@ -108,6 +120,7 @@ object Lights {
         addByItself = p.getBoolean("addByItself", true)
         letGoOnLeave = p.getBoolean("letGoOnLeave", true)
         connectOnOpen = p.getBoolean("connectOnOpen", true)
+        wifiOnly = p.getBoolean("wifiOnly", false)
         if (list.isEmpty()) list.addAll(load(context))
         if (presets.isEmpty()) presets.addAll(loadPresets(context))
     }
@@ -195,6 +208,11 @@ object Lights {
         prefs?.edit()?.putBoolean("connectOnOpen", on)?.apply()
     }
 
+    fun chooseWifiOnly(on: Boolean) {
+        wifiOnly = on
+        prefs?.edit()?.putBoolean("wifiOnly", on)?.apply()
+    }
+
     fun byAddress(address: String): Light? = list.firstOrNull { it.address == address }
 
     /** The ones that are off now: they are turned on first, and only they, so a colour drag isn't doubled. */
@@ -237,6 +255,30 @@ object Lights {
         return light
     }
 
+    /** One found on the Wi-Fi, with the name its own app gave it. */
+    fun addNet(t: NetThing): Light {
+        val light =
+            Light(
+                address = t.address,
+                btName = "Wi-Fi " + t.make.word,
+                name = if (list.any { it.name == t.name }) t.name + " " + (list.size + 1) else t.name,
+                on = t.on,
+                show = if ('w' in t.can) Show.WHITE else Show.COLOUR,
+            )
+        list.add(light)
+        reach[t.address] = Reach.READY
+        save()
+        Report.note("added " + t.make.word + " (" + t.can.ifEmpty { "plug" } + ")")
+        return light
+    }
+
+    fun setLamp(address: String, on: Boolean) = change(listOf(address)) { it.copy(lamp = on) }
+
+    fun setRoom(address: String, room: String) = change(listOf(address)) { it.copy(room = room.trim().ifEmpty { null }) }
+
+    /** The rooms there are, in the order they were first named. */
+    fun rooms(): List<String> = list.mapNotNull { it.room }.distinct()
+
     fun forget(address: String) {
         Ble.drop(address)
         list.removeAll { it.address == address }
@@ -255,6 +297,7 @@ object Lights {
 
     fun setPower(context: Context, addresses: Collection<String>, on: Boolean) {
         change(addresses) { it.copy(on = on) }
+        Moods.noted(context, addresses, on)
         for (a in addresses) byAddress(a)?.let { Ble.send(context, it, "power", Protocol.power(it.kind, on)) }
     }
 
@@ -274,11 +317,10 @@ object Lights {
 
     fun setWhite(context: Context, addresses: Collection<String>, warmth: Int) {
         val wasOff = offOnes(addresses)
-        val (r, g, b) = Colours.white(warmth)
         change(addresses) { it.copy(warmth = warmth, show = Show.WHITE, on = true) }
         for (a in addresses) byAddress(a)?.let { l ->
             if (l.address in wasOff) Ble.send(context, l, "power", Protocol.power(l.kind, true))
-            Ble.send(context, l, "colour", Protocol.colour(l.kind, r, g, b))
+            Ble.send(context, l, "colour", Protocol.white(l.kind, warmth))
         }
     }
 
@@ -304,6 +346,18 @@ object Lights {
     fun setSpeed(context: Context, addresses: Collection<String>, percent: Int) {
         change(addresses) { it.copy(speed = percent) }
         for (a in addresses) byAddress(a)?.let { l -> Ble.send(context, l, "speed", Protocol.speed(l.kind, percent)) }
+    }
+
+    /** A light put back to how [was] says it was. */
+    fun putBack(context: Context, was: Light) {
+        val one = listOf(was.address)
+        when (was.show) {
+            Show.COLOUR -> setColour(context, one, was.colour)
+            Show.WHITE -> setWhite(context, one, was.warmth)
+            Show.EFFECT -> setEffect(context, one, was.effect)
+        }
+        setBrightness(context, one, was.brightness)
+        if (!was.on) setPower(context, one, false)
     }
 
     /** Off in [minutes] (0 = no timer). */
@@ -411,7 +465,7 @@ object Lights {
                 out += "effect" to Protocol.effect(k, p.effect)
                 out += "speed" to Protocol.speed(k, p.speed)
             }
-            Show.WHITE -> Colours.white(p.warmth).let { (r, g, b) -> out += "colour" to Protocol.colour(k, r, g, b) }
+            Show.WHITE -> out += "colour" to Protocol.white(k, p.warmth)
             Show.COLOUR ->
                 out += "colour" to Protocol.colour(k, Colours.r(p.colour), Colours.g(p.colour), Colours.b(p.colour))
         }
@@ -439,6 +493,7 @@ object Lights {
             for ((slot, bytes) in presetCommands(p, l)) Ble.send(context, l, slot, bytes)
         }
         save()
+        Moods.noted(context, targets.map { it.address }, true)
         told = p.name + " on."
     }
 
@@ -446,6 +501,7 @@ object Lights {
     fun line(l: Light): String =
         when {
             !l.on -> "Off"
+            Lan.plug(l.address) -> "On"
             l.show == Show.EFFECT -> "On · " + Effects.named(l.effect)
             l.show == Show.WHITE ->
                 "On · " +

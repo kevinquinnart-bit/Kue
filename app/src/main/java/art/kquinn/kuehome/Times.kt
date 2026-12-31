@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuehome
 
 import android.app.AlarmManager
@@ -50,8 +50,10 @@ object Times {
         presets: List<Preset>,
         now: Long,
         zone: ZoneId = ZoneId.systemDefault(),
+        /** What the moods have coming (the sunrise, following the sun, somebody home). */
+        moods: (Long) -> List<Due> = { emptyList() },
     ): List<Due> {
-        val out = ArrayList<Due>()
+        val out = ArrayList<Due>(moods(now))
         for (l in lights) {
             if (l.offTimerAt > 0) out += Due(l.offTimerAt, l.address, on = false, timer = true)
             nextDaily(l.dailyOn, l.days, now, zone)?.let { out += Due(it, l.address, on = true, timer = false) }
@@ -73,8 +75,14 @@ object Times {
      * What is due when an alarm comes at [now]: off timers that have passed, and daily times within two minutes. When
      * one light has two things due at once, the last one set in the list wins (a preset over the light's own).
      */
-    fun dueAt(lights: List<Light>, presets: List<Preset>, now: Long, zone: ZoneId = ZoneId.systemDefault()): List<Due> =
-        events(lights, presets, now - 120_000, zone).filter {
+    fun dueAt(
+        lights: List<Light>,
+        presets: List<Preset>,
+        now: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+        moods: (Long) -> List<Due> = { emptyList() },
+    ): List<Due> =
+        events(lights, presets, now - 120_000, zone, moods).filter {
             (it.timer && it.at <= now + 60_000) || (!it.timer && it.at in (now - 120_000)..(now + 60_000))
         }
 
@@ -115,7 +123,7 @@ object Times {
 
     /** Whether a light is to change in the next few minutes. */
     fun isNear(context: Context, now: Long = System.currentTimeMillis()): Boolean =
-        events(Lights.load(context), Lights.loadPresets(context), now).any { it.at in now..now + NEAR_MS }
+        events(Lights.load(context), Lights.loadPresets(context), now, moods = Moods.coming(context)).any { it.at in now..now + NEAR_MS }
 
     private const val NEAR_MS = 10 * 60_000L
 
@@ -123,7 +131,7 @@ object Times {
     fun schedule(context: Context) {
         val lights = if (Lights.list.isNotEmpty()) Lights.list.toList() else Lights.load(context)
         val presets = if (Lights.list.isNotEmpty()) Lights.presets.toList() else Lights.loadPresets(context)
-        val next = events(lights, presets, System.currentTimeMillis()).firstOrNull()
+        val next = events(lights, presets, System.currentTimeMillis(), moods = Moods.coming(context, lights)).firstOrNull()
         val pi = pending(context)
         if (next == null) {
             context.getSystemService(AlarmManager::class.java)?.cancel(pi)
@@ -180,13 +188,16 @@ class TimeReceiver : BroadcastReceiver() {
                                 Due(now, bits[0], bits[1] == "1", bits[2] == "1", bits.getOrNull(3)?.ifEmpty { null })
                             else null
                         }
-                    else Times.dueAt(lights, presets, now)
+                    else Times.dueAt(lights, presets, now, moods = Moods.coming(app, lights))
+                // The sunrise is a slow thing of its own.
+                if (due.any { it.preset == Moods.WAKE }) Glow.start(app, Moods.WAKE)
                 // One thing per light: the last one due wins.
-                val perLight = due.associateBy { it.address }.values.toList()
+                val perLight = due.filter { it.preset != Moods.WAKE }.associateBy { it.address }.values.toList()
                 val commands = perLight.flatMap { d ->
                     val l = lights.firstOrNull { it.address == d.address } ?: return@flatMap emptyList()
                     val p = d.preset?.let { id -> presets.firstOrNull { it.id == id } }
-                    if (d.on && p != null) Lights.presetCommands(p, l).map { l to it.second }
+                    if (d.preset == Moods.DAY) listOf(l to Protocol.white(l.kind, Moods.warmthAt(now)))
+                    else if (d.on && p != null) Lights.presetCommands(p, l).map { l to it.second }
                     else listOf(l to Protocol.power(l.kind, d.on))
                 }
                 val done = if (commands.isEmpty()) emptySet() else Ble.sendNow(app, commands)
@@ -210,7 +221,8 @@ class TimeReceiver : BroadcastReceiver() {
                         if (l.address in done) {
                             val last = mine.last()
                             val p = last.preset?.let { id -> presets.firstOrNull { it.id == id } }
-                            n = if (last.on && p != null) Lights.withPreset(n, p) else n.copy(on = last.on)
+                            n = if (last.preset == Moods.DAY) n.copy(warmth = Moods.warmthAt(now))
+                                else if (last.on && p != null) Lights.withPreset(n, p) else n.copy(on = last.on)
                         }
                         if (mine.any { it.timer } && (l.address in done || attempt >= 3)) n = n.copy(offTimerAt = 0L)
                         n

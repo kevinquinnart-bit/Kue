@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.31.4
 package art.kquinn.kuehome
 
 import android.app.TimePickerDialog
@@ -83,14 +83,17 @@ object LightPage {
     @Composable
     fun Show(address: String?, onBack: () -> Unit, onPreset: (String) -> Unit = {}) {
         val context = LocalContext.current
-        val targets = if (address == null) Lights.list.map { it.address } else listOf(address)
-        val first = (if (address == null) Lights.list.firstOrNull() else Lights.byAddress(address))
+        val targets = if (address == null) Lights.list.filter { it.isLight }.map { it.address } else listOf(address)
+        val first = (if (address == null) Lights.list.firstOrNull { !Lan.plug(it.address) } else Lights.byAddress(address))
         if (first == null) {
             LaunchedEffect(Unit) { onBack() }
             return
         }
         val title = if (address == null) "All lights" else first.name
-        var part by rememberSaveable(address) { mutableStateOf(first.show.ordinal) }
+        // What this one can do: a Wi-Fi lamp may have no colours, and a plug only goes on and off.
+        val can = if (address == null) "cwde" else Lan.can(address)
+        val parts = listOf('c', 'w', 'e').mapIndexedNotNull { i, c -> i.takeIf { c in can } }
+        var part by rememberSaveable(address) { mutableStateOf(first.show.ordinal.takeIf { it in parts } ?: parts.firstOrNull() ?: -1) }
         val anyOn = targets.any { Lights.byAddress(it)?.on == true }
 
         Column(Modifier.fillMaxSize()) {
@@ -126,9 +129,9 @@ object LightPage {
                     Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (parts.size > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("Colour", "White", "Effects").forEachIndexed { i, name ->
-                            KueSettings.MainChip(name, part == i, K.look, Modifier.weight(1f)) { part = i }
+                            if (i in parts) KueSettings.MainChip(name, part == i, K.look, Modifier.weight(1f)) { part = i }
                         }
                     }
                     when (part) {
@@ -160,7 +163,7 @@ object LightPage {
                                 }
                             }
                         }
-                        else -> {
+                        2 -> {
                             Slide("Speed", first.speed) { Lights.setSpeed(context, targets, it) }
                             Column {
                                 for (e in Effects.all) {
@@ -184,8 +187,8 @@ object LightPage {
                             }
                         }
                     }
-                    Slide("Brightness", first.brightness) { Lights.setBrightness(context, targets, maxOf(1, it)) }
-                    Button("Save as preset", main = true, icon = HomeIcons.STAR) {
+                    if ('d' in can) Slide("Brightness", first.brightness) { Lights.setBrightness(context, targets, maxOf(1, it)) }
+                    if (can.isNotEmpty()) Button("Save as preset", main = true, icon = HomeIcons.STAR) {
                         val p = Lights.savePreset(first, if (address == null) emptyList() else listOf(address))
                         Lights.told = "Saved as " + p.name + ". Set its on and off times here."
                         onPreset(p.id)
@@ -198,10 +201,33 @@ object LightPage {
                     Daily(targets, first)
 
                     if (address != null) {
-                        KueSettings.GroupLabel("This light", K.look, Modifier.padding(top = 10.dp))
+                        KueSettings.GroupLabel(
+                            if (Lan.plug(address)) "This plug" else "This light",
+                            K.look,
+                            Modifier.padding(top = 10.dp),
+                        )
+                        if (Lan.plug(address))
+                            KueSettings.Toggle(
+                                "A lamp is plugged into it",
+                                "Then it goes with All lights, presets and Somebody home. Otherwise only you switch it.",
+                                first.isLight,
+                                K.look,
+                            ) {
+                                Lights.setLamp(address, it)
+                            }
                         Name(first)
-                        KueSettings.Fact("Bluetooth name", first.btName, K.look)
-                        Button("Forget this light", icon = KueSettings.Icons.BIN) {
+                        Words("Room", 13, K.Soft)
+                        Typed(first.room.orEmpty(), "Kitchen") { Lights.setRoom(first.address, it.take(24)) }
+                        val rooms = Lights.rooms().filter { it != first.room }
+                        if (rooms.isNotEmpty())
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for (r in rooms.take(4)) KueSettings.SubChip(r, false, K.look) {
+                                    Lights.setRoom(first.address, r)
+                                }
+                            }
+                        if (Lan.isNet(address)) KueSettings.Fact("Made by", first.btName.removePrefix("Wi-Fi "), K.look)
+                        else KueSettings.Fact("Bluetooth name", first.btName, K.look)
+                        Button(if (Lan.plug(address)) "Forget this plug" else "Forget this light", icon = KueSettings.Icons.BIN) {
                             Lights.forget(first.address)
                             Lights.told = first.name + " forgotten. Find lights brings it back."
                             onBack()
@@ -209,6 +235,28 @@ object LightPage {
                     }
                 }
             }
+        }
+    }
+
+    /** A line to type in, with an edge round it. */
+    @Composable
+    fun Typed(value: String, example: String, onChange: (String) -> Unit) {
+        var now by remember { mutableStateOf(value) }
+        LaunchedEffect(value) { if (value != now.trim()) now = value }
+        Box(with(KueSettings) { Modifier.fillMaxWidth().field(K.look) }) {
+            if (now.isEmpty()) Words(example, 15, K.Soft.copy(alpha = 0.55f))
+            KueUpdate.Typing(now)
+            BasicTextField(
+                now,
+                {
+                    now = it
+                    onChange(it)
+                },
+                singleLine = true,
+                textStyle = TextStyle(color = K.Ink, fontSize = 15.sp, fontFamily = K.Poppins),
+                cursorBrush = SolidColor(K.Accent),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 
