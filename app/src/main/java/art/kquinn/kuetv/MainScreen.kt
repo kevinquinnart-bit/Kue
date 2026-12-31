@@ -333,9 +333,9 @@ private fun TopBar(
                     delay(60_000L - System.currentTimeMillis() % 60_000L)
                 }
             }
-        LaunchedEffect(time) { Weather.refresh() }
-        // Where the TV is decides its aerial list (a TV moved to Ireland gets Saorview's numbers).
         val barContext = LocalContext.current
+        LaunchedEffect(time) { Weather.refresh(barContext) }
+        // Where the TV is decides its aerial list (a TV moved to Ireland gets Saorview's numbers).
         LaunchedEffect(Weather.country) {
             if (Weather.country != null) withContext(Dispatchers.IO) { runCatching { AerialLists.repick(barContext) } }
         }
@@ -2028,7 +2028,10 @@ internal fun MainScreen(
                                             }
                                         SettingsPlan.ABOUT -> {
                                             fold("Privacy") {
-                                                Note("No KueTV server. It only talks to what you set up.")
+                                                Note(
+                                                    "No KueTV server. It talks to what you set up. For the weather at the top, ipapi.co says roughly where your internet connection is, and only that goes to Norway's weather service."
+                                                )
+                                                Note("Weather: " + Norway.CREDIT)
                                                 FocusRow(
                                                     "Permissions",
                                                     { KueSettings.openPermissions(context) },

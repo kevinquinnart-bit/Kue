@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuetv
 
 // KueTV's own drawn pictures: the parts of the app, the topics, the weather and the marks in the lists.
@@ -60,7 +60,7 @@ fun topicGlyph(key: String): Glyph =
         else -> Glyph.MORE
     }
 
-/** Open-Meteo's weather codes as one of the pictures. */
+/** The weather's number ([Norway.code]) as one of the pictures. */
 fun weatherGlyph(code: Int): Glyph =
     when (code) {
         0 -> Glyph.SUN
@@ -70,6 +70,8 @@ fun weatherGlyph(code: Int): Glyph =
         48 -> Glyph.FOG
         in 51..67,
         in 80..82 -> Glyph.RAIN
+        68,
+        83,
         in 71..77,
         85,
         86 -> Glyph.SNOW

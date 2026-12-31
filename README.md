@@ -34,3 +34,6 @@ Every push to the `main` branch builds the app and publishes it as `KueTV.apk` o
 - [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) by the k2-fsa project (Apache License 2.0) and [ONNX Runtime](https://github.com/microsoft/onnxruntime) by Microsoft (MIT)
 - On the device: [Kroko ASR](https://huggingface.co/Banafo/Kroko-ASR) by Banafo (CC BY-SA)
 - On the cloud recorder: [Parakeet TDT 0.6B V2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) or [Parakeet TDT-CTC 110M](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m) by NVIDIA (CC BY 4.0)
+
+Weather: based on data from MET Norway (api.met.no), CC BY 4.0, by the terms at api.met.no/doc/TermsOfService (accepted 31
+December 2026).
