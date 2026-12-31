@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2026.12.31.2
 package art.kquinn.kuesounds
 
 import android.content.Intent
@@ -264,7 +264,7 @@ object OnlineUi {
                         pick = ""
                     }
                 }
-            else if (part == GENRES) items(TAGS.chunked(3), key = { "t:" + it.first() }) { three -> Tiles(three) }
+            else if (part == GENRES) items(TAGS.chunked(2), key = { "t:" + it.first() }) { two -> Genres(two) }
             else if (part == PLACES) {
                 item(key = "which") {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -272,8 +272,7 @@ object OnlineUi {
                         KueSettings.SubChip("Languages", byLanguage, Ui.look) { byLanguage = true }
                     }
                 }
-                @Suppress("UNCHECKED_CAST")
-                val all = (got as? List<Radio.Group>).orEmpty()
+                @Suppress("UNCHECKED_CAST") val all = (got as? List<Radio.Group>).orEmpty()
                 if (!byLanguage)
                     items(near(home()), key = { "n:$it" }) { code ->
                         val count = all.find { it.code == code }?.let { String.format("%,d", it.stations) }.orEmpty()
@@ -333,21 +332,19 @@ object OnlineUi {
         }
     }
 
-    /** Three genres side by side, all the same size. */
+    /** Two genres side by side, each a word to tap. */
     @Composable
-    private fun Tiles(tags: List<String>) {
+    private fun Genres(tags: List<String>) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (t in tags)
-                Box(
-                    Modifier.weight(1f)
-                        .height(60.dp)
-                        .surface(Ui.look, fill = K.Raised)
-                        .clickable(onClickLabel = tagName(t)) { pick = "T:$t" },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Ui.Words(tagName(t), 15, bold = true, centre = true)
-                }
-            repeat(3 - tags.size) { Spacer(Modifier.weight(1f)) }
+            for (t in tags) Box(
+                Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tagName(t)) {
+                    pick = "T:$t"
+                },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Ui.Words(tagName(t), 17, bold = true)
+            }
+            repeat(2 - tags.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 
