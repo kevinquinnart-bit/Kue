@@ -1,3 +1,5 @@
 Test Case '-[Checks.Checks testPages]' started.
-Test Case '-[Checks.Checks testPages]' passed (412.727 seconds).
-** TEST EXECUTE SUCCEEDED **
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 1: no "Add your sounds" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:185: error: -[Checks.Checks testPages] : Failed to get matching snapshot: Application art.kquinn.kuesounds is not running
+Test Case '-[Checks.Checks testPages]' failed (131.641 seconds).
+** TEST EXECUTE FAILED **
