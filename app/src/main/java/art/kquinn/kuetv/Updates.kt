@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuetv
 
 import android.app.NotificationChannel
@@ -177,6 +177,10 @@ object Updates {
     private fun installerStays(context: Context): Boolean =
         isTv(context) && !isFire(context) && Storage.free(context) > 600L * 1024 * 1024
 
+    /** Whether updates come down and go on without being asked for: the switch in Settings, on to start. */
+    fun auto(context: Context): Boolean =
+        if (Prepared.suits(context)) Prepared.on(context) else KueUpdate.byItself(context)
+
     @Volatile private var fetching = false
 
     /** The build last handed to the installer, and when. */
@@ -192,7 +196,7 @@ object Updates {
      * download happens out of sight). If the background download fails, the offer still pops up and does the download
      * itself. Call off the main thread.
      */
-    fun checkAndFetch(context: Context) {
+    fun checkAndFetch(context: Context, byHand: Boolean = false) {
         val latest = runCatching {
             check()
         }
@@ -207,6 +211,11 @@ object Updates {
             return
         }
         if (latest.code == putOff) return
+        // Auto update switched off: nothing comes down until Update is pressed.
+        if (!byHand && !auto(context)) {
+            offer = latest
+            return
+        }
         // An update is with the installer and not on yet: nothing more until it is, so two installers never stack up.
         if (handedOver > BuildConfig.VERSION_CODE && SystemClock.uptimeMillis() - handedAt < 10 * 60_000L) {
             Report.note(
@@ -401,6 +410,7 @@ object Updates {
         val file = downloadChecked(context, progress)
         readyCode = buildInside(context, file)?.toInt() ?: readyCode
         ready = file
+        intoInstaller(context)
     }
 
     /** Whether the device lets KueTV put apps on. Fire TV and phones ask for this once, in their own settings. */

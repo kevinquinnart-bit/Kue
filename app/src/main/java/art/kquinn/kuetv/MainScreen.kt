@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2026.12.31.2
 package art.kquinn.kuetv
 
 import android.content.Intent
@@ -1763,8 +1763,7 @@ internal fun MainScreen(
                                         SettingsIndex.find(typedQuery).filter {
                                             when (it.label) {
                                                 SettingsIndex.IRISH -> library.hasIrish
-                                                Prepared.LABEL -> Prepared.suits(context)
-                                                UpdateSwitch.ON_A_PHONE -> UpdateSwitch.suitsPhone(context)
+                                                UpdateSwitch.LABEL -> UpdateSwitch.suits(context)
                                                 else -> true
                                             }
                                         }

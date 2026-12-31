@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuetv
 
 import android.content.ClipData
@@ -212,6 +212,8 @@ internal fun UpdateOfferCard(
 ) {
     val phone = LocalPhone.current
     val context = LocalContext.current
+    // Asked again when the switch in Settings is turned, so that the words follow it.
+    val quiet = Choices.changes.let { phone && KueUpdate.quiet(context) }
     val u = rememberUpdateGo(latest)
     SideEffect { tap[0] = u.go }
     Row(
@@ -229,7 +231,7 @@ internal fun UpdateOfferCard(
                 ?: ("KueTV " +
                     latest.name +
                     " is ready." +
-                    if (phone && KueUpdate.quiet(context)) " Update now, or it goes on soon after you leave." else ""),
+                    if (quiet) " Update now, or it goes on soon after you leave." else ""),
             color = Ink,
             fontSize = if (phone) 15.sp else 18.sp,
             maxLines = 3,
@@ -264,9 +266,12 @@ internal fun UpdateOfferCard(
 
 /** The switch for updates going on by themselves: on a phone once KueTV is left, on a TV while it is off. */
 object UpdateSwitch {
-    const val ON_A_PHONE = "Update by itself"
+    const val LABEL = "Auto update"
 
-    fun suitsPhone(context: Context): Boolean = !isTv(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    private fun suitsPhone(context: Context) = !isTv(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    /** Whether there is a choice here: before Android 12 the device asks about every update. */
+    fun suits(context: Context): Boolean = Prepared.suits(context) || suitsPhone(context)
 
     @Composable
     fun Row() {
@@ -274,14 +279,16 @@ object UpdateSwitch {
         val changes = Choices.changes
         if (Prepared.suits(context)) {
             val on = remember(changes) { Prepared.on(context) }
-            FocusRow(Prepared.LABEL, { Prepared.on(context, !on) }, look = Look.OTHER, switch = on)
+            val below = "On: while the TV is in standby. Off: only when you press Update."
+            FocusRow(LABEL, { Prepared.on(context, !on) }, look = Look.OTHER, below = below, switch = on)
         } else if (suitsPhone(context)) {
             val on = remember(changes) { KueUpdate.byItself(context) }
             val turn = {
                 KueUpdate.byItself(context, !on)
                 Choices.touch()
             }
-            FocusRow(ON_A_PHONE, turn, look = Look.OTHER, below = "A few minutes after you leave KueTV", switch = on)
+            val below = "On: a few minutes after you leave KueTV. Off: only when you tap Update."
+            FocusRow(LABEL, turn, look = Look.OTHER, below = below, switch = on)
         }
     }
 }
@@ -496,7 +503,7 @@ private fun rememberUpdateGo(latest: Updates.Latest): UpdateGo {
                         )
                         said = "A newer version is out. Getting it now…"
                         Updates.dropOffer()
-                        withContext(Dispatchers.IO) { Updates.checkAndFetch(context) }
+                        withContext(Dispatchers.IO) { Updates.checkAndFetch(context, byHand = true) }
                     } else {
                         said = "Opening the TV's installer…"
                         Report.note("Updates", "installing " + latest.name + " downloaded in the background")

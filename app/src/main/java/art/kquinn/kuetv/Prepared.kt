@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuetv
 
 import android.app.AlarmManager
@@ -32,8 +32,6 @@ import okhttp3.Request
  * Android 12 and later let an app do this to itself without asking. A TV that asks all the same isn't tried again.
  */
 object Prepared {
-    const val LABEL = "Update while the TV is in standby"
-
     /** On the installer's answers to this, which nobody at the TV asked for: no question of its is shown. */
     const val QUIETLY = "quietly"
 

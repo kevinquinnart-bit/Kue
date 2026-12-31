@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuetv
 
 import android.app.AlarmManager
@@ -8,6 +8,7 @@ import android.app.job.JobScheduler
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.PowerManager
@@ -143,6 +144,18 @@ class KueUpdateTest {
         KueUpdate.byItself(app, true)
         look()
         assertTrue(hasGoneOn())
+    }
+
+    @Test
+    fun autoUpdateIsOnUntilSwitchedOff() {
+        assertTrue(Updates.auto(app))
+        KueUpdate.byItself(app, false)
+        assertFalse(Updates.auto(app))
+        // A TV has its own switch, as updates go on there while it is in standby.
+        shadowOf(app.packageManager).setSystemFeature(PackageManager.FEATURE_LEANBACK, true)
+        assertTrue(Updates.auto(app))
+        Prepared.on(app, false)
+        assertFalse(Updates.auto(app))
     }
 
     /** As after the first time, when the phone's browser put the app on. */
