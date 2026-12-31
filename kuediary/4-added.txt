@@ -19,11 +19,9 @@
   Year
 * Tasks
   Tasks
-  Put your name on the cover.
-  Name or initials
-  Name or initials
-* Not now
-  Not now
+  Let KueDiary put your diary in the phone's calendar, so the Calendar app and its widgets show it.
+* Allow the calendar
+  Allow the calendar
 * Month before
 * December 2026
   December 2026
@@ -107,11 +105,15 @@
   3
   Thursday 31 December
   Today
-  Next: Dentist in 20 min
-* 06:00, Dentist, 07:00
-  06:00
-  Dentist
+  Next: Dentist in 2 min
+* 07:00, Dentist, 08:00
   07:00
+  Dentist
+  08:00
+* Read it to me
+  Read it to me
+* When I'm free
+  When I'm free
 * Diary
   Diary
 * Journal

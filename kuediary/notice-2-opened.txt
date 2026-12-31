@@ -1,0 +1,66 @@
+  KueDiary
+* Save
+  Save
+  Change task
+* Mark done
+  Mark done
+* Quick words
+  Quick words
+* Send
+  Send
+* Show a code
+  Show a code
+* Speak
+* Entry
+  Entry
+* Task
+  Task
+* Which diary, My diary
+  My diary
+* Start day, Thu 31 Dec
+  Thu 31 Dec
+* Start time, 07:05
+  07:05
+  All day
+  All day
+  Some time, no day yet
+  Some time, no day yet
+  It takes
+* How long it takes, 30 min
+  30 min
+  . Next free:
+* Today 09:00
+  Today 09:00
+* Tomorrow 09:00
+  Tomorrow 09:00
+* Sat 2 09:00
+  Sat 2 09:00
+* Repeats, No repeat
+  No repeat
+* Remind me, At the time
+  At the time
+* Another reminder
+  Another reminder
+  Where
+  Where
+  Notes
+  Notes
+* Speak
+* Video call
+  Video call
+* People
+  People
+* Take with you
+  Take with you
+* Ticket or file
+  Ticket or file
+* Colour
+  Colour
+* Time zone
+  Time zone
+* Count down
+  Count down
+* Seal the notes
+  Seal the notes
+* Delete
+  Delete

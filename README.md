@@ -76,6 +76,6 @@ Went through its pages. Builds for a real iPhone.
 
 ## [KueDiary](kuediary)
 
-Stopped part way through its pages. Builds for a real iPhone.
+Went through its pages. Builds for a real iPhone.
 
-<img src="kuediary/light.png" width="24%" alt="KueDiary"> <img src="kuediary/add-1-repeats.png" width="24%" alt="KueDiary"> <img src="kuediary/set-2-weather.png" width="24%" alt="KueDiary"> <img src="kuediary/4-added.png" width="24%" alt="KueDiary">
+<img src="kuediary/light.png" width="24%" alt="KueDiary"> <img src="kuediary/notice-1-planned.png" width="24%" alt="KueDiary"> <img src="kuediary/entry-2-code.png" width="24%" alt="KueDiary"> <img src="kuediary/view-4-year.png" width="24%" alt="KueDiary">

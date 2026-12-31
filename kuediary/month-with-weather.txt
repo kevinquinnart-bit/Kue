@@ -19,11 +19,9 @@
   Year
 * Tasks
   Tasks
-  Put your name on the cover.
-  Name or initials
-  Name or initials
-* Not now
-  Not now
+  Let KueDiary put your diary in the phone's calendar, so the Calendar app and its widgets show it.
+* Allow the calendar
+  Allow the calendar
 * Month before
 * December 2026
   December 2026
@@ -143,18 +141,18 @@
   Thursday 31 December
   Today
   21 Tevet 5787
-  Next: Choir practice in 3 min
-* 06:00, Choir practice, 07:00, Palm Hall, York · Every week
-  06:00
+  Now: Choir practice, 44 min left
+* 07:00, Choir practice, 08:00, Palm Hall, York · Every week
+  07:00
   Choir practice
-  07:00
+  08:00
   Palm Hall, York · Every week
-  Thursday 7 January
-  28 Tevet 5787
-* 06:00, 07:00
-  06:00
+* 07:00, Dentist
   07:00
-  In 7 days
+  Dentist
+  Friday 1 January
+  22 Tevet 5787
+  Tomorrow
 * Diary
   Diary
 * Journal

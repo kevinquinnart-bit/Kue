@@ -11,16 +11,16 @@
   My diary
 * Start day, Thu 31 Dec
   Thu 31 Dec
-* Start time, 06:00
-  06:00
+* Start time, 07:00
+  07:00
   All day
   All day
   to
 * End day, Thu 31 Dec
   Thu 31 Dec
-* End time, 07:00
-  07:00
-  At the same time as Dentist, 06:00
+* End time, 08:00
+  08:00
+  At the same time as Dentist, 07:00
 * Repeats, Every week
   Every week
 * Remind me, 30 min before
@@ -32,8 +32,6 @@
 * Speak
   Typing Predictions
   “P”
-  Please
-  Play
 * Emoji
 * Dictate
 * Dictate

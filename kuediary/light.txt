@@ -3,9 +3,9 @@
 * Account, No account needed
   Account
   No account needed
-* KueDiary, 2 entries
+* KueDiary, 5 entries
   KueDiary
-  2 entries
+  5 entries
 * Look and feel, Text size 3 of 5
   Look and feel
   Text size 3 of 5

@@ -19,6 +19,9 @@
   Year
 * Tasks
   Tasks
+  Let KueDiary put your diary in the phone's calendar, so the Calendar app and its widgets show it.
+* Allow the calendar
+  Allow the calendar
   Already have a diary in Google, Outlook or iCloud? Bring it in.
 * Bring in your other calendars
   Bring in your other calendars
@@ -107,8 +110,6 @@
   Today
 * Nothing on. Tap to add.
   Nothing on. Tap to add.
-* When I'm free
-  When I'm free
 * Diary
   Diary
 * Journal

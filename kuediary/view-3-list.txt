@@ -23,61 +23,61 @@
 * Thu, 31
   Thu
   31
-* 06:00, Choir practice, 07:00, Palm Hall, York · Every week
-  06:00
+* 07:00, Choir practice, 08:00, Palm Hall, York · Every week
+  07:00
   Choir practice
-  07:00
+  08:00
   Palm Hall, York · Every week
-* 06:00, Dentist, 07:00
-  06:00
-  Dentist
+* 07:00, Dentist, 08:00
   07:00
+  Dentist
+  08:00
   January 2027
 * Thu, 7
   Thu
   7
-* 06:00, Choir practice, 07:00, Palm Hall, York · Every week
-  06:00
-  Choir practice
+* 07:00, Choir practice, 08:00, Palm Hall, York · Every week
   07:00
+  Choir practice
+  08:00
   Palm Hall, York · Every week
 * Thu, 14
   Thu
   14
-* 06:00, Choir practice, 07:00, Palm Hall, York · Every week
-  06:00
-  Choir practice
+* 07:00, Choir practice, 08:00, Palm Hall, York · Every week
   07:00
+  Choir practice
+  08:00
   Palm Hall, York · Every week
 * Thu, 21
   Thu
   21
-* 06:00, Choir practice, 07:00, Palm Hall, York · Every week
-  06:00
-  Choir practice
+* 07:00, Choir practice, 08:00, Palm Hall, York · Every week
   07:00
+  Choir practice
+  08:00
   Palm Hall, York · Every week
 * Thu, 28
   Thu
   28
-* 06:00, Choir practice, 07:00, Palm Hall, York · Every week
-  06:00
-  Choir practice
+* 07:00, Choir practice, 08:00, Palm Hall, York · Every week
   07:00
+  Choir practice
+  08:00
   Palm Hall, York · Every week
   February 2027
 * Thu, 4
   Thu
   4
-* 06:00, Choir practice, 07:00, Palm Hall, York · Every week
-  06:00
-  Choir practice
+* 07:00, Choir practice, 08:00, Palm Hall, York · Every week
   07:00
+  Choir practice
+  08:00
   Palm Hall, York · Every week
 * Thu
   Thu
-* 06:00, Choir practice
-  06:00
+* 07:00, Choir practice
+  07:00
   Choir practice
   March 2027
 * Diary

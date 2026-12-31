@@ -24,7 +24,6 @@
   Horizontal scroll bar, 1 page
   Vertical scroll bar, 1 page
   Horizontal scroll bar, 1 page
-  Toolbar
 * Sort and Filter
 * Search
    Location Is Included

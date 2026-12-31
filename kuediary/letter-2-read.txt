@@ -1,30 +1,60 @@
   KueDiary
-* Cancel
-  Photos
-* Photos
-* Collections
-  Photos
-  Private Access to Photos, Your photo library is shown here, but “KueDiary” can only access the items you select.
-* Close
-* Learn More…
-  Learn More…
-  Private Access to Photos, Your photo library is shown here, but “KueDiary” can only access the items you select.
-* Close
-* Learn More…
-  Learn More…
-  Photo, May 12, 9:00 AM, Photo, March 30, 2018, 7:14 PM, Photo, August 08, 2012, 9:55 PM, Photo, August 08, 2012, 9:29 PM
-  Photo, May 12, 9:00 AM
-  Photo, March 30, 2018, 7:14 PM
-  Photo, August 08, 2012, 9:55 PM
-  Photo, August 08, 2012, 9:29 PM
-  Photo, August 08, 2012, 6:52 PM
-  Photo, March 13, 2011, 12:17 AM
-  Photo, October 09, 2009, 9:09 PM
-  Vertical scroll bar, 1 page
-  Horizontal scroll bar, 1 page
-  Vertical scroll bar, 1 page
-  Horizontal scroll bar, 1 page
-  Toolbar
-* Sort and Filter
-* Search
-   Location Is Included
+* Save
+  Save
+  Add to diary
+  What's on
+  What's on
+* Speak
+* Paste a message
+  Paste a message
+* Photo of a letter
+  Photo of a letter
+  Reading it
+* Entry
+  Entry
+* Task
+  Task
+* Which diary, My diary
+  My diary
+* Start day, Thu 31 Dec
+  Thu 31 Dec
+* Start time, 08:00
+  08:00
+  All day
+  All day
+  to
+* End day, Thu 31 Dec
+  Thu 31 Dec
+* End time, 09:00
+  09:00
+* Repeats, No repeat
+  No repeat
+* Remind me, 30 min before
+  30 min before
+* Another reminder
+  Another reminder
+  Where
+  Where
+  Notes
+  Notes
+* Speak
+* Video call
+  Video call
+* People
+  People
+* Getting there
+  Getting there
+* Take with you
+  Take with you
+* Ticket or file
+  Ticket or file
+* Colour
+  Colour
+* Time zone
+  Time zone
+* Count down
+  Count down
+* Doesn't take up the time
+  Doesn't take up the time
+* Seal the notes
+  Seal the notes

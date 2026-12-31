@@ -18,17 +18,17 @@
   Task
 * Which diary, My diary
   My diary
-* Start day, Thu 11 Feb
-  Thu 11 Feb
-* Start time, 06:00
-  06:00
+* Start day, Thu 28 Jan
+  Thu 28 Jan
+* Start time, 07:00
+  07:00
   All day
   All day
   to
-* End day, Thu 11 Feb
-  Thu 11 Feb
-* End time, 07:00
-  07:00
+* End day, Thu 28 Jan
+  Thu 28 Jan
+* End time, 08:00
+  08:00
 * Repeats, Every week
   Every week
 * Remind me, 30 min before

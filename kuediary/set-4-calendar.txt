@@ -1,9 +1,5 @@
   KueDiary
   Settings
-* Dates and times
-  Dates and times
-* What shows
-  What shows
 * Invites and video calls
   Invites and video calls
 * Quick words
@@ -16,14 +12,14 @@
 * Daily, Off
   Daily
   Off
-* Phone calendar, On
+* Phone calendar, Off
   Phone calendar
-  On
+  Off
   Share with other apps, Share with other apps, The Calendar app, its widgets and KuePhone can show your diary.
   Share with other apps
   The Calendar app, its widgets and KuePhone can show your diary.
+* Show the diary in Calendar
   Show the diary in Calendar
-  On
 * Look and feel, Text size 3 of 5
   Look and feel
   Text size 3 of 5
@@ -33,3 +29,8 @@
 * Backup and sync, 1 copy kept on this phone
   Backup and sync
   1 copy kept on this phone
+* Privacy and storage, Your diary stays on this phone
+  Privacy and storage
+  Your diary stays on this phone
+* Your Kue apps
+  Your Kue apps

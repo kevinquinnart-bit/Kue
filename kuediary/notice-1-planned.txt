@@ -1,38 +1,39 @@
   KueDiary
-* Save
-  Save
-  Add to diary
+* Diary
+  Diary
+* Search the diary
+* Speak an entry
+* Add to the diary
+* Settings
+* Month
+  Month
+* Week
+  Week
+* 3 days
+  3 days
+* Day
+  Day
+* List
+  List
+* Year
+  Year
+* Tasks
+  Tasks
+  Ring the bank tomorrow at ten
+  Ring the bank tomorrow at ten
 * Speak
-* Entry
-  Entry
-* Task
-  Task
-* Which diary, My diary
-  My diary
-* Start day, Thu 31 Dec
-  Thu 31 Dec
-* Start time, 06:00
-  06:00
-  All day
-  All day
-  to
-* End day, Thu 31 Dec
-  Thu 31 Dec
-* End time, 07:00
-  07:00
-  At the same time as Choir practice, 06:00 and Dentist, 06:00
-* Repeats, No repeat
-  No repeat
-* Remind me, 30 min before
-  30 min before
-* Another reminder
-  Another reminder
-  Where
-  Where
-  Notes
-  Notes
-* Speak
+  Today  1
+* Water the plants, 07:05
+  Water the plants
+  07:05
+  Coming up  1
+* Ring the bank, Tomorrow · 10:00
+  Ring the bank
+  Tomorrow · 10:00
   Typing Predictions
+  I
+  The
+  I’m
 * Emoji
 * Dictate
 * Dictate

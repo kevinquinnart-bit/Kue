@@ -11,12 +11,11 @@
 * Weather, Off
   Weather
   Off
-  The next two weeks' weather on every day, and rain on the hours it's due.
+  The next nine days' weather on every day, and rain on the hours it's due.
 * Find
   Find
-* York, PA, United States
-  York, PA, United States
-  Weather: Open-Meteo.com, CC BY 4.0. Only the place is sent.
+  No place by that name was found. Check you're online, or try the nearest big town.
+  Weather: Based on data from MET Norway (api.met.no), CC BY 4.0. Only the place is sent, to about a kilometre.
   Typing Predictions
   “Y”
   You
