@@ -2,7 +2,6 @@
 package art.kquinn.kuesounds
 
 import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasScrollToIndexAction
 import org.robolectric.Shadows.shadowOf
 import android.os.SystemClock
@@ -630,7 +629,7 @@ class ScreensTest : Pictures() {
     @Test
     fun homeOnHisPhone() = tapped("88-home", listOf(Screen.Home), settleMs = 900)
 
-    /** The cards come in the order of the buttons, round to the first again, and each lights its own. */
+    /** One card a button, in the buttons' order and round to the first again, and each lights its own. */
     @Config(qualifiers = "w360dp-h806dp-xhdpi")
     @Test
     fun homeButtonsFollowTheCards() {
@@ -642,9 +641,7 @@ class ScreensTest : Pictures() {
         )
         tapped("139-home-card-1", listOf(Screen.Home), settleMs = 900)
         val cards = compose.onAllNodes(hasScrollToIndexAction())[0]
-        val all = cards.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange]
-        println("CARDS at " + all.value() + " of " + all.maxValue())
-        for (i in 2..9) {
+        for (i in 2..6) {
             cards.performTouchInput { swipeLeft(right * 0.8f, right * 0.2f, durationMillis = 200) }
             compose.waitForIdle()
             compose.mainClock.advanceTimeBy(1_000)

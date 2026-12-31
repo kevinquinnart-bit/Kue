@@ -1,4 +1,4 @@
-// v2026.12.31.2
+// v2026.12.31.3
 package art.kquinn.kuesounds
 
 import androidx.compose.animation.core.Animatable
@@ -46,12 +46,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -70,6 +68,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -87,7 +86,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Calendar
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.sin
@@ -217,7 +215,7 @@ object Front {
                 // Not signed in to anything: where to bring music in from, first thing.
                 if (!Ui.signedIn) Box(Modifier.padding(horizontal = 16.dp)) { Ui.AddMusic() }
                 Box(with(Motion) { Modifier.arriving(0, since) }) {
-                    CarryOn(go, (pills + relax).map { it.name }) { part = it }
+                    CarryOn(go, pills) { part = it }
                 }
                 Pills(pills, part, since)
                 if (recent.isNotEmpty()) {
@@ -266,9 +264,7 @@ object Front {
                             Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            relax.forEachIndexed { i, sp ->
-                                Box(Modifier.weight(1f)) { Stone(sp, i, size, lit = sp.name == part) }
-                            }
+                            relax.forEachIndexed { i, sp -> Box(Modifier.weight(1f)) { Stone(sp, i, size) } }
                         }
                     }
                 }
@@ -398,13 +394,13 @@ object Front {
      * set to Remove animations.
      */
     @Composable
-    private fun Stone(sp: Spot, index: Int, size: TextUnit, lit: Boolean) =
-        RoundSign(sp.name, sp.icon, index, fit = size, lit = lit, onClick = sp.go)
+    private fun Stone(sp: Spot, index: Int, size: TextUnit) =
+        RoundSign(sp.name, sp.icon, index, fit = size, onClick = sp.go)
 
     /**
      * A round raised sign with its name under it. [circle] is its size and [words] the name's, or [fit], the one for
      * its row (see [oneSize]); [wait] how long before the first pops in; [art] a picture to fill it instead of the
-     * sign; [lit] turns the sign yellow.
+     * sign.
      */
     @Composable
     internal fun RoundSign(
@@ -416,7 +412,6 @@ object Front {
         fit: TextUnit = words.sp,
         wait: Long = 380L,
         art: Any? = null,
-        lit: Boolean = false,
         onClick: () -> Unit,
     ) {
         val still = Motion.still()
@@ -489,13 +484,7 @@ object Front {
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().padding(2.dp).clip(CircleShape),
                     )
-                else
-                    KueSettings.Icon(
-                        icon,
-                        circle * 0.5f,
-                        if (lit) K.Accent else K.KueBlue,
-                        SongIcons.lineFor(icon, 1.8f),
-                    )
+                else KueSettings.Icon(icon, circle * 0.5f, K.KueBlue, SongIcons.lineFor(icon, 1.8f))
             }
             // One line, shrinking to fit.
             BasicText(
@@ -860,9 +849,16 @@ object Front {
         }
     }
 
-    /** [cards] in the order of the buttons under them, [order]; those from the same part stay as they were. */
-    internal fun <T> inTurn(cards: List<T>, order: List<String>, part: (T) -> String): List<T> =
-        cards.sortedBy { c -> order.indexOf(part(c)).let { if (it < 0) order.size else it } }
+    /**
+     * One card for each of the [buttons], in their order: the first of [cards] from its part, or [plain] when there is
+     * none.
+     */
+    internal fun <T> onePerButton(
+        cards: List<T>,
+        buttons: List<String>,
+        part: (T) -> String,
+        plain: (String) -> T,
+    ): List<T> = buttons.map { b -> cards.firstOrNull { part(it) == b } ?: plain(b) }
 
     /** One card of the carry-on strip. */
     private class Card(
@@ -882,14 +878,10 @@ object Front {
         val playGlyph: Glyph = Glyph.PLAY,
         /** What is playing now: back and on buttons either side of the play button, and the times under the bar. */
         val now: Boolean = false,
+        /** Whether it has something to play, and so the yellow button; without, a tap opens its part. */
+        val plays: Boolean = true,
         val go: () -> Unit,
-    ) {
-        /** What tells it from the others, however they change. */
-        val id: String
-            get() = if (now) NOW else "$label|$title"
-    }
-
-    private const val NOW = "now"
+    )
 
     /** How many times round the cards can be turned, either way, before they stop: more than anyone would. */
     private const val ROUNDS = 1_000
@@ -905,13 +897,14 @@ object Front {
         }
 
     /**
-     * The card at the top, turning by itself every 7 seconds: what is playing now, books and podcasts part-heard, the
-     * last song played, a new episode, the newest album, the last station, a mix, and late at night something to sleep
-     * to. With nothing at all, a welcome. They come in the [order] of the buttons under them, round and round, starting
-     * from what is playing. [onPart] is told the part of KueSounds the card in front is from, each time it changes.
+     * The card at the top, turning by itself every 7 seconds: one for each of the [buttons] under it, in their order,
+     * round and round, starting from what is playing. Each shows the first there is of what is playing now, what is part
+     * heard or read, and what was last played or is new; with none of them, the part itself. With nothing at all in
+     * KueSounds, a welcome. [onPart] is told the part the card in front is from, each time it changes.
      */
     @Composable
-    fun CarryOn(go: (Screen) -> Unit, order: List<String>, onPart: (String) -> Unit) {
+    fun CarryOn(go: (Screen) -> Unit, buttons: List<Spot>, onPart: (String) -> Unit) {
+        val context = LocalContext.current
         val cards = ArrayList<Card>()
         if (Playing.active) {
             cards +=
@@ -930,8 +923,7 @@ object Front {
                     go(Screen.NowPlaying)
                 }
         }
-        for (b in Books.inProgress().take(2)) {
-            if (Playing.currentId.startsWith(Books.PREFIX + b.id)) continue
+        Books.inProgress().firstOrNull()?.let { b ->
             cards +=
                 Card(
                     "Carry on reading or listening",
@@ -945,9 +937,8 @@ object Front {
                     go(Screen.BookPage(b.id))
                 }
         }
-        val episodes = remember(Podcasts.episodes) { Podcasts.inProgress().take(2) }
-        for (e in episodes) {
-            if (Playing.currentId == e.id || Playing.currentId == "pod:" + e.id) continue
+        val begun = remember(Podcasts.episodes) { Podcasts.inProgress().firstOrNull() }
+        begun?.let { e ->
             val show = Podcasts.showOf(e)
             cards +=
                 Card(
@@ -965,23 +956,39 @@ object Front {
                     Playing.playEpisode(e)
                 }
         }
-        if (!Playing.active) {
-            val last = remember(Scanner.data) { Stats.lastPlayed() }
-            if (last != null)
-                cards +=
-                    Card(
-                        "Last played",
-                        last.title,
-                        last.artist,
-                        Scanner.coverOf(last),
-                        { 0f },
-                        KueSettings.Icons.MUSIC,
-                        "Music",
-                    ) {
-                        Playing.play(listOf(last), 0)
-                        go(Screen.NowPlaying)
-                    }
+        Audible.started().firstOrNull()?.let { b ->
+            cards +=
+                Card(
+                    "Carry on listening",
+                    b.title,
+                    b.author.ifEmpty { "From Audible" },
+                    b.cover.takeIf { it.isNotEmpty() },
+                    { b.share },
+                    MoreIcons.HEADPHONES,
+                    "Books",
+                    play = {
+                        Audible.play(context, b)
+                        go(Screen.AudiblePlayer)
+                    },
+                ) {
+                    go(Screen.AudiblePlayer)
+                }
         }
+        val last = remember(Scanner.data, Playing.currentId) { Stats.lastPlayed() }
+        if (last != null)
+            cards +=
+                Card(
+                    "Last played",
+                    last.title,
+                    last.artist,
+                    Scanner.coverOf(last),
+                    { 0f },
+                    KueSettings.Icons.MUSIC,
+                    "Music",
+                ) {
+                    Playing.play(listOf(last), 0)
+                    go(Screen.NowPlaying)
+                }
         // A new episode of a show you follow, out in the last week and not started.
         val fresh =
             remember(Podcasts.episodes) {
@@ -989,11 +996,10 @@ object Front {
                 Podcasts.latest(30).firstOrNull {
                     it.published >= week &&
                         !Podcasts.isPlayed(it.id) &&
-                        Podcasts.position(it.id) == 0L &&
-                        it !in episodes
+                        Podcasts.position(it.id) == 0L
                 }
             }
-        if (fresh != null && Playing.currentId != "pod:" + fresh.id) {
+        if (fresh != null) {
             val show = Podcasts.showOf(fresh)
             cards +=
                 Card(
@@ -1033,7 +1039,7 @@ object Front {
                 }
         // The station you had on last, or else one of your favourites.
         val station = remember(Sync.entries) { Radio.recent().firstOrNull() ?: Radio.favourites().firstOrNull() }
-        if (station != null && !Playing.isRadio)
+        if (station != null)
             cards +=
                 Card(
                     "Your radio",
@@ -1077,45 +1083,30 @@ object Front {
                     go(Screen.NowPlaying)
                 }
         }
-        // Late in the evening, and nothing playing: something to fall asleep to.
-        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        if (!Playing.isPlaying && (hour >= 21 || hour < 4))
-            cards +=
-                Card(
-                    "Wind down",
-                    "Sounds to fall asleep to",
-                    "Rain, sea, fan and more, with a timer",
-                    null,
-                    { 0f },
-                    MoreIcons.MOON,
-                    "Sleep",
-                ) {
-                    go(Screen.Relax("sleep"))
-                }
         if (cards.isEmpty()) {
             LaunchedEffect(Unit) { onPart("Music") }
             Welcome()
             return
         }
-        val turn = inTurn(cards, order) { it.part }
-        val ids = turn.map { it.id }
-        // The card in front stays in front as others come and go; something starting to play comes to the front.
-        var front by rememberSaveable { mutableStateOf("") }
-        val before = remember { arrayOf(emptyList<String>()) }
-        val start =
-            remember(ids) {
-                val at = if (NOW in ids && NOW !in before[0]) ids.indexOf(NOW) else ids.indexOf(front)
-                val gone = before[0].indexOf(front).coerceIn(0, ids.lastIndex)
-                before[0] = ids
-                if (at >= 0) at else gone
+        val names = buttons.map { it.name }
+        val turn =
+            onePerButton(cards, names, { it.part }) { name ->
+                val b = buttons.first { it.name == name }
+                Card(name, PLAIN[name] ?: name, "", null, { 0f }, b.icon, name, plays = false, go = b.go)
             }
-        key(ids) {
-            Strip(turn, start) {
-                front = it.id
-                onPart(it.part)
-            }
-        }
+        val start = remember { if (Playing.active) names.indexOf(partPlaying()).coerceAtLeast(0) else 0 }
+        Strip(turn, start) { onPart(it.part) }
     }
+
+    /** What the card of a part says when there is nothing of it to show yet. */
+    private val PLAIN =
+        mapOf(
+            "Music" to "Songs, albums and artists",
+            "Podcasts" to "Find a podcast to follow",
+            "Books" to "Audiobooks and ebooks",
+            "Radio" to "Stations from all over the world",
+            "Playlists" to "Your playlists, all in one place",
+        )
 
     /** The cards of [turn] one after another, from the one at [start], round and round; [onFront] is told each. */
     @Composable
@@ -1128,7 +1119,7 @@ object Front {
                 if (count < 2) count else count * ROUNDS
             }
         val now = turn[pager.currentPage % count]
-        LaunchedEffect(now.id, now.part) { onFront(now) }
+        LaunchedEffect(now.part) { onFront(now) }
         // Turns to the next card every 7 seconds; a swipe or a touch starts the wait again.
         val held by pager.interactionSource.collectIsDraggedAsState()
         // Waits on the page it has come to rest on, not the one it is passing: that one changes mid-turn, which would
@@ -1237,18 +1228,19 @@ object Front {
                                 ) {
                                     Sign(Glyph.PREVIOUS, 20.dp, on.ink)
                                 }
-                            Box(
-                                Modifier.size(50.dp)
-                                    .clip(CircleShape)
-                                    .background(on.accent)
-                                    .clickable(
-                                        onClickLabel = if (c.playGlyph == Glyph.PAUSE) "Pause" else "Play",
-                                        onClick = tap,
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Sign(c.playGlyph, 23.dp, on.page)
-                            }
+                            if (c.plays)
+                                Box(
+                                    Modifier.size(50.dp)
+                                        .clip(CircleShape)
+                                        .background(on.accent)
+                                        .clickable(
+                                            onClickLabel = if (c.playGlyph == Glyph.PAUSE) "Pause" else "Play",
+                                            onClick = tap,
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Sign(c.playGlyph, 23.dp, on.page)
+                                }
                             if (c.now)
                                 Box(
                                     Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Next") {
