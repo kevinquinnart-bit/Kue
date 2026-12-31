@@ -7,9 +7,10 @@ changed.
 
 **Left from 31 December 2026** (take each out once it has been seen). The Macs were still going through these when the
 sitting ended, so look at their pictures first: KueDiary's Tasks and a reminder tapped with the app closed (also its
-weather, from Norway now), KueTools' timer told by the iPhone, KuePhotos' edit saved and a collage, KueHealth's Breathe and
-Giving something up, KueVault's What runs out kept after opening again, KueBooks' One word at a time and Read aloud, and
-KueHome's light called Shelf, which it hadn't found.
+weather, from Norway now), KueTools' timer told by the iPhone, KuePhotos' edit saved and a collage, KueVault's What
+runs out kept after opening again, KueBooks' One word at a time and Read aloud, KueHome's light called Shelf, which it
+hadn't found, and KuePhone's keypad (0081312 is Japan) and its settings, where it says it sends no notices and no
+longer asks to.
 
 1. **Look at the last run first.** `gh api "repos/kevinquinnart-bit/Kue/actions/runs?branch=ios&per_page=4"`: put right
    whatever a check of the last catch-up found wrong.
@@ -56,6 +57,8 @@ Worth knowing:
   `NSAllowsLocalNetworking` is there too. What is `internal` in `base/` can't be reached from `parts/` and `apps/`.
 - In `steps.json`: `{"notice": "words"}` closes the app, waits for the notice with those words and taps it; `{+4}` in
   what is typed is the time four minutes from now; `{"icon": "KueDiary|Add a task"}` holds the app's icon. The
-  keyboard covers the foot of a page: swipe up before tapping there.
+  keyboard covers the foot of a page: swipe up before tapping there. A page under another still answers to its names
+  (KuePhone's days are under its keypad): `{"touch": "0.5 0.75"}` touches a place instead.
+- An app that sends nothing on an iPhone must not ask to: look at `first.png`, and at what asks in its `MainActivity`.
 - KueHome's check talks to a pretend house of lights; what they were told is in `kuehome/lights.txt` on `ios-report`.
 - Never say something was checked that wasn't. None of this has been on a real iPhone.

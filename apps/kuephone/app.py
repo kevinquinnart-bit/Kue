@@ -132,11 +132,16 @@ edits = {
         ('import android.hardware.biometrics.BiometricManager\n', 'import androidx.biometric.BiometricManager\n'),
         ('import android.hardware.biometrics.BiometricPrompt\n', 'import androidx.biometric.BiometricPrompt\n'),
         ('if (!inFront || locked()) return', 'if (!inFront) return'),
+        # Nothing is asked for that it never uses: it sends no notices here.
+        without('askNotices', 'askNoticesOnce'),
+        ('        askNoticesOnce()\n', ''),
+        (re.compile(r'        // Settings › Notifications › Update notice:.*?\n(?=        Guard\.asker = )', re.S), ''),
         ('                        if (!locked()) {\n                            opening.unlocked()\n                            greet()\n                        }\n',
          '                        greet()\n'),
     ] + drop('android.content.pm.LauncherApps', 'android.os.UserManager', 'android.app.WallpaperManager', 'androidx.activity.SystemBarStyle',
              'android.telecom.TelecomManager', 'android.app.role.RoleManager', 'android.os.CancellationSignal'),
     'Root.kt': [
+        without('askNotices'),
         instead('isDefaultHome', '/** It is always the home screen here: an iPhone keeps its own, and this one is opened from it. */\n'
                 'fun isDefaultHome(context: Context): Boolean = true'),
         instead('pullDownNotifications', 'fun pullDownNotifications(context: Context) {}'),
@@ -162,9 +167,11 @@ edits = {
         ('                        KueSettings.Go("Set today\'s picture now", "", look) { Host.wallpaperNow() }\n',
          '                        KueSettings.Go("Set today\'s picture now", "", look) { Host.wallpaperNow() }\n'
          '                        KueSettings.Go("Choose a picture", "", look) { Wall.choose(context) }\n'),
+        # Its notices on Android are calls, texts for later and a new one of it: an iPhone has none of them.
+        (re.compile(r'                val allowed =\n.*?\n(?=                KueSettings\.Group\(\n                    KueSettings\.Icons\.NOTICES)', re.S), ''),
         (re.compile(r'                    "Update notice: " \+\n                        \(if \(allowed\) "on" else "off"\) \+\n.*?\n(?=                    open == "notices")', re.S),
-         '                    if (allowed) "Notices: on" else "Notices: off",\n'),
-        ('KueSettings.Toggle("Update notice"', 'KueSettings.Toggle("Notices"'),
+         '                    "None sent",\n'),
+        ('KueSettings.Toggle("Update notice", "", allowed, look) { Host.askNotices() }', 'KueSettings.Note("KuePhone sends no notices.", look)'),
         ('(if (Nav.isHome) "Your home screen" else "Not your home screen yet") +\n                        " · " +\n                        (Store.grid?.cols ?: Phone.columns) +', '(Store.grid?.cols ?: Phone.columns).toString() +'),
         (re.compile(r'            KueSettings\.Place\("(?:app|look|notices)", "[^"]*", (?:null|"[^"]*"), "(?:Make KuePhone your home screen|Screensaver|SIM card|Widgets|Lock the screen|Icon pack|Dot style|Notification dots|Update notice)"\),\n'), ''),
         ('KuePhone needs no sign-in. Your home screen stays on this phone.', 'KuePhone needs no sign-in. Your page stays on this phone.'),
