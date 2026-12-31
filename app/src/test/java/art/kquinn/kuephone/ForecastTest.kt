@@ -197,7 +197,7 @@ class ForecastTest {
             val said = ArrayList<String>()
             fun get(at: Long) = Norway.get(OkHttpClient(), dir, 53.96, -1.08, at, base) { said += it }
             assertNotNull(get(now))
-            assertTrue(asked[0]["who"]!!, asked[0]["who"]!!.startsWith("KuePhone/") && "github.com" in asked[0]["who"]!!)
+            assertTrue(asked[0]["who"]!!, Regex("KuePhone/\\S+ github\\.com/\\S+ \\S+@\\S+\\.com").matches(asked[0]["who"]!!))
             assertNull(asked[0]["since"])
             get(now + 20 * 60_000L)
             assertEquals("not asked again before it is due", 1, asked.size)
