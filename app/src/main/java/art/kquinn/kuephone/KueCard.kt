@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -14,7 +14,6 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.Geocoder
 import android.location.LocationManager
-import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Handler
@@ -99,6 +98,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import art.kquinn.kuephone.KueSettings.field
+import java.io.File
 import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDate
@@ -119,15 +119,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import okhttp3.Request
-import org.json.JSONObject
 
 /**
  * The Kue card. KuePhone draws it itself, so it sits on a page, the feed or the dock like any widget: hold to move it,
  * Resize to size it. Taller, it shows more: time and date and the weather; then the next events; then steps and the
- * extras chosen in Settings. Weather: five forecast models combined through Open-Meteo (free, no key): the Met Office,
- * ECMWF, Germany's DWD, the US NOAA and Meteo-France; the Met Office alone, then Open-Meteo's usual mix, if that answer
- * can't be read. Credited on the card. In the week's sheet a tap on a day shows that day hour by hour.
+ * extras chosen in Settings. The weather is Norway's forecast ([Norway]), credited in the week's sheet, where a tap on a
+ * day shows that day hour by hour.
  */
 object KueCard {
     /** Its number among the widgets: below any number Android gives a real widget. */
@@ -141,10 +138,6 @@ object KueCard {
 
     /** Set once (MainActivity): the first page gets its boxes, with that page's apps in the rows. */
     var homePending = false
-
-    /** Where the weather last came from, for the credit line. */
-    var source by mutableStateOf("Open-Meteo")
-        private set
 
     /**
      * A new app or shortcut on the home screen (installed, or sent by Chrome's "Add to home screen" or "Install app"):
@@ -192,30 +185,21 @@ object KueCard {
 
     fun describe(code: Int, day: Boolean = true) = Forecast.describe(code, day)
 
-    private fun read(json: String, place: String, nowHour: String, at: Long) = Forecast.read(json, place, nowHour, at)
-
-    /** Places matching [name] from Open-Meteo's place search: (shown name, latitude, longitude). */
-    fun searchPlaces(name: String): List<Triple<String, Double, Double>> = runCatching {
-        val url =
-            "https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name=" +
-                Uri.encode(name.trim())
-        val body = Net.http.newCall(Request.Builder().url(url).build()).execute().use { it.body.string() }
-        val a = JSONObject(body).optJSONArray("results") ?: return emptyList()
-        (0 until a.length()).map { i ->
-            val r = a.getJSONObject(i)
-            // The county (admin2) tells two places of one name apart.
-            val area = r.optString("admin2").ifEmpty { r.optString("admin1") }.ifEmpty { null }
-            Triple(
-                listOfNotNull(r.optString("name"), area, r.optString("country").ifEmpty { null }).joinToString(", "),
-                r.getDouble("latitude"),
-                r.getDouble("longitude"),
-            )
+    /** Places matching [name], by the phone's own place search: (shown name, latitude, longitude). */
+    fun searchPlaces(context: Context, name: String): List<Triple<String, Double, Double>> = runCatching {
+        @Suppress("DEPRECATION")
+        Geocoder(context, Locale.UK).getFromLocationName(name.trim(), 6).orEmpty().map { a ->
+            val town = a.locality ?: a.subAdminArea ?: a.featureName ?: name.trim()
+            // The county tells two places of one name apart.
+            val shown = listOfNotNull(town, a.subAdminArea ?: a.adminArea, a.countryName).distinct()
+            Triple(shown.joinToString(", "), a.latitude, a.longitude)
         }
     }
         .getOrElse {
             Report.note("place search: " + it.message)
             emptyList()
         }
+        .distinctBy { it.first }
 
     /** Where the weather is for: the place picked, or the phone's last known place (null when neither). */
     private fun where(context: Context): Triple<String, Double, Double>? {
@@ -286,56 +270,23 @@ object KueCard {
             return
         }
         runCatching {
-            val base =
-                "https://api.open-meteo.com/v1/forecast?latitude=" +
-                    place.second +
-                    "&longitude=" +
-                    place.third +
-                    "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,precipitation_probability,precipitation,is_day,wind_speed_10m,wind_direction_10m,cloud_cover_low&wind_speed_unit=mph" +
-                    "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,precipitation_sum&timezone=auto&forecast_days=7"
-            // The combined answer asks each model for its rain in mm (the models give no chance of their own).
-            val all =
-                "https://api.open-meteo.com/v1/forecast?latitude=" +
-                    place.second +
-                    "&longitude=" +
-                    place.third +
-                    "&current=temperature_2m,weather_code,is_day&hourly=temperature_2m,weather_code,precipitation,is_day,wind_speed_10m,wind_direction_10m,cloud_cover_low&wind_speed_unit=mph" +
-                    "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum&timezone=auto&forecast_days=7" +
-                    "&models=" +
-                    Forecast.MODELS.joinToString(",")
-            val hour = SimpleDateFormat("yyyy-MM-dd'T'HH:00", Locale.UK).format(Date())
-            fun get(url: String) = runCatching {
-                Net.http.newCall(Request.Builder().url(url).build()).execute().use { it.body.string() }
-            }
-                .getOrNull()
-            // Five models combined first; then the Met Office alone; then Open-Meteo's usual mix.
-            var body = get(all)
-            var w = body?.let { read(it, place.first, hour, System.currentTimeMillis()) }
-            var from = "Combined via Open-Meteo"
-            if (w == null || w.hours.isEmpty()) {
-                Report.note("weather: the combined answer couldn't be read; using the Met Office alone")
-                body = get("$base&models=ukmo_seamless")
-                w = body?.let { read(it, place.first, hour, System.currentTimeMillis()) }
-                from = "Met Office via Open-Meteo"
-            }
-            if (w == null || w.hours.isEmpty()) {
-                Report.note("weather: the Met Office answer couldn't be read; using Open-Meteo's usual mix")
-                body = get(base.replace(",cloud_cover_low", ""))
-                w = body?.let { read(it, place.first, hour, System.currentTimeMillis()) }
-                from = "Open-Meteo"
-            }
-            if (w != null && body != null) {
+            val (name, lat, lon) = place
+            val zone = if (key.isEmpty()) ZoneId.systemDefault() else Zones.of(context, lat, lon)
+            val body = Norway.get(Net.http, folder(context), lat, lon) { Report.note(it) }
+            val w = body?.let { Forecast.read(it, name, System.currentTimeMillis(), zone, lat, lon) }
+            if (w != null) {
                 byPlace[key] = w
                 if (Phone.weatherPlace != key) return
                 weather = w
-                source = from
                 weatherProblem = ""
                 context
                     .getSharedPreferences("kuecard", Context.MODE_PRIVATE)
                     .edit()
-                    .putString("w", body)
-                    .putString("wp", place.first)
-                    .putString("ws", from)
+                    .remove("w")
+                    .remove("ws")
+                    .putString("wp", name)
+                    .putString("wz", zone.id)
+                    .putString("wat", "$lat|$lon")
                     .apply()
             } else weatherProblem = "No weather: check the internet"
         }
@@ -345,19 +296,19 @@ object KueCard {
             }
     }
 
+    /** Where Norway's answers are kept until they are due to change. */
+    private fun folder(context: Context) = File(context.noBackupFilesDir, "norway")
+
     /** The last weather kept, shown straight away while a newer one is fetched. */
     fun restore(context: Context) {
         if (weather != null) return
         val p = context.getSharedPreferences("kuecard", Context.MODE_PRIVATE)
-        val body = p.getString("w", null) ?: return
-        source = p.getString("ws", null) ?: "Open-Meteo"
-        weather =
-            read(
-                body,
-                p.getString("wp", "") ?: "",
-                SimpleDateFormat("yyyy-MM-dd'T'HH:00", Locale.UK).format(Date()),
-                0L,
-            )
+        runCatching {
+            val (lat, lon) = p.getString("wat", null)!!.split('|').map { it.toDouble() }
+            val zone = ZoneId.of(p.getString("wz", null)!!)
+            val body = Norway.kept(folder(context), lat, lon)!!
+            weather = Forecast.read(body, p.getString("wp", "") ?: "", System.currentTimeMillis(), zone, lat, lon, at = 0L)
+        }
     }
 
     // Steps
@@ -1637,14 +1588,22 @@ object KueCard {
     /** The phone's calendar, at today. */
     private fun openCalendar(context: Context) = DiaryOpen.openDay(context)
 
-    /** One hour: its time, picture, temperature, chance of rain and wind (mph, the arrow pointing where it blows). */
+    /** Rain in mm, with a decimal only while that says something: "0.4 mm", "12 mm"; "Dry" for none. */
+    internal fun mm(wet: Double): String =
+        when {
+            wet < 0.05 -> "Dry"
+            wet < 9.95 -> "%.1f mm".format(Locale.UK, wet)
+            else -> Math.round(wet).toString() + " mm"
+        }
+
+    /** One hour: its time, picture, temperature, rain (mm) and wind (mph, the arrow pointing where it blows). */
     @Composable
     private fun HourCell(h: Forecast.Hour, detail: Boolean = Phone.cardHourDetail) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(0.dp)) {
             Words(if (Clocks.full) h.time.take(2) else Clocks.of(h.time), 12, Pen.soft)
             WeatherPics.Pic(describe(h.code, h.day).second, 18.dp)
             Words(Math.round(h.temp).toString() + "°", 13, Pen.words, bold = true)
-            if (detail) Words(h.rain.toString() + "%", 12, if (h.rain >= 50) Pen.cue else Pen.soft)
+            if (detail) Words(mm(h.wet), 12, if (h.wet >= 0.5 * h.span) Pen.cue else Pen.soft)
             if (detail && h.wind >= 0)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Words(Math.round(h.wind).toString(), 12, Pen.soft)
@@ -1717,18 +1676,8 @@ object KueCard {
     /** The day the week's sheet opens on ("2026-12-22"), set by the day tapped on the card; null for today. */
     var weekDay by mutableStateOf<String?>(null)
 
-    /** The credit for where the weather came from. */
-    private fun credit(): String =
-        when {
-            source.startsWith("Combined") ->
-                "Weather: five models combined (UK Met Office, CC BY-SA 4.0; ECMWF; DWD; NOAA; Meteo-France), through Open-Meteo (open-meteo.com), CC BY 4.0"
-            source.startsWith("Met Office") ->
-                "Weather: UK Met Office (CC BY-SA 4.0), through Open-Meteo (open-meteo.com)"
-            else -> "Weather: Open-Meteo (open-meteo.com), CC BY 4.0"
-        }
-
     /**
-     * The weather for the coming week, opened by tapping the weather. The hours at the top are the day picked: tap a
+     * The weather for the days coming, opened by tapping the weather. The hours at the top are the day picked: tap a
      * day below to see its hours; today shows the next 24 hours.
      */
     @Composable
@@ -1747,8 +1696,9 @@ object KueCard {
             else
                 Math.round(w.temp).toString() +
                     "° now, " +
+                    (if (abs(w.feels - w.temp) >= 1.5) "feels like " + Math.round(w.feels) + "°, " else "") +
                     seen.first.lowercase(Locale.UK) +
-                    if (w.rainSoon > 0) ". Rain in the next 3 hours: " + w.rainSoon + "%" else "",
+                    (w.turn?.let { ". " + it.to + " from " + Clocks.of(it.time) } ?: ""),
             end = { IconButton(KueSettings.Icons.EDIT, "Pick a place") { Nav.sheet = Sheet.WeatherPlace } },
         ) {
             if (w != null) {
@@ -1761,7 +1711,8 @@ object KueCard {
                     else
                         runCatching {
                                 SimpleDateFormat("EEEE d MMMM", Locale.UK)
-                                    .format(SimpleDateFormat("yyyy-MM-dd", Locale.UK).parse(shown)!!) + ", hour by hour"
+                                    .format(SimpleDateFormat("yyyy-MM-dd", Locale.UK).parse(shown)!!) +
+                                    if (hours.all { it.span == 1 }) ", hour by hour" else ", six hours at a time"
                             }
                             .getOrDefault(shown)
                 Words(heading, 13, K.Soft, modifier = Modifier.padding(start = 6.dp, top = 6.dp))
@@ -1788,7 +1739,7 @@ object KueCard {
                         Modifier.fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(if (on) K.Raised else Color.Transparent)
-                            .clickable(onClickLabel = "Show $name hour by hour") { picked = d.date }
+                            .clickable(onClickLabel = "Show $name's hours") { picked = d.date }
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -1796,20 +1747,21 @@ object KueCard {
                         Box(Modifier.width(36.dp)) { WeatherPics.Pic(dp, 24.dp) }
                         Column(Modifier.weight(1f)) {
                             Words(dw, 15)
-                            Words("Sun " + Clocks.of(d.sunrise) + " to " + Clocks.of(d.sunset), 12, K.Soft)
+                            if (d.sunrise.isNotEmpty())
+                                Words("Sun " + Clocks.of(d.sunrise) + " to " + Clocks.of(d.sunset), 12, K.Soft)
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Words(Math.round(d.high).toString() + "° / " + Math.round(d.low) + "°", 15, K.Accent)
-                            if (d.rain > 0)
+                            if (d.wet >= 0.2)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     WeatherPics.Drop(10.dp)
                                     Spacer(Modifier.width(4.dp))
-                                    Words(d.rain.toString() + "%", 12, K.KueBlue)
+                                    Words(mm(d.wet), 12, K.KueBlue)
                                 }
                         }
                     }
                 }
-                Words(credit(), 12, K.Soft)
+                Words("Weather: " + Norway.CREDIT, 12, K.Soft)
             }
         }
     }
@@ -1828,7 +1780,7 @@ object KueCard {
                     if (typed.trim().length < 3) emptyList()
                     else {
                         delay(350)
-                        withContext(Dispatchers.IO) { searchPlaces(typed) }
+                        withContext(Dispatchers.IO) { searchPlaces(context, typed) }
                     }
             }
         Sheets.Frame("Weather places", { Sheets.Emblem(Panels.sign(Panels.WEATHER)) }) {

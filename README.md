@@ -11,3 +11,6 @@ that is opened too often.
 
 Every push to the `kuephone` branch builds the app and publishes it as `KuePhone.apk` on the `kuephone` download:
 https://github.com/kevinquinnart-bit/Kue/releases/download/kuephone/KuePhone.apk
+
+Weather: based on data from MET Norway (api.met.no), CC BY 4.0, by the terms at api.met.no/doc/TermsOfService (accepted 31
+December 2026).

@@ -1,184 +1,152 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuephone
 
+import com.sun.net.httpserver.HttpServer
+import java.io.File
+import java.net.InetSocketAddress
+import java.nio.file.Files
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/** The weather, from Norway's answer to what the card and the week's sheet say. */
 class ForecastTest {
-    private val answer =
-        """
-        {"latitude":53.96,"longitude":-1.08,"timezone":"Europe/London",
-         "current":{"time":"2026-12-10T07:00","interval":900,"temperature_2m":6.4,"weather_code":61,"is_day":0},
-         "hourly":{"time":["2026-12-10T06:00","2026-12-10T07:00","2026-12-10T08:00","2026-12-10T09:00","2026-12-10T10:00"],
-                   "precipitation_probability":[90,20,55,10,80]},
-         "daily":{"time":["2026-12-10","2026-12-11"],"weather_code":[61,0],"temperature_2m_max":[12.3,6.1],"temperature_2m_min":[4.2,0.4],
-                  "sunrise":["2026-12-10T07:56","2026-12-11T07:57"],"sunset":["2026-12-10T15:51","2026-12-11T15:51"],
-                  "precipitation_probability_max":[95,5]}}
-        """
-            .trimIndent()
+    private val london = ZoneId.of("Europe/London")
+    private val hour = Norway.HOUR
 
-    @Test
-    fun theForecastIsRead() {
-        val w = Forecast.read(answer, "York", "2026-12-10T07:00", 1L)!!
-        assertEquals("York", w.place)
-        assertEquals(6.4, w.temp, 0.001)
-        assertEquals(61, w.code)
-        assertEquals(false, w.day)
-        // The next three hours from now: 20, 55, 10 (not the 90 from before now, nor the 80 after).
-        assertEquals(55, w.rainSoon)
-        assertEquals(2, w.days.size)
-        assertEquals("07:56", w.days[0].sunrise)
-        assertEquals(12.3, w.days[0].high, 0.001)
-        assertEquals(5, w.days[1].rain)
+    private fun ms(text: String) = Instant.parse(text).toEpochMilli()
+
+    /** One of Norway's steps, as it sends them. */
+    private fun step(
+        at: Long,
+        temp: Double,
+        symbol: String,
+        wet: Double = 0.0,
+        six: Boolean = false,
+        high: Double = temp,
+        low: Double = temp,
+        cloud: Double = 0.0,
+        last: Boolean = false,
+    ): String {
+        val told = "\"summary\":{\"symbol_code\":\"$symbol\"},\"details\":{\"precipitation_amount\":$wet"
+        val reach = ",\"air_temperature_max\":$high,\"air_temperature_min\":$low"
+        val part =
+            if (last) ""
+            else if (six) ",\"next_6_hours\":{$told$reach}}"
+            // An hour also says what the six after it hold, which isn't that hour's.
+            else ",\"next_1_hours\":{$told}},\"next_6_hours\":{\"summary\":{\"symbol_code\":\"heavyrain\"},\"details\":{\"precipitation_amount\":9$reach}}"
+        return "{\"time\":\"" +
+            Instant.ofEpochMilli(at) +
+            "\",\"data\":{\"instant\":{\"details\":{\"air_temperature\":$temp,\"apparent_air_temperature\":${temp - 3}," +
+            "\"wind_speed\":10.0,\"wind_from_direction\":210.0,\"cloud_area_fraction_low\":$cloud}}$part}}"
     }
 
-    @Test
-    fun weatherCodesHaveWords() {
-        assertEquals("Light rain", Forecast.describe(61).first)
-        assertEquals("moon", Forecast.describe(0, day = false).second)
-        assertEquals("Thunder", Forecast.describe(95).first)
-        assertNull(Forecast.read("not json", "x", "2026-12-10T07:00", 0L))
-    }
+    private fun answer(steps: List<String>) =
+        "{\"type\":\"Feature\",\"properties\":{\"meta\":{},\"timeseries\":" + steps.joinToString(",", "[", "]") + "}}"
+
+    private fun read(text: String, now: String, zone: ZoneId = london) =
+        Forecast.read(text, "York", ms(now), zone, 53.96, -1.08)
 
     @Test
     fun theHoursAreReadFromThisHourOn() {
-        val json =
-            """
-            {"current":{"temperature_2m":11.0,"weather_code":3,"is_day":1},
-             "hourly":{"time":["2026-12-10T08:00","2026-12-10T09:00","2026-12-10T10:00","2026-12-10T11:00"],
-                       "temperature_2m":[10.0,11.2,null,12.6],"weather_code":[3,3,61,80],"precipitation_probability":[5,10,60,40],"is_day":[0,1,1,1],
-                       "wind_speed_10m":[14.0,15.2,16.0,null],"wind_direction_10m":[200,210,220,230]},
-             "daily":{"time":["2026-12-10","2026-12-11"],"weather_code":[3,0],"temperature_2m_max":[12.0,null],"temperature_2m_min":[3.0,null],
-                      "sunrise":["2026-12-10T07:56","2026-12-11T07:57"],"sunset":["2026-12-10T15:51","2026-12-11T15:51"],"precipitation_probability_max":[60,5]}}
-            """
-                .trimIndent()
-        val w = Forecast.read(json, "York", "2026-12-10T09:00", 1L)!!
-        // 09:00 on; the 10:00 hour has no temperature, so it is left out.
-        assertEquals(listOf("09:00", "11:00"), w.hours.map { it.time })
-        assertEquals(12.6, w.hours[1].temp, 0.001)
-        assertEquals(40, w.hours[1].rain)
-        // Wind in mph and where it comes from; an hour with no wind reads -1 (not shown).
-        assertEquals(15.2, w.hours[0].wind, 0.001)
-        assertEquals(210f, w.hours[0].windFrom, 0.001f)
-        assertEquals(-1.0, w.hours[1].wind, 0.001)
-        // A day with no high and low (the end of the Met Office's range) is left out.
-        assertEquals(1, w.days.size)
-        assertEquals(60, w.rainSoon)
-    }
-
-    @Test
-    fun fiveModelsAreCombined() {
-        // Three models (the others missing): the middle temperature, what most say, and the share with rain.
-        val json =
-            """
-            {"current":{"temperature_2m_ukmo_seamless":6.0,"temperature_2m_ecmwf_ifs025":7.0,"temperature_2m_icon_seamless":9.0,
-                        "weather_code_ukmo_seamless":3,"weather_code_ecmwf_ifs025":2,"weather_code_icon_seamless":61,"is_day_ukmo_seamless":0},
-             "hourly":{"time":["2026-12-21T23:00","2026-12-22T00:00","2026-12-22T01:00"],
-                       "temperature_2m_ukmo_seamless":[6.0,5.0,4.0],"temperature_2m_ecmwf_ifs025":[7.0,6.0,null],"temperature_2m_icon_seamless":[9.0,8.0,6.0],
-                       "weather_code_ukmo_seamless":[3,61,3],"weather_code_ecmwf_ifs025":[2,63,null],"weather_code_icon_seamless":[61,3,1],
-                       "precipitation_ukmo_seamless":[0.0,0.4,0.0],"precipitation_ecmwf_ifs025":[0.0,1.2,null],"precipitation_icon_seamless":[0.3,0.0,0.0],
-                       "is_day_ukmo_seamless":[0,0,0]},
-             "daily":{"time":["2026-12-21","2026-12-22"],
-                      "weather_code_ukmo_seamless":[3,61],"weather_code_ecmwf_ifs025":[1,63],"weather_code_icon_seamless":[2,3],
-                      "temperature_2m_max_ukmo_seamless":[8.0,7.0],"temperature_2m_max_ecmwf_ifs025":[9.0,8.0],"temperature_2m_max_icon_seamless":[10.0,9.0],
-                      "temperature_2m_min_ukmo_seamless":[3.0,2.0],"temperature_2m_min_ecmwf_ifs025":[4.0,3.0],"temperature_2m_min_icon_seamless":[5.0,4.0],
-                      "precipitation_sum_ukmo_seamless":[0.0,2.0],"precipitation_sum_ecmwf_ifs025":[0.1,3.5],"precipitation_sum_icon_seamless":[0.5,0.0],
-                      "sunrise_ukmo_seamless":["2026-12-21T08:04","2026-12-22T08:04"],"sunset_ukmo_seamless":["2026-12-21T15:52","2026-12-22T15:53"]}}
-            """
-                .trimIndent()
-        val w = Forecast.read(json, "York", "2026-12-21T23:00", 1L)!!
-        assertEquals(7.0, w.temp, 0.001)
-        assertEquals(2, w.code)
-        assertEquals(false, w.day)
-        assertEquals(3, w.hours.size)
-        // 00:00: two of three wet, so rain (the middle of 61 and 63 is the lower); 67% chance.
-        assertEquals(61, w.hours[1].code)
-        assertEquals(67, w.hours[1].rain)
-        assertEquals("2026-12-22", w.hours[1].date)
-        assertEquals(6.0, w.hours[1].temp, 0.001)
-        // 01:00: one model gave nothing; the middle of 4 and 6; dry, the middle cloud of 3 and 1.
-        assertEquals(5.0, w.hours[2].temp, 0.001)
-        assertEquals(1, w.hours[2].code)
-        assertEquals(0, w.hours[2].rain)
-        // Days: middle high and low, a share of models with rain, sunrise from whichever model gives it.
-        assertEquals(9.0, w.days[0].high, 0.001)
-        assertEquals(4.0, w.days[0].low, 0.001)
-        assertEquals(2, w.days[0].code)
-        assertEquals(33, w.days[0].rain)
-        assertEquals(61, w.days[1].code)
-        assertEquals(67, w.days[1].rain)
-        assertEquals("08:04", w.days[1].sunrise)
-        assertEquals(67, w.rainSoon)
-    }
-
-    @Test
-    fun aDayPickedShowsItsOwnHours() {
-        val hours =
-            (0 until 48)
-                .map { i ->
-                    val date = if (i < 24) "2026-12-21" else "2026-12-22"
-                    Forecast.Hour("%02d:00".format(i % 24), 3, 5.0, 0, true, date = date)
-                }
-                .drop(10)
-        val days =
-            listOf(
-                Forecast.Day("2026-12-21", 3, 8.0, 3.0, 0, "", ""),
-                Forecast.Day("2026-12-22", 3, 7.0, 3.0, 0, "", ""),
-            )
-        val w = Forecast.Weather("York", 5.0, 3, true, 0, days, 1L, hours)
-        // Today: the next 24 hours from now, into tomorrow.
+        val from = ms("2026-12-21T08:00:00Z")
+        val list = (0 until 30).map { step(from + it * hour, 5.0 + it, if (it in 5..7) "lightrain" else "cloudy", if (it in 5..7) 0.4 else 0.0) }
+        val w = read(answer(list), "2026-12-21T10:30:00Z")!!
+        assertEquals("York", w.place)
+        assertEquals("half way between ten and eleven", 7.5, w.temp, 0.001)
+        assertEquals(4.5, w.feels, 0.001)
+        assertEquals("10:00", w.hours.first().time)
+        assertEquals("2026-12-21", w.hours.first().date)
+        assertEquals("metres a second as miles an hour", 22.4, w.hours.first().wind, 0.1)
+        assertEquals(Forecast.Turn("Rain", "13:00"), w.turn)
         assertEquals(24, w.hoursFor(null).size)
-        assertEquals("10:00", w.hoursFor("2026-12-21").first().time)
-        // Tomorrow picked: its own 24 hours, midnight on.
-        assertEquals(24, w.hoursFor("2026-12-22").size)
-        assertEquals("00:00", w.hoursFor("2026-12-22").first().time)
-        // A day with no hours falls back to the next 24.
-        assertEquals("10:00", w.hoursFor("2026-12-30").first().time)
-    }
-
-    @Test
-    fun theModelsAgree() {
-        assertEquals(-1, Forecast.agree(emptyList()))
-        assertEquals(3, Forecast.agree(listOf(3, 3, 2, 61)))
-        assertEquals(61, Forecast.agree(listOf(61, 63, 3, 2)))
-        assertEquals(45, Forecast.agree(listOf(45, 48, 3)))
-        assertEquals(5.5, Forecast.middle(listOf(5.0, 6.0)), 0.001)
+        assertEquals(61, w.hours[3].code)
+        assertEquals(0.4, w.hours[3].wet, 0.001)
+        assertTrue(w.day)
+        assertFalse("ten at night", w.hours[12].day)
+        // While it rains: when it stops.
+        assertEquals(Forecast.Turn("Dry", "16:00"), read(answer(list), "2026-12-21T14:10:00Z")!!.turn)
+        assertNull("too old to be of use", read(answer(list), "2026-12-29T10:30:00Z"))
+        assertNull(read("not json", "2026-12-21T10:30:00Z"))
     }
 
     @Test
     fun aDayIsItsDaylightNotItsWorstHour() {
-        // Three models: drizzle and cloud through the night, sunny from 08:00 to 15:00; each model's own day code says
-        // drizzle (its worst hour). The day reads sunny, with no chance of rain, as BBC and Google show it.
-        val hrs = (0 until 24).map { "\"2026-12-22T%02d:00\"".format(it) }
-        fun code(h: Int, sun: Int) = if (h < 6) 51 else if (h < 8 || h >= 16) 3 else sun
-        fun rain(h: Int) = if (h < 6) 0.2 else 0.0
-        fun arr(f: (Int) -> Any) = (0 until 24).joinToString(",", "[", "]") { f(it).toString() }
-        val models = listOf("ukmo_seamless" to 0, "ecmwf_ifs025" to 1, "icon_seamless" to 1)
-        val hourly = StringBuilder("\"time\":" + hrs.joinToString(",", "[", "]"))
-        for ((m, sun) in models) {
-            hourly.append(",\"temperature_2m_$m\":" + arr { 5.0 })
-            hourly.append(",\"weather_code_$m\":" + arr { code(it, sun) })
-            hourly.append(",\"precipitation_$m\":" + arr { rain(it) })
-            hourly.append(",\"is_day_$m\":" + arr { if (it in 8..15) 1 else 0 })
-        }
-        val json =
-            """
-            {"current":{"temperature_2m_ukmo_seamless":5.0,"weather_code_ukmo_seamless":1,"is_day_ukmo_seamless":1},
-             "hourly":{$hourly},
-             "daily":{"time":["2026-12-22"],
-                      "weather_code_ukmo_seamless":[51],"weather_code_ecmwf_ifs025":[51],"weather_code_icon_seamless":[51],
-                      "temperature_2m_max_ukmo_seamless":[8.0],"temperature_2m_min_ukmo_seamless":[4.0],
-                      "precipitation_sum_ukmo_seamless":[1.2],"precipitation_sum_ecmwf_ifs025":[1.2],"precipitation_sum_icon_seamless":[1.2]}}
-        """
-                .trimIndent()
-        val w = Forecast.read(json, "York", "2026-12-22T00:00", 1L)!!
-        assertEquals(1, w.days[0].code)
-        assertEquals(0, w.days[0].rain)
-        // A truly wet daylight: half the hours wet, with real rain.
+        val from = ms("2026-12-22T00:00:00Z")
+        fun day(wet: IntRange, amount: Double) =
+            answer((0 until 24).map { step(from + it * hour, 5.0, if (it in wet) "rain" else "fair_day", if (it in wet) amount else 0.0) })
+        val w = read(day(0..5, 0.5), "2026-12-22T00:10:00Z")!!
+        assertEquals("rain before dawn isn't a wet day", 1, w.days[0].code)
+        assertEquals(0.0, w.days[0].wet, 0.001)
+        assertEquals("rain through the morning is", 63, read(day(8..12, 0.5), "2026-12-22T00:10:00Z")!!.days[0].code)
+        assertEquals(2.5, read(day(8..12, 0.5), "2026-12-22T00:10:00Z")!!.days[0].wet, 0.001)
         assertEquals(61, Forecast.daylight(listOf(61, 61, 63, 61, 3, 3, 2, 3), 2.0))
         // A shower's worth in one hour of eight stays dry.
         assertEquals(3, Forecast.daylight(listOf(80, 3, 3, 3, 3, 3, 2, 3), 0.4))
+    }
+
+    @Test
+    fun fromTheThirdDayItIsSixHoursAtATime() {
+        val from = ms("2026-12-21T06:00:00Z")
+        val list =
+            (0 until 42).map { step(from + it * hour, 4.0, "cloudy") } +
+                (0 until 9).map { step(ms("2026-12-23T00:00:00Z") + it * 6 * hour, 3.0, if (it == 2) "rain" else "fair_day", if (it == 2) 6.0 else 0.0, six = true, high = 6.0 + it, low = 1.0) } +
+                step(ms("2026-12-25T06:00:00Z"), 3.0, "", last = true)
+        val w = read(answer(list), "2026-12-21T07:00:00Z")!!
+        assertEquals("the 25th stops at breakfast, so it is left out", listOf("2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"), w.days.map { it.date })
+        val third = w.hoursFor("2026-12-23")
+        assertEquals(listOf("00:00", "06:00", "12:00", "18:00"), third.map { it.time })
+        assertTrue(third.all { it.span == 6 })
+        assertEquals("their own high for each six hours", 9.0, w.days[2].high, 0.001)
+        assertEquals(1.0, w.days[2].low, 0.001)
+        assertEquals(63, w.days[2].code)
+        assertEquals(6.0, w.days[2].wet, 0.001)
+        assertEquals("the next six hours' rain isn't counted on every hour", 0.0, w.days[1].wet, 0.001)
+    }
+
+    @Test
+    fun theClocksAreThePlaces() {
+        val list = (0 until 48).map { step(ms("2026-07-01T00:00:00Z") + it * hour, it.toDouble(), "clearsky_day") }
+        val w = Forecast.read(answer(list), "New York", ms("2026-07-01T06:00:00Z"), ZoneId.of("America/New_York"), 40.71, -74.01)!!
+        assertEquals("02:00", w.hours.first().time)
+        assertEquals("2026-07-01", w.days[0].date)
+        assertEquals("from four in the morning in London to three the next", 27.0, w.days[0].high, 0.001)
+        assertTrue(w.days[0].sunrise in "05:27".."05:29")
+        assertTrue(w.days[0].sunset in "20:30".."20:32")
+        assertFalse(w.day)
+        val york = Sun.rises(LocalDate.of(2026, 12, 21), 53.96, -1.08, london)!!
+        fun at(ms: Long) = Instant.ofEpochMilli(ms).atZone(london).toLocalTime().toString().take(5)
+        assertTrue(at(york.first), at(york.first) in "08:20".."08:23")
+        assertTrue(at(york.second), at(york.second) in "15:43".."15:46")
+        assertNull("midnight sun", Sun.rises(LocalDate.of(2026, 6, 21), 78.2, 15.6, london))
+    }
+
+    @Test
+    fun theNearestCityOfItsCountrysZones() {
+        val cities = Zones.read("Europe/Madrid 40.4 -3.68\nEurope/Lisbon 38.72 -9.13\nAtlantic/Canary 28.1 -15.4\nPacific/Auckland -36.87 174.77\nPacific/Apia -13.83 -171.73")
+        assertEquals("Vigo is nearer Lisbon", "Europe/Lisbon", Zones.near(42.24, -8.72, cities))
+        assertEquals("but it is in Spain", "Europe/Madrid", Zones.near(42.24, -8.72, cities, listOf("Europe/Madrid", "Atlantic/Canary")))
+        assertEquals("across the date line", "Pacific/Apia", Zones.near(-13.8, 178.0, cities))
+        assertTrue(Zones.read(File("src/main/assets/zones.txt").readText()).size > 300)
+    }
+
+    @Test
+    fun theirNamesForTheWeather() {
+        val said = listOf("clearsky_day" to 0, "fair_night" to 1, "partlycloudy_polartwilight" to 2, "cloudy" to 3, "fog" to 45, "lightrain" to 61, "rain" to 63, "heavyrain" to 65, "lightrainshowers_day" to 80, "rainshowers_day" to 81, "heavyrainshowers_night" to 82, "sleet" to 68, "sleetshowers_day" to 83, "lightsnow" to 71, "snow" to 73, "heavysnow" to 75, "snowshowers_day" to 85, "heavysnowshowers_day" to 86, "heavyrainandthunder" to 95, "lightssleetshowersandthunder_day" to 95)
+        for ((s, c) in said) {
+            assertEquals(s, c, Norway.code(s))
+            assertFalse(s, Forecast.describe(c).first == "Weather")
+        }
+        assertEquals("Sleet" to "snow", Forecast.describe(68))
+        assertEquals("moon", Forecast.describe(0, day = false).second)
+        assertEquals("Weather", Forecast.describe(Norway.code("")).first)
     }
 
     /**
@@ -187,23 +155,73 @@ class ForecastTest {
      */
     @Test
     fun cloudyIsNotOvercast() {
-        fun arr(f: (Int) -> Any) = (0 until 48).joinToString(",", "[", "]") { f(it).toString() }
-        val times =
-            (0 until 48).joinToString(",", "[", "]") { "\"2026-12-%02dT%02d:00\"".format(22 + it / 24, it % 24) }
-        val json =
-            """
-            {"current":{"temperature_2m":5.0,"weather_code":3,"is_day":1},
-             "hourly":{"time":$times,"temperature_2m":${arr { 5.0 }},"weather_code":${arr { 3 }},"is_day":${arr { if (it % 24 in 8..15) 1 else 0 }},"cloud_cover_low":${arr { if (it < 24) 20 else 95 }}},
-             "daily":{"time":["2026-12-22","2026-12-23"],"weather_code":[3,3],"temperature_2m_max":[8.0,8.0],"temperature_2m_min":[4.0,4.0]}}
-        """
-                .trimIndent()
-        val w = Forecast.read(json, "x", "2026-12-22T09:00", 1L)!!
+        val from = ms("2026-12-22T00:00:00Z")
+        val w = read(answer((0 until 48).map { step(from + it * hour, 5.0, "cloudy", cloud = if (it < 24) 20.0 else 95.0) }), "2026-12-22T09:00:00Z")!!
         assertEquals(listOf(Forecast.CLOUDY, 3), w.days.map { it.code })
         assertEquals(Forecast.CLOUDY, w.code)
-        assertEquals(Forecast.CLOUDY, w.hours.first().code)
-        assertEquals(3, w.hours.last().code)
         assertEquals("Cloudy" to "cloud-light", Forecast.describe(Forecast.CLOUDY))
         assertEquals(3, Forecast.shade(3, Double.NaN))
         assertEquals(1, Forecast.shade(1, 0.0))
+    }
+
+    @Test
+    fun rainIsSaidInMillimetres() {
+        assertEquals(listOf("Dry", "0.1 mm", "2.4 mm", "10 mm", "31 mm"), listOf(0.0, 0.1, 2.4, 9.97, 31.2).map { KueCard.mm(it) })
+    }
+
+    /** Their terms: who is asking, no more than four decimals, not again before it is due, and only if it is newer. */
+    @Test
+    fun norwaysRulesAreKept() {
+        assertTrue(Norway.url(51.507351, -0.127758).endsWith("complete?lat=51.51&lon=-0.13"))
+        val dir = Files.createTempDirectory("norway").toFile()
+        val asked = ArrayList<Map<String, String?>>()
+        var code = 200
+        val now = ms("2026-12-21T19:05:00Z")
+        val warm = answer((0 until 48).map { step(ms("2026-12-21T12:00:00Z") + it * hour, if (it < 3) 11.0 else 4.0, "fair_day") })
+        val evening = answer((0 until 48).map { step(ms("2026-12-21T19:00:00Z") + it * hour, 4.0, "fair_day") })
+        var body = warm
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { x ->
+            asked += mapOf("who" to x.requestHeaders.getFirst("User-Agent"), "since" to x.requestHeaders.getFirst("If-Modified-Since"))
+            x.responseHeaders.add("Expires", "Mon, 21 Dec 2026 19:35:00 GMT")
+            x.responseHeaders.add("Last-Modified", "Mon, 21 Dec 2026 18:58:00 GMT")
+            if (code == 200) {
+                x.sendResponseHeaders(200, body.toByteArray().size.toLong())
+                x.responseBody.write(body.toByteArray())
+            } else x.sendResponseHeaders(code, -1)
+            x.close()
+        }
+        server.start()
+        try {
+            val base = "http://127.0.0.1:" + server.address.port + "/"
+            val said = ArrayList<String>()
+            fun get(at: Long) = Norway.get(OkHttpClient(), dir, 53.96, -1.08, at, base) { said += it }
+            assertNotNull(get(now))
+            assertTrue(asked[0]["who"]!!, asked[0]["who"]!!.startsWith("KuePhone/") && "github.com" in asked[0]["who"]!!)
+            assertNull(asked[0]["since"])
+            get(now + 20 * 60_000L)
+            assertEquals("not asked again before it is due", 1, asked.size)
+            code = 304
+            assertNotNull(get(now + hour))
+            assertEquals("Mon, 21 Dec 2026 18:58:00 GMT", asked[1]["since"])
+            // A new one begins this evening: the afternoon's warmth is still today's high.
+            code = 200
+            body = evening
+            val w = Forecast.read(get(now + 2 * hour)!!, "York", now + 2 * hour, london, 53.96, -1.08)!!
+            assertEquals(11.0, w.days[0].high, 0.001)
+            assertEquals("21:00", w.hours.first().time)
+            // Told it is too much: left alone for an hour, with what there is still shown.
+            code = 429
+            assertNotNull(get(now + 4 * hour))
+            assertNotNull(get(now + 4 * hour + 30 * 60_000L))
+            assertEquals(4, asked.size)
+            assertEquals(listOf("weather: Norway answered 429"), said)
+            code = 304
+            get(now + 5 * hour + 60_000L)
+            assertEquals(5, asked.size)
+            assertNotNull(Norway.kept(dir, 53.96, -1.08))
+        } finally {
+            server.stop(0)
+        }
     }
 }

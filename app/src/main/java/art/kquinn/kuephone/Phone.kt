@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2026.12.31
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -235,7 +235,7 @@ object Phone {
     var cardCountdown by mutableStateOf(true)
         private set
 
-    /** The hours' chance of rain and wind shown (else behind the "Rain and wind" tab). */
+    /** The hours' rain and wind shown (else behind the "Rain and wind" tab). */
     var cardHourDetail by mutableStateOf(false)
         private set
 

@@ -1,35 +1,34 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuephone
 
-import org.json.JSONArray
-import org.json.JSONObject
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * The dashboard's weather, read from Open-Meteo's answer. Pure Kotlin, so it is tested without a phone. Codes and names
- * from Open-Meteo's own table of WMO weather codes.
- *
- * Combined: each hour's and day's temperature is the middle of the models' answers; the weather is what most of them
- * say; the chance of rain is the share of models that have rain then. One answer from one model (or Open-Meteo's own
- * chance of rain, when it gives one) is read the same way.
+ * The dashboard's weather, worked out from Norway's steps ([Norway]) in the place's own time. Pure Kotlin, so it is
+ * tested without a phone. A day is its daylight: drizzle before dawn doesn't make a sunny day "Drizzle".
  */
 object Forecast {
-    /**
-     * The models combined (each answer's values come back named with the model at the end, such as
-     * temperature_2m_ukmo_seamless).
-     */
-    val MODELS = listOf("ukmo_seamless", "ecmwf_ifs025", "icon_seamless", "gfs_seamless", "meteofrance_seamless")
-
-    /** An hour has rain in a model when it has at least this much (mm); a day when it has at least [DAY_WET] in all. */
+    /** An hour has rain when it has at least this much (mm); a day's daylight when it has at least [DAY_WET] in all. */
     private const val HOUR_WET = 0.1
     private const val DAY_WET = 0.3
 
     /**
-     * Clouded over but bright: the sky covered, mostly by high, thin cloud. Open-Meteo has one code for a covered sky
-     * (3) and gives its low cloud apart: under [LOW_DULL] per cent of that and the day is bright, over it the thick low
-     * cloud makes it dull. KuePhone's own number.
+     * Clouded over but bright: the sky covered, mostly by high, thin cloud. A covered sky has one code (3), and the low
+     * cloud is given apart: under [LOW_DULL] per cent of that and the day is bright, over it the thick low cloud makes
+     * it dull. KuePhone's own number.
      */
     const val CLOUDY = 4
     private const val LOW_DULL = 70.0
+
+    private const val MPH = 2.23694
 
     /** [code] told apart by how much of the cloud is low ([low], per cent; NaN when not given). */
     internal fun shade(code: Int, low: Double): Int = if (code == 3 && low < LOW_DULL) CLOUDY else code
@@ -39,35 +38,42 @@ object Forecast {
         val code: Int,
         val high: Double,
         val low: Double,
-        val rain: Int,
+        /** Rain or snow in mm, from 7 in the morning to 11 at night. */
+        val wet: Double,
         val sunrise: String,
         val sunset: String,
     )
 
     /**
-     * One hour: its clock time ("14:00"), weather code, temperature, chance of rain (per cent), whether it is day, wind
-     * and its day ("2026-12-21").
+     * One step: its clock time ("14:00"), weather code, temperature, rain or snow in mm, whether it is day, wind (mph)
+     * and its day ("2026-12-21"). [span] is how many hours it stands for: one, or six from the third day on.
      */
     data class Hour(
         val time: String,
         val code: Int,
         val temp: Double,
-        val rain: Int,
+        val wet: Double,
         val day: Boolean,
         val wind: Double = -1.0,
         val windFrom: Float = 0f,
         val date: String = "",
+        val span: Int = 1,
     )
+
+    /** What it turns to, and when: "Rain" at "14:00", or "Dry" while it rains now. */
+    data class Turn(val to: String, val time: String)
 
     data class Weather(
         val place: String,
         val temp: Double,
+        val feels: Double,
         val code: Int,
         val day: Boolean,
-        val rainSoon: Int,
+        /** Rain coming within 12 hours, or its end when it rains now; null for no change. */
+        val turn: Turn?,
         val days: List<Day>,
         val at: Long,
-        /** Every hour from this one to the end of the forecast. */
+        /** Every step from this hour's to the end of the forecast. */
         val hours: List<Hour> = emptyList(),
     ) {
         /** The hours to show for [date]: today's next 24 from now; any other day its own hours. */
@@ -79,7 +85,7 @@ object Forecast {
     }
 
     /**
-     * What a WMO weather code means, in words and as the name of the drawn picture (Open-Meteo's table). The pictures
+     * What a WMO weather code means, in words and as the name of the drawn picture (the World Meteorological Organization's table). The pictures
      * are KuePhone's own ([WeatherPics]), never stock emoji.
      */
     fun describe(code: Int, day: Boolean = true): Pair<String, String> =
@@ -101,10 +107,12 @@ object Forecast {
             65 -> "Heavy rain" to "rain"
             66,
             67 -> "Freezing rain" to "rain"
-            71,
+            68,
+            83 -> "Sleet" to "snow"
+            71 -> "Light snow" to "snow"
             73,
-            75,
             77 -> "Snow" to "snow"
+            75 -> "Heavy snow" to "snow"
             80,
             81 -> "Showers" to "drizzle"
             82 -> "Heavy showers" to "rain"
@@ -117,216 +125,158 @@ object Forecast {
             else -> "Weather" to "cloud"
         }
 
-    /** Every answer for [name] in [o]: the plain one (one model) and each model's own. */
-    private fun series(o: JSONObject?, name: String): List<JSONArray> {
-        if (o == null) return emptyList()
-        val out = ArrayList<JSONArray>()
-        o.optJSONArray(name)?.let { out += it }
-        for (m in MODELS) o.optJSONArray(name + "_" + m)?.let { out += it }
-        return out
-    }
-
-    /** The numbers the answers give at [i] (an empty or missing one is left out). */
-    private fun at(list: List<JSONArray>, i: Int): List<Double> = list.mapNotNull { a ->
-        if (i >= a.length() || a.isNull(i)) null else a.optDouble(i, Double.NaN).takeIf { !it.isNaN() }
-    }
-
-    /** The numbers given for [name] in an object of single values (the "current" part). */
-    private fun now(o: JSONObject, name: String): List<Double> =
-        (listOf(name) + MODELS.map { name + "_" + it }).mapNotNull { k ->
-            if (!o.has(k) || o.isNull(k)) null else o.optDouble(k, Double.NaN).takeIf { !it.isNaN() }
-        }
-
-    /** The middle value (the mean of the two middle ones when there is an even number); NaN for none. */
-    internal fun middle(v: List<Double>): Double {
-        if (v.isEmpty()) return Double.NaN
-        val s = v.sorted()
-        return if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2
-    }
-
     /**
-     * The weather most of the models say: wet (drizzle and worse) when at least half of them say so, then the middle of
-     * the wet ones; else fog when most of the dry ones say fog, else the middle of their cloud (clear to overcast). -1
-     * for none.
+     * The weather for a day from its daylight hours ([codes], with [rain] the mm in them): wet when a quarter or more
+     * of those hours are wet and there is at least [DAY_WET] mm, then the middle of the wet ones; else fog when most
+     * hours are fog; else the middle cloud. So drizzle before dawn or cloud overnight doesn't make a sunny day
+     * "Drizzle" or "Overcast".
      */
-    internal fun agree(codes: List<Int>): Int {
+    internal fun daylight(codes: List<Int>, rain: Double): Int {
         if (codes.isEmpty()) return -1
         val wet = codes.filter { it >= 50 }.sorted()
-        if (wet.size * 2 >= codes.size) return wet[(wet.size - 1) / 2]
-        val dry = codes.filter { it < 50 }
-        if (dry.count { it == 45 || it == 48 } * 2 > dry.size) return 45
-        val cloud = dry.map { if (it > 3) 3 else it }.sorted()
-        return cloud[(cloud.size - 1) / 2]
-    }
-
-    /** [name]'s answer for each model in [o], by the model's name ("" for a one-model answer). */
-    private fun byModel(o: JSONObject, name: String): Map<String, JSONArray> {
-        val out = LinkedHashMap<String, JSONArray>()
-        o.optJSONArray(name)?.let { out[""] = it }
-        for (m in MODELS) o.optJSONArray(name + "_" + m)?.let { out[m] = it }
-        return out
-    }
-
-    private fun num(a: JSONArray?, i: Int): Double? =
-        if (a == null || i >= a.length() || a.isNull(i)) null else a.optDouble(i, Double.NaN).takeIf { !it.isNaN() }
-
-    /**
-     * One model's weather for a day from its daylight hours ([codes], with [rain] the mm it has in them, null when it
-     * gives none): wet when a quarter or more of those hours are wet (and, when known, there is at least [DAY_WET] mm),
-     * then the middle of the wet ones; else fog when most hours are fog; else the middle cloud. So drizzle before dawn
-     * or cloud overnight doesn't make a sunny day "Drizzle" or "Overcast".
-     */
-    internal fun daylight(codes: List<Int>, rain: Double?): Int {
-        if (codes.isEmpty()) return -1
-        val wet = codes.filter { it >= 50 }.sorted()
-        if (wet.size * 4 >= codes.size && (rain == null || rain >= DAY_WET)) return wet[(wet.size - 1) / 2]
+        if (wet.size * 4 >= codes.size && rain >= DAY_WET) return wet[(wet.size - 1) / 2]
         if (codes.count { it == 45 || it == 48 } * 2 > codes.size) return 45
         val cloud = codes.map { if (it > 3) 3 else it }.sorted()
         return cloud[(cloud.size - 1) / 2]
     }
 
-    /** Per cent of [amounts] at or over [wet]; null when there are none. */
-    private fun share(amounts: List<Double>, wet: Double): Int? =
-        if (amounts.isEmpty()) null else Math.round(100.0 * amounts.count { it >= wet } / amounts.size).toInt()
+    private val clock = DateTimeFormatter.ofPattern("HH:mm", Locale.UK)
 
-    /** The forecast's answer read into [Weather] (pure, so it is tested). [nowHour] is "yyyy-MM-ddTHH:00" there. */
-    fun read(json: String, place: String, nowHour: String, at: Long): Weather? = runCatching {
-        val o = JSONObject(json)
-        val cur = o.getJSONObject("current")
-        val hourly = o.optJSONObject("hourly")
-        var rainSoon = 0
-        val hours = ArrayList<Hour>()
-        if (hourly != null) {
-            val times = hourly.getJSONArray("time")
-            val probs = series(hourly, "precipitation_probability")
-            val amounts = series(hourly, "precipitation")
-            val temps = series(hourly, "temperature_2m")
-            val codes = series(hourly, "weather_code")
-            val days = series(hourly, "is_day")
-            val winds = series(hourly, "wind_speed_10m")
-            val dirs = series(hourly, "wind_direction_10m")
-            val lows = series(hourly, "cloud_cover_low")
-            // Open-Meteo's own chance when it gives one; else the share of models with rain that hour.
-            fun chance(i: Int): Int =
-                at(probs, i).takeIf { it.isNotEmpty() }?.let { Math.round(middle(it)).toInt() }
-                    ?: share(at(amounts, i), HOUR_WET)
-                    ?: 0
-            val start = (0 until times.length()).firstOrNull { times.getString(it) >= nowHour } ?: 0
-            for (i in start until minOf(start + 3, times.length())) rainSoon = maxOf(rainSoon, chance(i))
-            // Every hour from this one on (an hour with no temperature is left out).
-            for (i in start until times.length()) {
-                val t = middle(at(temps, i))
-                if (t.isNaN()) continue
-                val wind = middle(at(winds, i)).takeIf { !it.isNaN() } ?: -1.0
-                val stamp = times.getString(i)
-                hours +=
+    private fun wet(s: Norway.Step) = Norway.code(s.symbol) >= 50 && s.wet >= HOUR_WET * s.hours
+
+    /** When it next turns wet, or dry when it is wet now, within 12 hours. */
+    internal fun turn(steps: List<Norway.Step>, now: Long, zone: ZoneId): Turn? {
+        val near = steps.filter { it.hours == 1 && it.end > now && it.at < now + 12 * Norway.HOUR }
+        val first = near.firstOrNull() ?: return null
+        val next = near.firstOrNull { wet(it) != wet(first) } ?: return null
+        val code = Norway.code(next.symbol)
+        val to =
+            when {
+                wet(first) -> "Dry"
+                code == 95 -> "Thunder"
+                code == 68 || code == 83 -> "Sleet"
+                code in 71..77 || code in 85..86 -> "Snow"
+                else -> "Rain"
+            }
+        return Turn(to, Instant.ofEpochMilli(next.at).atZone(zone).format(clock))
+    }
+
+    /** Norway's answer [text] for a place at [lat], [lon] whose clocks are [zone]'s, as it stands at [now]. */
+    fun read(
+        text: String,
+        place: String,
+        now: Long,
+        zone: ZoneId,
+        lat: Double,
+        lon: Double,
+        at: Long = now,
+        most: Int = 9,
+    ): Weather? {
+        val steps = Norway.read(text)
+        val on = steps.firstOrNull { it.hours > 0 && now < it.end && now >= it.at - Norway.HOUR } ?: return null
+        fun local(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone)
+        val hours =
+            steps
+                .filter { it.at >= on.at && it.hours > 0 }
+                .map { s ->
+                    val t = local(s.at)
                     Hour(
-                        stamp.substringAfter('T'),
-                        shade(agree(at(codes, i).map { it.toInt() }), middle(at(lows, i))),
-                        t,
-                        chance(i),
-                        (at(days, i).firstOrNull() ?: 1.0) >= 0.5,
-                        wind,
-                        (middle(at(dirs, i)).takeIf { !it.isNaN() } ?: 0.0).toFloat(),
-                        stamp.substringBefore('T'),
+                        t.format(clock),
+                        shade(Norway.code(s.symbol), s.lowCloud),
+                        s.temp,
+                        s.wet,
+                        Sun.up(s.at + s.hours * Norway.HOUR / 2, lat, lon),
+                        if (s.wind.isNaN()) -1.0 else s.wind * MPH,
+                        if (s.windFrom.isNaN()) 0f else s.windFrom.toFloat(),
+                        t.toLocalDate().toString(),
+                        s.hours,
                     )
-            }
-        }
-        val d = o.getJSONObject("daily")
-        val dt = d.getJSONArray("time")
-        val dCodes = series(d, "weather_code")
-        val highs = series(d, "temperature_2m_max")
-        val lows = series(d, "temperature_2m_min")
-        val dProbs = series(d, "precipitation_probability_max")
-        val sums = series(d, "precipitation_sum")
-        val rises = series(d, "sunrise")
-        val sets = series(d, "sunset")
-        fun text(list: List<JSONArray>, i: Int) =
-            list.firstNotNullOfOrNull { a ->
-                a.optString(i, "").takeIf { i < a.length() && !a.isNull(i) && it.isNotEmpty() }
-            } ?: ""
-        // Each day's daylight hours (by is_day, or 08:00 to 17:00 when it isn't given), for its weather and rain.
-        val hTimes = hourly?.optJSONArray("time")
-        val hDay = hourly?.let { byModel(it, "is_day") }.orEmpty()
-        val hCodes = hourly?.let { byModel(it, "weather_code") }.orEmpty()
-        val hRain = hourly?.let { byModel(it, "precipitation") }.orEmpty()
-        val hLow = series(hourly, "cloud_cover_low")
-        val hProb = hourly?.let { byModel(it, "precipitation_probability") }.orEmpty()
-        fun daylightOf(date: String): List<Int> {
-            if (hTimes == null) return emptyList()
-            return (0 until hTimes.length()).filter { i ->
-                val t = hTimes.optString(i)
-                t.startsWith(date) &&
-                    (hDay.values.firstNotNullOfOrNull { num(it, i) }?.let { it >= 0.5 }
-                        ?: (t.substringAfter('T') in "08:00".."17:00"))
-            }
-        }
-        val days =
-            (0 until dt.length()).mapNotNull { i ->
-                val light = daylightOf(dt.getString(i))
-                // Each model's own day, from its daylight hours; then what most of them say.
-                val modelDays = hCodes.mapNotNull { (m, a) ->
-                    val codes = light.mapNotNull { num(a, it)?.toInt() }
-                    if (codes.size < 4) null
-                    else
-                        daylight(
-                            codes,
-                            hRain[m]?.let { r -> light.mapNotNull { num(r, it) }.takeIf { it.isNotEmpty() }?.sum() },
-                        )
                 }
-                // How much low cloud there is in daylight, the middle of the models' each hour, then over the hours.
-                val low =
-                    light
-                        .map { middle(at(hLow, it)) }
-                        .filter { !it.isNaN() }
-                        .let { if (it.isEmpty()) Double.NaN else it.average() }
-                val code =
-                    shade(
-                        if (modelDays.isNotEmpty()) agree(modelDays) else agree(at(dCodes, i).map { it.toInt() }),
-                        low,
-                    )
-                // Chance of rain in daylight: the share of models with rain then, or Open-Meteo's own highest chance
-                // then.
-                val wetModels =
-                    hRain.values.mapNotNull { r -> light.mapNotNull { num(r, it) }.takeIf { it.size >= 4 }?.sum() }
-                val prob = hProb.values.flatMap { p -> light.mapNotNull { num(p, it) } }.maxOrNull()
-                val rain =
-                    when {
-                        wetModels.isNotEmpty() && prob == null -> share(wetModels, DAY_WET) ?: 0
-                        prob != null -> Math.round(prob).toInt()
-                        else ->
-                            at(dProbs, i).takeIf { it.isNotEmpty() }?.let { Math.round(middle(it)).toInt() }
-                                ?: share(at(sums, i), DAY_WET)
-                                ?: 0
-                    }
-                Day(
-                        dt.getString(i),
-                        code,
-                        middle(at(highs, i)),
-                        middle(at(lows, i)),
-                        rain,
-                        text(rises, i).substringAfter('T'),
-                        text(sets, i).substringAfter('T'),
-                    )
-                    .takeIf { !it.high.isNaN() && !it.low.isNaN() }
-            }
-        val temp = middle(now(cur, "temperature_2m"))
-        if (temp.isNaN()) return null
-        val hour =
-            hourly?.optJSONArray("time")?.let { t -> (0 until t.length()).firstOrNull { t.optString(it) >= nowHour } }
-        Weather(
+        val today = local(now).toLocalDate()
+        val days = generateSequence(today) { it.plusDays(1) }.take(most).mapNotNull { day(steps, it, it == today, zone, lat, lon) }.toList()
+        return Weather(
             place,
-            temp,
-            shade(
-                agree(now(cur, "weather_code").map { it.toInt() }),
-                if (hour == null) Double.NaN else middle(at(hLow, hour)),
-            ),
-            (now(cur, "is_day").firstOrNull() ?: 1.0) >= 0.5,
-            rainSoon,
+            Norway.between(steps, now) { it.temp },
+            Norway.between(steps, now) { it.feels },
+            shade(Norway.code(on.symbol), on.lowCloud),
+            Sun.up(now, lat, lon),
+            turn(steps, now, zone),
             days,
             at,
             hours,
         )
     }
-        .getOrNull()
+
+    /** One day of [steps]; null when the forecast stops before its evening. */
+    private fun day(steps: List<Norway.Step>, day: LocalDate, today: Boolean, zone: ZoneId, lat: Double, lon: Double): Day? {
+        fun at(hour: Int) = day.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
+        val from = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        val to = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val own = steps.filter { it.at in from until to }
+        if (own.isEmpty() || !today && own.last().end < at(18)) return null
+        // Each hour of the day with the step that covers it, so six hours at a time weigh as six.
+        val each =
+            generateSequence(from) { it + Norway.HOUR }
+                .takeWhile { it < to }
+                .mapNotNull { h -> steps.firstOrNull { it.hours > 0 && h >= it.at && h < it.end }?.let { h to it } }
+                .toList()
+        val light = each.filter { (h, _) -> Sun.up(h + Norway.HOUR / 2, lat, lon) }.takeIf { it.size >= 4 } ?: each
+        val low = light.map { it.second.lowCloud }.filter { !it.isNaN() }
+        val code =
+            shade(
+                daylight(light.map { Norway.code(it.second.symbol) }, light.sumOf { it.second.wet / it.second.hours }),
+                if (low.isEmpty()) Double.NaN else low.average(),
+            )
+        val sun = Sun.rises(day, lat, lon, zone)
+        return Day(
+            day.toString(),
+            code,
+            own.maxOf { it.high },
+            own.minOf { it.low },
+            each.filter { it.first in at(7) until at(23) }.sumOf { it.second.wet / it.second.hours },
+            sun?.first?.let { local(it, zone) }.orEmpty(),
+            sun?.second?.let { local(it, zone) }.orEmpty(),
+        )
+    }
+
+    private fun local(ms: Long, zone: ZoneId) = Instant.ofEpochMilli(ms + 30_000L).atZone(zone).format(clock)
+}
+
+/** Where the Sun stands over a place, for sunrise, sunset and whether it is day. Right to a minute or two. */
+object Sun {
+    /** Its top edge shows this far below level, as the air bends its light. */
+    private const val EDGE = -0.833
+
+    /** How high its middle is over [lat], [lon] at [ms], in degrees. */
+    fun height(ms: Long, lat: Double, lon: Double): Double {
+        val d = ms / 86_400_000.0 + 2_440_587.5 - 2_451_545.0
+        val g = Math.toRadians(357.529 + 0.98560028 * d)
+        val along = Math.toRadians(280.459 + 0.98564736 * d + 1.915 * sin(g) + 0.020 * sin(2 * g))
+        val tilt = Math.toRadians(23.439 - 0.00000036 * d)
+        val right = Math.toDegrees(atan2(cos(tilt) * sin(along), cos(along)))
+        val down = asin(sin(tilt) * sin(along))
+        val turned = (18.697374558 + 24.06570982441908 * d) * 15.0 + lon
+        val hour = Math.toRadians(turned - right)
+        val at = Math.toRadians(lat)
+        return Math.toDegrees(asin(sin(at) * sin(down) + cos(at) * cos(down) * cos(hour)))
+    }
+
+    fun up(ms: Long, lat: Double, lon: Double) = height(ms, lat, lon) > EDGE
+
+    /** Sunrise and sunset on [day], or null where it doesn't do both that day. */
+    fun rises(day: LocalDate, lat: Double, lon: Double, zone: ZoneId): Pair<Long, Long>? {
+        val from = day.atStartOfDay(zone).toInstant().toEpochMilli()
+        val part = 10 * 60_000L
+        var up: Long? = null
+        var down: Long? = null
+        var before = height(from, lat, lon) - EDGE
+        for (i in 1..144) {
+            val now = height(from + i * part, lat, lon) - EDGE
+            val at = from + i * part - (part * now / (now - before)).toLong()
+            if (before < 0 && now >= 0 && up == null) up = at
+            if (before >= 0 && now < 0) down = at
+            before = now
+        }
+        return if (up != null && down != null) up to down else null
+    }
 }
