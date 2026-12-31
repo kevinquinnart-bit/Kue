@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package android.hardware
 
 import android.os.Handler
@@ -94,6 +94,9 @@ class SensorManager internal constructor() {
     private inner class Needle : NSObject(), CLLocationManagerDelegateProtocol {
         override fun locationManager(manager: CLLocationManager, didUpdateHeading: CLHeading) {
             val off = didUpdateHeading.headingAccuracy
+            // How far the needle's north is from the map's, where the iPhone knows where it is.
+            val real = didUpdateHeading.trueHeading
+            if (real >= 0) aside = (((real - didUpdateHeading.magneticHeading + 540) % 360) - 180).toFloat()
             val now = if (off < 0 || off > 40) SENSOR_STATUS_ACCURACY_LOW else SENSOR_STATUS_ACCURACY_HIGH
             if (now != sure) {
                 sure = now
@@ -108,6 +111,7 @@ class SensorManager internal constructor() {
     }
 
     companion object {
+        internal var aside = 0f
         private const val G = 9.80665
         const val GRAVITY_EARTH = 9.80665f
         const val SENSOR_DELAY_NORMAL = 3
@@ -142,4 +146,9 @@ class SensorManager internal constructor() {
             return into
         }
     }
+}
+
+/** How far a compass points from true north, in degrees to the east: as the iPhone itself last found it. */
+class GeomagneticField(lat: Float, lon: Float, height: Float, at: Long) {
+    val declination: Float = SensorManager.aside
 }

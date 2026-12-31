@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package okhttp3
 
 import android.util.Log
@@ -430,8 +430,8 @@ private constructor(private val edge: String, private val kind: MediaType, priva
 }
 
 object Credentials {
-    fun basic(user: String, password: String): String =
-        "Basic " + Base64Text.encode("$user:$password".encodeToByteArray(), false, true)
+    fun basic(user: String, password: String, letters: Charset = Charsets.ISO_8859_1): String =
+        "Basic " + Base64Text.encode(letters.encode("$user:$password"), false, true)
 }
 
 class CacheControl private constructor(internal val fresh: Boolean) {

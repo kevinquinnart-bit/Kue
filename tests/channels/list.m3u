@@ -3,3 +3,15 @@
 https://raw.githubusercontent.com/kevinquinnart-bit/Kue/ios/tests/channels/card.ts
 #EXTINF:-1 group-title="Tests",Bip bop
 https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8
+#EXTINF:-1 group-title="Test films",Test film one
+https://raw.githubusercontent.com/kevinquinnart-bit/Kue/ios/tests/channels/movie/card.mp4?n=1
+#EXTINF:-1 group-title="Test films",Test film two
+https://raw.githubusercontent.com/kevinquinnart-bit/Kue/ios/tests/channels/movie/card.mp4?n=2
+#EXTINF:-1 group-title="Test films",Test film three
+https://raw.githubusercontent.com/kevinquinnart-bit/Kue/ios/tests/channels/movie/card.mp4?n=3
+#EXTINF:-1 group-title="Test films",Test film four
+https://raw.githubusercontent.com/kevinquinnart-bit/Kue/ios/tests/channels/movie/card.mp4?n=4
+#EXTINF:-1 group-title="Test films",Test film five
+https://raw.githubusercontent.com/kevinquinnart-bit/Kue/ios/tests/channels/movie/card.mp4?n=5
+#EXTINF:-1 group-title="Test films",Test film six
+https://raw.githubusercontent.com/kevinquinnart-bit/Kue/ios/tests/channels/movie/card.mp4?n=6

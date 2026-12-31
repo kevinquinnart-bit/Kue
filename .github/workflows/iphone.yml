@@ -1,4 +1,4 @@
-# v2026.12.30
+# v2026.12.31
 # Builds the apps for the iPhone on one of GitHub's Macs, free because this project is public, runs each on a simulated
 # iPhone, goes through its pages and keeps a picture of each on the ios-report branch. No Apple account is needed: the
 # app for a real iPhone is built too, unsigned.
@@ -150,6 +150,8 @@ jobs:
           # Apple Health is slow to answer an app the first time on a phone that has just been made.
           [ "$APP" = kuehealth ] && xcrun simctl launch "$UDID" com.apple.Health && sleep 60 || true
           xcrun simctl status_bar "$UDID" override --time 09:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+          # In London, for the apps that ask where they are.
+          xcrun simctl location "$UDID" set 51.5226,-0.1571 || true
 
       - name: First look
         if: needs.which.outputs.pages == 'true'

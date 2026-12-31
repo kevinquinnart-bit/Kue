@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package android.content.pm
 
 import android.content.ComponentName
@@ -39,6 +39,7 @@ class ServiceInfo {
     companion object {
         const val FOREGROUND_SERVICE_TYPE_DATA_SYNC = 1
         const val FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK = 2
+        const val FOREGROUND_SERVICE_TYPE_LOCATION = 8
         const val FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE = 16
     }
 }

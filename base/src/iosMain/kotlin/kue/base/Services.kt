@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package kue.base
 
 import android.app.ActivityManager
@@ -54,6 +54,8 @@ object Services {
             Context.AUDIO_SERVICE to AudioManager::class,
             Context.WIFI_SERVICE to WifiManager::class,
         )
+    /** The kinds of service that go on with the app out of sight, and how each is told to begin and to end. */
+    val stays = HashMap<Int, (Boolean) -> Unit>()
     private val made = HashMap<KClass<*>, Any>()
 
     private fun one(kind: KClass<*>): Any =

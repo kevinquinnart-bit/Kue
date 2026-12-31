@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# v2026.12.30
+# v2026.12.31
 """port.py APP SOURCE
 
 Makes a Kue app's own code ready to build for the iPhone. APP is the app's short name (kuecar) and SOURCE a copy of its
@@ -329,7 +329,9 @@ def unsaid(files, names):
         for v in re.finditer(r'\bva[lr] \w+\s*:\s*([\w<>,?. ]+)', inside):
             out |= {w for w in re.findall(r'[A-Z]\w+', v.group(1)) if w in own and w not in names}
     # And those written or read as they are: one that isn't named closes the app as it is kept.
-    asked = re.findall(r'fromJson\([^;{}]{0,160}?\b(\w+)::class\.java', code) + re.findall(r'toJson\(\s*([A-Z]\w*)\(', code)
+    asked = re.findall(r'toJson\(\s*([A-Z]\w*)\(', code)
+    for m in re.finditer(r'\.fromJson(?:<[^()]*?>)?\(', code):
+        asked += re.findall(r'\b(\w+)>?::class\.java\s*,?\s*$', code[m.end():closing(code, m.end() - 1)])
     asked += [w for t in re.findall(r'TypeToken<([^()]*?)>\(', code) for w in re.findall(r'[A-Z]\w*', t)]
     return out | {w for w in asked if w in own and w not in names}
 
@@ -655,7 +657,8 @@ def project(app, said, out, kept):
         said['swift'] += more.get('swift', [])
         said['queries'] += more.get('queries', [])
         said['fetched'].update(more.get('fetched', {}))
-    plist.update(said['plist'])
+    # None: something a part asks for that this app has no use for.
+    plist = {k: v for k, v in {**plist, **said['plist']}.items() if v is not None}
     plist['LSApplicationQueriesSchemes'] = others + ['tel', 'sms', 'mailto', 'comgooglemaps'] + said['queries']
     if len(plist['LSApplicationQueriesSchemes']) > 50:
         sys.exit(f'{app}: an iPhone lets an app ask after 50 others at most')

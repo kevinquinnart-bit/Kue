@@ -1,4 +1,4 @@
-# v2026.12.30
+# v2026.12.31
 import re
 
 name = 'KueBooks'
@@ -7,7 +7,9 @@ background = ['''android.content.pm.PackageManager.known += mapOf(
             "com.amazon.kindle" to "kindle://",
             "com.audible.application" to "audible://",
         )''']
-saved = ['Book', 'Place', 'Mark', 'Spot', 'Light', 'Looks', 'Kept']
+saved = ['Book', 'Place', 'Mark', 'Spot', 'Light', 'Looks', 'Kept', 'Learnt', 'Library']
+# Its box for Android's home screen: not made for the iPhone's yet.
+skip = ['BookWidget']
 frameworks = ['PDFKit', 'Vision', 'MediaPlayer']
 # Comics packed as RAR, 7z or tar are opened by the iPhone's own library for such files.
 libraries = ['archive']
@@ -35,6 +37,9 @@ plist = {
     ],
     'LSSupportsOpeningDocumentsInPlace': True,
     'UIBackgroundModes': ['audio'],
+    # Book servers in the house speak plain http, and KueBooks uses that for nothing else (Opds.allowed).
+    'NSAppTransportSecurity': {'NSAllowsArbitraryLoads': True},
+    'NSLocalNetworkUsageDescription': 'To reach a library of your own at home, when you add one.',
 }
 edits = {
     # One iPhone app can't ask another what it has, so KueSounds' audiobooks aren't on this shelf.
@@ -67,6 +72,7 @@ edits = {
         ('import android.media.AudioFormat\n', ''),
         ('import android.media.AudioTrack\n', ''),
     ],
+    'MainActivity.kt': [('        BookWidget.refresh(applicationContext)\n', '')],
     'Meanings.kt': [('(Android reading app)', '(iPhone reading app)')],
     'OtherBooks.kt': [('links[a.getValue("Id")]', 'links[a.getValue("Id").orEmpty()]')],
     'Packed.kt': [

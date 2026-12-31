@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 package android.app
 
 import android.content.Context
@@ -18,6 +18,7 @@ import java.lang.System
 import kue.base.Doors
 import kue.base.Permissions
 import kue.base.Phone
+import kue.base.Services
 
 open class Application : Context() {
     open fun onCreate() {}
@@ -185,8 +186,13 @@ open class Activity : Context() {
     }
 }
 
-/** Work an app does out of sight; an iPhone runs it only while the app is open. */
+/**
+ * Work an app does out of sight. An iPhone runs it only while the app is open, unless it is of a kind the phone lets go
+ * on (Services.stays), such as following where it is.
+ */
 abstract class Service : Context() {
+    private var kind = 0
+
     open fun onCreate() {}
 
     open fun onStartCommand(intent: Intent?, flags: Int, id: Int): Int = START_NOT_STICKY
@@ -201,11 +207,21 @@ abstract class Service : Context() {
 
     fun startForeground(id: Int, notice: Notification) {}
 
-    fun startForeground(id: Int, notice: Notification, kind: Int) {}
+    fun startForeground(id: Int, notice: Notification, kind: Int) {
+        if (this.kind == kind) return
+        this.kind = kind
+        Services.stays[kind]?.invoke(true)
+    }
 
-    fun stopForeground(how: Int) {}
+    fun stopForeground(how: Int) = settle()
 
-    fun stopForeground(remove: Boolean) {}
+    fun stopForeground(remove: Boolean) = settle()
+
+    /** It goes on out of sight no longer. */
+    internal fun settle() {
+        Services.stays[kind]?.invoke(false)
+        kind = 0
+    }
 
     fun stopSelf() = Doors.stop(this)
 

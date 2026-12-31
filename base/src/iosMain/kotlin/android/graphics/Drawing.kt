@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 package android.graphics
 
 import androidx.compose.ui.geometry.Rect as Box
@@ -6,6 +6,8 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path as Shape
 import androidx.compose.ui.graphics.asSkiaPath
 import androidx.compose.ui.graphics.nativeCanvas as skiaCanvas
+import kotlin.math.ceil
+import kotlin.math.floor
 import org.jetbrains.skia.BlendMode
 import org.jetbrains.skia.Canvas as SkiaCanvas
 import org.jetbrains.skia.ColorFilter
@@ -25,6 +27,7 @@ import org.jetbrains.skia.RRect
 import org.jetbrains.skia.Rect as SkiaRect
 import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Shader as SkiaShader
+import org.jetbrains.skia.paragraph.Paragraph
 
 private fun Rect.skia() = SkiaRect(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat())
 
@@ -116,8 +119,12 @@ class PorterDuff {
     }
 }
 
-/** What something is painted with. */
-class Paint(flags: Int = 0) {
+/** What something is painted with, and words are written with. */
+open class Paint(flags: Int = 0) {
+    constructor(of: Paint) : this() {
+        set(of)
+    }
+
     enum class Style {
         FILL,
         STROKE,
@@ -135,6 +142,21 @@ class Paint(flags: Int = 0) {
         ROUND,
         BEVEL,
     }
+
+    enum class Align {
+        LEFT,
+        CENTER,
+        RIGHT,
+    }
+
+    /** How high letters stand over their line, and hang under it. */
+    class FontMetrics(
+        val top: Float,
+        val ascent: Float,
+        val descent: Float,
+        val bottom: Float,
+        val leading: Float,
+    )
 
     internal val skia = SkiaPaint()
 
@@ -209,6 +231,57 @@ class Paint(flags: Int = 0) {
             skia.colorFilter = to?.skia
         }
 
+    var textSize: Float = 12f
+
+    var typeface: Typeface? = null
+
+    var textAlign: Align = Align.LEFT
+
+    /** The room between letters, as a part of their size. */
+    var letterSpacing: Float = 0f
+
+    var isFakeBoldText: Boolean = false
+
+    fun set(of: Paint) {
+        isAntiAlias = of.isAntiAlias
+        isFilterBitmap = of.isFilterBitmap
+        color = of.color
+        style = of.style
+        strokeWidth = of.strokeWidth
+        strokeCap = of.strokeCap
+        strokeJoin = of.strokeJoin
+        shader = of.shader
+        colorFilter = of.colorFilter
+        textSize = of.textSize
+        typeface = of.typeface
+        textAlign = of.textAlign
+        letterSpacing = of.letterSpacing
+        isFakeBoldText = of.isFakeBoldText
+    }
+
+    fun measureText(text: String): Float = if (text.isEmpty()) 0f else Letters.line(text, this).maxIntrinsicWidth
+
+    fun measureText(text: String, from: Int, to: Int): Float = measureText(text.substring(from, to))
+
+    val fontMetrics: FontMetrics
+        get() {
+            val m = Letters.metrics(this)
+            return FontMetrics(m.top, m.ascent, m.descent, m.bottom, m.leading)
+        }
+
+    fun ascent(): Float = fontMetrics.ascent
+
+    fun descent(): Float = fontMetrics.descent
+
+    /** The box round the letters of [text], from where its line starts. */
+    fun getTextBounds(text: String, from: Int, to: Int, into: Rect) {
+        val box = Letters.box(text.substring(from, to), this)
+        into.left = floor(box.left).toInt()
+        into.top = floor(box.top).toInt()
+        into.right = ceil(box.right).toInt()
+        into.bottom = ceil(box.bottom).toInt()
+    }
+
     init {
         skia.isAntiAlias = isAntiAlias
         skia.color = color
@@ -275,8 +348,8 @@ class Path {
     }
 }
 
-/** Paints onto a picture, or straight onto the screen. */
-class Canvas internal constructor(private val sheet: SkiaCanvas, private val onto: Bitmap?) {
+/** Paints onto a picture, or straight onto the screen; a page of a PDF has one of its own. */
+open class Canvas internal constructor(private val sheet: SkiaCanvas, private val onto: Bitmap?) {
     constructor(onto: Bitmap) : this(SkiaCanvas(onto.skia), onto)
 
     private val skia: SkiaCanvas
@@ -285,55 +358,75 @@ class Canvas internal constructor(private val sheet: SkiaCanvas, private val ont
             return sheet
         }
 
-    val width: Int
+    open val width: Int
         get() = onto?.width ?: 0
 
-    val height: Int
+    open val height: Int
         get() = onto?.height ?: 0
 
     fun drawColor(c: Int) = drawPaint(Paint().apply { color = c })
 
-    fun drawPaint(p: Paint) {
+    open fun drawPaint(p: Paint) {
         skia.drawPaint(p.skia)
     }
 
-    fun drawRect(left: Float, top: Float, right: Float, bottom: Float, p: Paint) {
+    open fun drawRect(left: Float, top: Float, right: Float, bottom: Float, p: Paint) {
         skia.drawRect(SkiaRect(left, top, right, bottom), p.skia)
     }
 
-    fun drawRect(r: RectF, p: Paint) {
-        skia.drawRect(r.skia(), p.skia)
-    }
+    fun drawRect(r: RectF, p: Paint) = drawRect(r.left, r.top, r.right, r.bottom, p)
 
-    fun drawRect(r: Rect, p: Paint) {
-        skia.drawRect(r.skia(), p.skia)
-    }
+    fun drawRect(r: Rect, p: Paint) =
+        drawRect(r.left.toFloat(), r.top.toFloat(), r.right.toFloat(), r.bottom.toFloat(), p)
 
-    fun drawRoundRect(r: RectF, rx: Float, ry: Float, p: Paint) {
+    open fun drawRoundRect(r: RectF, rx: Float, ry: Float, p: Paint) {
         skia.drawRRect(RRect.makeLTRB(r.left, r.top, r.right, r.bottom, rx, ry), p.skia)
     }
 
     fun drawRoundRect(left: Float, top: Float, right: Float, bottom: Float, rx: Float, ry: Float, p: Paint) =
         drawRoundRect(RectF(left, top, right, bottom), rx, ry, p)
 
-    fun drawCircle(x: Float, y: Float, r: Float, p: Paint) {
+    open fun drawCircle(x: Float, y: Float, r: Float, p: Paint) {
         skia.drawCircle(x, y, r, p.skia)
     }
 
-    fun drawOval(r: RectF, p: Paint) {
+    open fun drawOval(r: RectF, p: Paint) {
         skia.drawOval(r.skia(), p.skia)
     }
 
-    fun drawLine(x0: Float, y0: Float, x1: Float, y1: Float, p: Paint) {
+    open fun drawLine(x0: Float, y0: Float, x1: Float, y1: Float, p: Paint) {
         skia.drawLine(x0, y0, x1, y1, p.skia)
     }
 
-    fun drawArc(r: RectF, from: Float, sweep: Float, middle: Boolean, p: Paint) {
+    open fun drawArc(r: RectF, from: Float, sweep: Float, middle: Boolean, p: Paint) {
         skia.drawArc(r.left, r.top, r.right, r.bottom, from, sweep, middle, p.skia)
     }
 
-    fun drawPath(path: Path, p: Paint) {
+    open fun drawPath(path: Path, p: Paint) {
         skia.drawPath(path.shape.asSkiaPath(), p.skia)
+    }
+
+    /** One line of words, standing on [y]. */
+    open fun drawText(text: String, x: Float, y: Float, p: Paint) {
+        if (text.isEmpty()) return
+        val l = Letters.line(text, p)
+        l.paint(skia, x - aside(l.maxIntrinsicWidth, p), y - l.alphabeticBaseline)
+    }
+
+    fun drawText(text: CharSequence, from: Int, to: Int, x: Float, y: Float, p: Paint) =
+        drawText(text.substring(from, to), x, y, p)
+
+    /** How far to the left of where they are asked for words [wide] begin. */
+    internal fun aside(wide: Float, p: Paint): Float =
+        when (p.textAlign) {
+            Paint.Align.LEFT -> 0f
+            Paint.Align.CENTER -> wide / 2
+            Paint.Align.RIGHT -> wide
+        }
+
+    /** Words that have been laid out in lines, [text] being what they say. */
+    internal open fun drawLaid(text: String, made: Paragraph, p: Paint) {
+        made.paint(skia, 0f, 0f)
     }
 
     fun drawBitmap(b: Bitmap, x: Float, y: Float, p: Paint?) =
@@ -350,7 +443,7 @@ class Canvas internal constructor(private val sheet: SkiaCanvas, private val ont
             p,
         )
 
-    private fun put(b: Bitmap, from: SkiaRect, to: RectF, p: Paint?) {
+    internal open fun put(b: Bitmap, from: SkiaRect, to: RectF, p: Paint?) {
         // On the screen the same picture comes again and again, mostly as large as it is.
         val small = onto != null || to.width() < from.width * 0.75f
         skia.drawImageRect(
@@ -363,48 +456,50 @@ class Canvas internal constructor(private val sheet: SkiaCanvas, private val ont
         )
     }
 
-    fun clipPath(path: Path): Boolean {
+    open fun clipPath(path: Path): Boolean {
         skia.clipPath(path.shape.asSkiaPath(), true)
         return true
     }
 
-    fun clipRect(left: Float, top: Float, right: Float, bottom: Float): Boolean {
+    open fun clipRect(left: Float, top: Float, right: Float, bottom: Float): Boolean {
         skia.clipRect(SkiaRect(left, top, right, bottom), true)
         return true
     }
 
     fun clipRect(r: RectF): Boolean = clipRect(r.left, r.top, r.right, r.bottom)
 
-    fun save(): Int = skia.save()
+    open fun save(): Int = skia.save()
 
-    fun restore() {
+    open fun restore() {
         skia.restore()
     }
 
-    fun translate(x: Float, y: Float) {
+    open fun translate(x: Float, y: Float) {
         skia.translate(x, y)
     }
 
-    fun scale(x: Float, y: Float) {
+    open fun scale(x: Float, y: Float) {
         skia.scale(x, y)
     }
 
     fun scale(x: Float, y: Float, px: Float, py: Float) {
-        skia.translate(px, py)
-        skia.scale(x, y)
-        skia.translate(-px, -py)
+        translate(px, py)
+        scale(x, y)
+        translate(-px, -py)
     }
 
-    fun concat(how: Matrix?) {
+    open fun concat(how: Matrix?) {
         how?.let { skia.concat(it.skia()) }
     }
 
-    fun rotate(degrees: Float) {
+    open fun rotate(degrees: Float) {
         skia.rotate(degrees)
     }
 
     fun rotate(degrees: Float, x: Float, y: Float) {
-        skia.rotate(degrees, x, y)
+        translate(x, y)
+        rotate(degrees)
+        translate(-x, -y)
     }
 }
 

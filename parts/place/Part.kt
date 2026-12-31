@@ -1,7 +1,8 @@
-// v2026.12.25
+// v2026.12.31
 package kue.parts
 
 import android.content.Context
+import android.content.pm.ServiceInfo
 import android.location.LocationManager
 import kue.base.Permissions
 import kue.base.Phone
@@ -15,6 +16,7 @@ import platform.CoreLocation.kCLAuthorizationStatusDenied
 import platform.CoreLocation.kCLAuthorizationStatusNotDetermined
 import platform.CoreLocation.kCLAuthorizationStatusRestricted
 import platform.CoreLocation.kCLLocationAccuracyBest
+import platform.Foundation.NSBundle
 import platform.Foundation.NSError
 import platform.darwin.NSObject
 
@@ -63,6 +65,15 @@ object PlaceDoor {
         manager.requestWhenInUseAuthorization()
     }
 
+    /** Whether to go on finding it with the app out of sight. Only an app that says so to the phone beforehand may. */
+    fun stay(on: Boolean) = Phone.onMain {
+        val ways = NSBundle.mainBundle.objectForInfoDictionaryKey("UIBackgroundModes") as? List<*>
+        if (ways?.contains("location") != true) return@onMain
+        manager.allowsBackgroundLocationUpdates = on
+        manager.pausesLocationUpdatesAutomatically = !on
+        manager.showsBackgroundLocationIndicator = on
+    }
+
     fun last(): CLLocation? = if (allowed) CLLocationManager().location else null
 
     fun listen(who: Any, to: (CLLocation) -> Unit) = Phone.onMain {
@@ -82,4 +93,5 @@ fun place() {
     Permissions.ways["android.permission.ACCESS_COARSE_LOCATION"] = way
     Services.makers[LocationManager::class] = { LocationManager() }
     Services.names[Context.LOCATION_SERVICE] = LocationManager::class
+    Services.stays[ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION] = { PlaceDoor.stay(it) }
 }

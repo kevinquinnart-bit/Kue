@@ -1,10 +1,10 @@
-# v2026.12.30
+# v2026.12.31
 import re
 
 name = 'KueMoney'
 parts = ['lock']
 saved = ['Price', 'Payment', 'Income', 'Allowance', 'Txn', 'Score', 'Debt', 'PricePoint', 'Watch', 'Waiting', 'BookChoices',
-         'SharedLine', 'FixedRow', 'JointDoc', 'Line']
+         'SharedLine', 'FixedRow', 'JointDoc', 'Line', 'AheadBook', 'Pot', 'Own', 'Iou']
 # An iPhone lets no app read another's notices.
 skip = ['NoticeListener']
 background = ['Host.leaving += { art.kquinn.kuemoney.Reminders.schedule(kue.base.Phone.app) }']

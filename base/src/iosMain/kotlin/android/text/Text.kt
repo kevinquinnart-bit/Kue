@@ -1,9 +1,17 @@
-// v2026.12.25
+// v2026.12.31
 package android.text
 
 import java.lang.Character
 
 object TextUtils {
+    /** Which end of words that don't fit goes. */
+    enum class TruncateAt {
+        START,
+        MIDDLE,
+        END,
+        MARQUEE,
+    }
+
     fun isEmpty(text: CharSequence?): Boolean = text.isNullOrEmpty()
 
     fun join(between: CharSequence, parts: Iterable<Any?>): String = parts.joinToString(between)

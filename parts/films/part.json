@@ -1,6 +1,6 @@
 {
   "plist": {
-    "NSAppTransportSecurity": {"NSAllowsArbitraryLoads": true, "NSAllowsLocalNetworking": true},
+    "NSAppTransportSecurity": {"NSAllowsArbitraryLoads": true},
     "NSLocalNetworkUsageDescription": "To play from, and share with, the other TVs and phones in your home."
   },
   "frameworks": ["AVKit", "AVFoundation", "CoreMedia"],

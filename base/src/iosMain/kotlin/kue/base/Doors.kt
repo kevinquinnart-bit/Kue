@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package kue.base
 
 import android.app.PendingIntent
@@ -183,7 +183,10 @@ object Doors {
         return true
     }
 
-    fun stop(service: Service) = Phone.onMain { running.remove(service::class)?.onDestroy() }
+    fun stop(service: Service) = Phone.onMain {
+        service.settle()
+        running.remove(service::class)?.onDestroy()
+    }
 
     fun broadcast(context: Context, intent: Intent) = Phone.onMain {
         val kind = intent.kind

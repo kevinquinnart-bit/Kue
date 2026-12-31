@@ -1,15 +1,17 @@
-// v2026.12.25
+// v2026.12.31
 package android.webkit
 
 import platform.UniformTypeIdentifiers.UTType
 
 /** File endings and the kinds of file they stand for. */
 class MimeTypeMap private constructor() {
-    fun getMimeTypeFromExtension(ending: String): String? =
-        known[ending.lowercase()] ?: UTType.typeWithFilenameExtension(ending)?.preferredMIMEType
+    fun getMimeTypeFromExtension(ending: String?): String? = ending?.let {
+        known[it.lowercase()] ?: UTType.typeWithFilenameExtension(it)?.preferredMIMEType
+    }
 
-    fun getExtensionFromMimeType(kind: String): String? =
-        known.entries.firstOrNull { it.value == kind }?.key ?: UTType.typeWithMIMEType(kind)?.preferredFilenameExtension
+    fun getExtensionFromMimeType(kind: String?): String? = kind?.let { k ->
+        known.entries.firstOrNull { it.value == k }?.key ?: UTType.typeWithMIMEType(k)?.preferredFilenameExtension
+    }
 
     fun hasExtension(ending: String): Boolean = getMimeTypeFromExtension(ending) != null
 
