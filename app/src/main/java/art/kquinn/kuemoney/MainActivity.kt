@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.31.2
 package art.kquinn.kuemoney
 
 import android.content.Intent
@@ -21,6 +21,8 @@ class MainActivity : FragmentActivity() {
         Lock.init(this)
         Lock.applyHide(this)
         Money.init(this)
+        // Whatever was sent out last time isn't left lying about unlocked.
+        java.io.File(cacheDir, "share").deleteRecursively()
         Books.init(this)
         JointSync.init(this)
         Starling.init(this)

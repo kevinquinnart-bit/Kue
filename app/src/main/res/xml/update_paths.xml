@@ -2,4 +2,6 @@
 <!-- The folder KueMoney shares with the installer: a newer KueMoney. -->
 <paths>
     <cache-path name="update" path="update/" />
+    <!-- What is sent out of KueMoney by the person. -->
+    <cache-path name="share" path="share/" />
 </paths>

@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 package art.kquinn.kuemoney
 
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +42,53 @@ object CreditPage {
                 "https://www.moneyhelper.org.uk",
             ),
         )
+
+    /** The quickest way out of what is owed: two orders to pay in, beside paying only the least. */
+    @Composable
+    private fun Clearing(debts: List<Debt>) {
+        val live = debts.filter { it.balance > 0 }
+        if (live.isEmpty()) return
+        KueSettings.GroupLabel("Clear it all", K.look, Modifier.padding(top = 16.dp, bottom = 6.dp))
+        if (live.any { it.minimum <= 0 }) {
+            Words("Put in the least each one takes a month, and the quickest way out is worked out here.", 13, K.Soft)
+            return
+        }
+        val extra = Books.ahead.extra
+        var typed by rememberSaveable { mutableStateOf(Parts.typed(extra)) }
+        Bits.Field("How much more a month could you pay?", typed, "50", number = true) {
+            typed = it
+            Sums.pence(it)?.let { p -> Books.look { b -> b.copy(extra = p) } }
+        }
+        val least = Ahead.clear(live, 0, true)
+        val dear = Ahead.clear(live, extra, true)
+        val small = Ahead.clear(live, extra, false)
+        Spacer(Modifier.height(8.dp))
+        if (dear == null) {
+            Words("At this rate the interest grows faster than it is paid off. StepChange, below, gives free advice.", 15, Parts.Bad)
+            return
+        }
+        Words("Clear in " + Ahead.long(dear.months), 20, Parts.Good, bold = true)
+        if (least != null && extra > 0)
+            Words(
+                Ahead.long(least.months - dear.months) + " sooner, and " + Sums.money(least.interest - dear.interest) + " less interest, than only the minimums.",
+                13,
+                K.Soft,
+            )
+        else if (least == null) Words("The minimums alone would never clear it.", 13, K.Soft)
+        Words(
+            "Pay the minimum on each, and everything over that on the first here. As one is cleared, its money goes to the next.",
+            13,
+            K.Soft,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        for ((i, o) in dear.order.withIndex()) Parts.Line((i + 1).toString() + ". " + o.first, "gone in " + Ahead.long(o.second))
+        if (small != null && live.size > 1 && small.order.first().second < dear.order.first().second)
+            Words(
+                "Or the smallest first: " + small.order.first().first + " is gone in " + Ahead.long(small.order.first().second) + ", for " + Sums.money(small.interest - dear.interest) + " more interest. Some people keep going better that way.",
+                13,
+                K.Soft,
+            )
+    }
 
     @Composable
     fun Show(onOpen: (Screen) -> Unit) {
@@ -92,6 +139,8 @@ object CreditPage {
                 if (scores.isNotEmpty())
                     Button("Edit scores", icon = KueSettings.Icons.EDIT) { onOpen(Screen.ScoreEdit("list")) }
             }
+
+            Clearing(debts)
 
             // Cards and loans.
             val owed = debts.sumOf { it.balance }

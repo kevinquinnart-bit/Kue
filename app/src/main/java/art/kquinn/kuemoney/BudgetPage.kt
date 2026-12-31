@@ -1,11 +1,10 @@
-// v2026.12.30
+// v2026.12.31
 package art.kquinn.kuemoney
 
 import android.text.format.DateUtils
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -116,6 +115,8 @@ object BudgetPage {
                 }
             }
 
+            AheadPage.Way(onOpen)
+
             if (JointSync.on)
                 Words(
                     "Shared with " +
@@ -206,7 +207,7 @@ object BudgetPage {
         for (u in if (more) all else all.take(5)) Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             Words(u.title, 15, bold = true)
             Words(u.detail, 13, K.Soft)
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 when (u.kind) {
                     "track",
                     "match" -> {

@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 package art.kquinn.kuemoney
 
 import android.Manifest
@@ -333,6 +333,9 @@ sealed class Screen {
     /** Any app on the phone, for a bank that isn't listed. */
     data object Apps : Screen()
 
+    /** What is to come: safe to spend, the days ahead, pots, what everything is worth, and what has gone up. */
+    data object Ahead : Screen()
+
     data class DebtEdit(val id: String) : Screen()
 
     data class ScoreEdit(val id: String) : Screen()
@@ -447,6 +450,7 @@ object Ui {
                                     }
                                 is Screen.TxnEdit -> key(s.id) { TxnPage.Show(s.id, onBack = home) }
                                 Screen.Import -> ImportPage.Show(onBack = home)
+                                Screen.Ahead -> AheadPage.Show(go, onBack = home)
                                 Screen.Banks -> BanksPage.Show(go, onBack = home)
                                 is Screen.Account ->
                                     key(s) {

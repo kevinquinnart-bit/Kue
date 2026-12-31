@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.31.2
 package art.kquinn.kuemoney
 
 import android.Manifest
@@ -47,6 +47,7 @@ object SettingsPage {
             KueSettings.Place("app", "KueMoney", "Spending", "Read bank app notifications"),
             KueSettings.Place("app", "KueMoney", "Spending", "Your banks"),
             KueSettings.Place("app", "KueMoney", "Spending", "Where you bank"),
+            KueSettings.Place("app", "KueMoney", "Spending", "Send it as a spreadsheet"),
             KueSettings.Place("app", "KueMoney", "Spending", "Clear all spending"),
             KueSettings.Place("app", "KueMoney", "Price watch", "Check watched prices each day"),
             KueSettings.Place("app", "KueMoney", "Joint budget", "Share the joint budget"),
@@ -252,6 +253,7 @@ object SettingsPage {
                             }
                         KueSettings.Fact("Movements kept", Books.txns.size.toString(), look)
                         if (Books.txns.isNotEmpty()) {
+                            Button("Send it as a spreadsheet", icon = MoreIcons.BARS) { AheadPage.sendTable(context) }
                             if (!clearing)
                                 Button("Clear all spending", icon = KueSettings.Icons.BIN) { clearing = true }
                             else

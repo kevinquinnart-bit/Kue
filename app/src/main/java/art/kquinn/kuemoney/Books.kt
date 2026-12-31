@@ -1,4 +1,4 @@
-// v2026.12.30.3
+// v2026.12.31.3
 package art.kquinn.kuemoney
 
 import android.content.Context
@@ -56,10 +56,14 @@ object Books {
     var area by mutableStateOf(UK)
         private set
 
+    /** The bank balance, payday, pots, what is owned, and money between friends. */
+    var ahead by mutableStateOf(AheadBook())
+        private set
+
     private val gson = Gson()
     private lateinit var app: Context
     val names =
-        listOf("lines", "incomes", "allowances", "txns", "scores", "debts", "watches", "waiting", "choices", "payments")
+        listOf("lines", "incomes", "allowances", "txns", "scores", "debts", "watches", "waiting", "choices", "payments", "ahead")
 
     fun ready() = ::app.isInitialized
 
@@ -157,6 +161,25 @@ object Books {
     private fun settleArea() {
         area = Banks.area(choices.area) ?: Banks.here(app)
         Sums.sign = area.sign
+    }
+
+    fun look(change: (AheadBook) -> AheadBook) {
+        ahead = change(ahead)
+        write("ahead", ahead)
+    }
+
+    private fun readAhead(): AheadBook {
+        val b = runCatching { gson.fromJson(Vault.read(app, "ahead") ?: "{}", AheadBook::class.java) }.getOrNull() ?: AheadBook()
+        val p: List<Pot>? = b.pots
+        val o: List<Own>? = b.owns
+        val w: List<PricePoint>? = b.worth
+        val i: List<Iou>? = b.ious
+        return b.copy(
+            pots = p.orEmpty(),
+            owns = o.orEmpty(),
+            worth = w.orEmpty(),
+            ious = i.orEmpty(),
+        )
     }
 
     fun newId(): String = UUID.randomUUID().toString()
@@ -457,6 +480,7 @@ object Books {
             saveTxns()
             Report.note("spending tidied: ${stored.size} to ${tidied.size}")
         }
+        ahead = readAhead()
         fill(scores, readList("scores", Score::class.java))
         fill(
             debts,
