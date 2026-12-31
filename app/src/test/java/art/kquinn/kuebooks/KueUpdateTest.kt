@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuebooks
 
 import java.io.ByteArrayOutputStream
@@ -35,6 +35,12 @@ class KueUpdateTest {
         val job = manifest("main").substringAfter("android:name=\".UpdateJob\"", "").substringBefore("/>")
         assertTrue(job, "android.permission.BIND_JOB_SERVICE" in job)
         assertTrue("android.permission.ACCESS_NETWORK_STATE" in manifest("main"))
+    }
+
+    /** A job that lasts through a restart of the phone needs this: without it Android refuses the job. */
+    @Test
+    fun theLookOnceADayMayLast() {
+        assertTrue("android.permission.RECEIVE_BOOT_COMPLETED" in manifest("main"))
     }
 
     /** The list of what an app runs is only put on with the build that it was made for. */
