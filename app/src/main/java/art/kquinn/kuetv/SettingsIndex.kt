@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuetv
 
 /**
@@ -110,6 +110,8 @@ internal object SettingsIndex {
             Entry("This TV", "Aerial TV", "Aerial channel list"),
             Entry("This TV", "Aerial TV", "Your own aerial numbers"),
             Entry("This TV", "Aerial TV", "The aerial channels"),
+            Entry("This TV", "Where this TV is", "Where this TV is"),
+            Entry("This TV", "Where this TV is", "Your town"),
             Entry("This TV", "Quick settings", "Quick settings"),
             Entry("This TV", "Quick settings", "Picture, sound and sleep timer"),
             Entry("This TV", "Quick settings", "Put the TV to sleep"),

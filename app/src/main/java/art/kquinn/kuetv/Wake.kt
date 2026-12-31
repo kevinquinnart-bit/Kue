@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2026.12.31
 package art.kquinn.kuetv
 
 /**
@@ -70,6 +70,7 @@ internal object Wake {
                 SpareKeys,
                 Sync,
                 TimedStore,
+                Towns,
                 Trending,
                 TvHome,
                 TvRemote,

@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 package art.kquinn.kuetv
 
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -20,6 +20,7 @@ object SettingIcons {
             listOf("search") to KueSettings.Icons.SEARCH,
             listOf("watching") to KueSettings.Icons.PLAY,
             listOf("^this tv") to TvSettingIcons.TV,
+            listOf("your town", "where this tv is") to TvSettingIcons.PLACE,
             listOf("sound to suit") to KueSettings.Icons.EQUALISER,
             listOf("vpn") to KueSettings.Icons.PRIVACY,
             listOf("notification") to KueSettings.Icons.NOTICES,

@@ -18,6 +18,7 @@ An IPTV app for Android TV and Android phones (one app, it lays itself out for e
 - `Player.kt`: the player; `Engine.kt`: what it opens a stream with
 - `Subtitles.kt`: a stream's own subtitles, or others when it sends none; `AutoSubs.kt`: made on the device from the sound; `RecorderWords.kt`: made by the cloud recorder
 - `Together.kt`: choosing a film between everybody in the room, and the way back to where someone nodded off
+- `Towns.kt`: where the TV is, one town for each home it is used in; `Weather.kt`, `Norway.kt`: its weather
 - `Device.kt`: telling a TV from a phone
 - `Updates.kt`: checking for a newer KueTV each time it opens, and putting it on; `Prepared.kt`: on a TV, while it is off, with KueTV's code made ready to run
 - `OneScreen.kt`: opening KueTV, always the one screen of it
@@ -37,3 +38,6 @@ Every push to the `main` branch builds the app and publishes it as `KueTV.apk` o
 
 Weather: based on data from MET Norway (api.met.no), CC BY 4.0, by the terms at api.met.no/doc/TermsOfService (accepted 31
 December 2026).
+
+Towns (`app/src/main/assets/towns.txt`): from GeoNames (geonames.org), CC BY 4.0, by way of the npm packages cities.json
+1.1.67 and all-the-cities 3.1.0: every place of 1,000 people or more in the UK and Ireland, 15,000 elsewhere.

@@ -252,6 +252,8 @@ internal val LocalSideTv = staticCompositionLocalOf<(@Composable (Modifier) -> U
 
 /** The key the player is opened with from the small TV, so Back lands on the small TV again. */
 private const val SMALL_TV_KEY = "smalltv"
+/** Where the TV is isn't asked until this long after the bar shows. */
+private const val ASK_TOWN_MS = 4_000L
 
 /**
  * The bar along the top of a TV screen, as on Freely: KueTV's mark, then the sections by name, with Search and Settings
@@ -334,7 +336,13 @@ private fun TopBar(
                 }
             }
         val barContext = LocalContext.current
-        LaunchedEffect(time) { Weather.refresh(barContext) }
+        LaunchedEffect(time, Towns.changes) { Weather.refresh(barContext) }
+        // Asked once in each home, when KueTV has settled.
+        LaunchedEffect(Unit) {
+            delay(ASK_TOWN_MS)
+            if (withContext(Dispatchers.IO) { Towns.asking(barContext) }) Towns.open = true
+        }
+        if (Towns.open) Towns.Box { Towns.open = false }
         // Where the TV is decides its aerial list (a TV moved to Ireland gets Saorview's numbers).
         LaunchedEffect(Weather.country) {
             if (Weather.country != null) withContext(Dispatchers.IO) { runCatching { AerialLists.repick(barContext) } }
@@ -2029,9 +2037,10 @@ internal fun MainScreen(
                                         SettingsPlan.ABOUT -> {
                                             fold("Privacy") {
                                                 Note(
-                                                    "No KueTV server. It talks to what you set up. For the weather at the top, ipapi.co says roughly where your internet connection is, and only that goes to Norway's weather service."
+                                                    "No KueTV server. It talks to what you set up. The weather needs your town: only where that is goes to Norway's weather service, to about a kilometre."
                                                 )
                                                 Note("Weather: " + Norway.CREDIT)
+                                                if (!phone) Note("Towns: GeoNames (geonames.org), CC BY 4.0")
                                                 FocusRow(
                                                     "Permissions",
                                                     { KueSettings.openPermissions(context) },
@@ -3129,6 +3138,20 @@ internal fun MainScreen(
                                                     }
                                                 }
                                             }
+                                            fold("Where this TV is") {
+                                                val town =
+                                                    remember(Towns.changes, Resumes.count) { Towns.now(context) }
+                                                FocusRow(
+                                                    "Your town",
+                                                    { Towns.open = true },
+                                                    if (aerialName == null) first() else Modifier,
+                                                    look = Look.OTHER,
+                                                    value = town?.name ?: "Not chosen",
+                                                )
+                                                Note(
+                                                    "For the weather and your aerial's channel numbers. In another home KueTV asks once, and remembers both."
+                                                )
+                                            }
                                             // The TV's own quick panel (Home held) and programme guide. Picture, sound
                                             // and the sleep timer can't be opened one by
                                             // one: Fire TV refuses that to other apps.
@@ -3139,7 +3162,7 @@ internal fun MainScreen(
                                                         if (!Launcher.openTvTool(context, "quick settings"))
                                                             kueToast(context, "The TV's quick settings wouldn't open.")
                                                     },
-                                                    if (aerialName == null) first() else Modifier,
+                                                    Modifier,
                                                     look = Look.OTHER,
                                                 )
                                                 FocusRow(

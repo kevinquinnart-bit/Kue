@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -1611,6 +1611,8 @@ object AppOrder {
 
 /** KueTV's drawn pictures for the device's settings, on the same 24-unit grid and line as the shared Kue icons. */
 object TvSettingIcons {
+    const val PLACE =
+        "M12 21.5c-4.3-4.6-6.8-8-6.8-11.5a6.8 6.8 0 0 1 13.6 0c0 3.5-2.5 6.9-6.8 11.5zM12 7.6a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5z"
     const val WIFI = "M2.5 9a14 14 0 0 1 19 0M5.5 12.3a9.5 9.5 0 0 1 13 0M8.6 15.6a5 5 0 0 1 6.8 0M12 19.2v.1"
     const val REMOTE =
         "M9 2.5h6a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM12 6a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5zM10 14.5h.1M14 14.5h.1M10 17.5h.1M14 17.5h.1"

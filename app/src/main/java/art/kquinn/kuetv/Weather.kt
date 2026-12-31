@@ -9,13 +9,11 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.Request
-import org.json.JSONObject
 
 /**
  * The weather where the TV is, for the bar along the top: one of KueTV's own pictures ([sky]) and the temperature, e.g.
- * "8°". The place comes from the internet connection's rough location (town level); the weather is Norway's forecast
- * ([Norway]). Neither needs an account. Looked at again every 30 minutes while KueTV is on the screen.
+ * "8°". The place is the town chosen for this home ([Towns]); the weather is Norway's forecast ([Norway]). Neither needs
+ * an account. Looked at again every 30 minutes while KueTV is on the screen.
  */
 object Weather {
     var now by mutableStateOf<String?>(null)
@@ -25,20 +23,13 @@ object Weather {
     var sky by mutableStateOf(Glyph.CLOUD)
         private set
 
-    /** The country the TV is in, from the same rough location ("IE", "GB", …); null until known. */
+    /** The country the TV is in ([Towns.country]: "IE", "GB", …); null until known. */
     var country by mutableStateOf<String?>(null)
         private set
 
     private var fetchedAt = 0L
-    private var place: Pair<Double, Double>? = null
-    private var placedAt = System.currentTimeMillis()
+    private var town: Towns.Town? = null
     private val http by lazy { Provider.http.newBuilder().callTimeout(15, TimeUnit.SECONDS).build() }
-
-    private fun get(url: String): JSONObject =
-        http.newCall(Request.Builder().url(url).header("User-Agent", Provider.USER_AGENT).build()).execute().use { r ->
-            if (!r.isSuccessful) throw IllegalStateException("answered " + r.code)
-            JSONObject(r.body.string())
-        }
 
     /** For the automatic checks only: [words] in the bar, and none fetched. */
     internal fun showForChecks(words: String?) {
@@ -55,25 +46,19 @@ object Weather {
     }
 
     suspend fun refresh(context: Context) {
-        if (System.currentTimeMillis() - fetchedAt < 30 * 60_000L && now != null) return
-        // The TV moves between houses: where it is gets checked again every 6 hours.
-        if (System.currentTimeMillis() - placedAt > 6 * 60 * 60_000L) {
-            place = null
-            placedAt = System.currentTimeMillis()
+        // Asked every time: the TV moves between homes, and each has its own town.
+        val (at, land) = withContext(Dispatchers.IO) { Towns.now(context) to Towns.country(context) }
+        country = land.ifBlank { null }
+        if (at != town) {
+            town = at
+            now = null
         }
+        if (at == null || System.currentTimeMillis() - fetchedAt < 30 * 60_000L && now != null) return
         val line =
             withContext(Dispatchers.IO) {
                 runCatching {
-                    val (lat, lon) =
-                        place
-                            ?: get("https://ipapi.co/json/")
-                                .let { j ->
-                                    country = j.optString("country_code").ifBlank { null }
-                                    j.getDouble("latitude") to j.getDouble("longitude")
-                                }
-                                .also { place = it }
                     val dir = File(context.noBackupFilesDir, "norway")
-                    Norway.get(http, dir, lat, lon) { Report.note("Weather", it.removePrefix("weather: ")) }
+                    Norway.get(http, dir, at.lat, at.lon) { Report.note("Weather", it.removePrefix("weather: ")) }
                         ?.let { words(it, System.currentTimeMillis()) }
                 }
                     .onFailure { Report.note("Weather", it.message.orEmpty()) }

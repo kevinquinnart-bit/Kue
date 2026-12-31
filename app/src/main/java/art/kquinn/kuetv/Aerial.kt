@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -343,21 +343,13 @@ object AerialLists {
     }
 
     /**
-     * The country the aerial is in: where the TV is (its rough location, as for the weather), else the TV's own country
+     * The country the aerial is in: where the TV is ([Towns.country], as for the weather), else the TV's own country
      * setting. Where it is comes first: a TV set to the UK but plugged into an aerial in Ireland gets Ireland's list.
      */
-    internal fun country(context: Context): String {
-        val p = prefs(context)
-        val now = Weather.country?.uppercase()?.takeIf { it.isNotBlank() }
-        if (now != null) {
-            if (p.getString("where", "") != now) p.edit().putString("where", now).apply()
-            return now
+    internal fun country(context: Context): String =
+        Towns.country(context).uppercase().ifBlank {
+            runCatching { context.resources.configuration.locales[0].country }.getOrDefault("").uppercase()
         }
-        // Where the TV was last found to be, until it is found again: a TV set to one country and used
-        // in another would open on the wrong numbers for a minute or two each time.
-        return p.getString("where", "").orEmpty().ifBlank { null }
-            ?: runCatching { context.resources.configuration.locales[0].country }.getOrDefault("").uppercase()
-    }
 
     /** Picks again, once where the TV is becomes known or changes. Off the screen's thread. */
     fun repick(context: Context) {
