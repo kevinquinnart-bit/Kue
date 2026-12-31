@@ -24,6 +24,8 @@
   Name
 * Biggest
   Biggest
+* Twice
+  Twice
 * Read again
   Connect a place first, in Places.
 * Hub

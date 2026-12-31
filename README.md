@@ -28,9 +28,9 @@ Went through its pages. Builds for a real iPhone.
 
 ## [KueVault](kuevault)
 
-Went through its pages. Builds for a real iPhone.
+Stopped part way through its pages. Builds for a real iPhone.
 
-<img src="kuevault/light.png" width="24%" alt="KueVault"> <img src="kuevault/1-hub.png" width="24%" alt="KueVault"> <img src="kuevault/2-my-things-at-once.png" width="24%" alt="KueVault"> <img src="kuevault/4-add-a-thing.png" width="24%" alt="KueVault">
+<img src="kuevault/light.png" width="24%" alt="KueVault"> <img src="kuevault/runs-1.png" width="24%" alt="KueVault"> <img src="kuevault/trust-2-paper.png" width="24%" alt="KueVault"> <img src="kuevault/box-4-label.png" width="24%" alt="KueVault">
 
 ## [KueHome](kuehome)
 

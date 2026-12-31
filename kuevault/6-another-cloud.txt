@@ -1,0 +1,11 @@
+  KueVault
+  Another cloud
+  cloud.example.org
+  anna
+  Nextcloud, ownCloud, Koofr, pCloud, a network drive's own cloud, or any that gives a WebDAV address. It works away from 
+  Its address
+  Your name there
+  App password
+  Many clouds have you make an app password in their own settings, under security, so your main one is never used here. It
+* Connect
+  Connect

@@ -7,6 +7,9 @@
 * Home computer or network drive, A shared folder on your computer or network drive, over the home Wi-Fi
   Home computer or network drive
   A shared folder on your computer or network drive, over the home Wi-Fi
+* Another cloud, Nextcloud, ownCloud, Koofr, pCloud, or any with a WebDAV address
+  Another cloud
+  Nextcloud, ownCloud, Koofr, pCloud, or any with a WebDAV address
   OneDrive
   OneDrive comes once KueVault is registered with Microsoft
   Dropbox

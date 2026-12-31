@@ -19,6 +19,9 @@
 * My things, Pick a place
   My things
   Pick a place
+* Sealed, Pick a place
+  Sealed
+  Pick a place
 * Backups, Pick a place
   Backups
   Pick a place
