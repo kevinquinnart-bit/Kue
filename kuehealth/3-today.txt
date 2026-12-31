@@ -2,10 +2,58 @@
 * Health
   Health
 * Settings
-  Let KueHealth read your health
-  Steps, sleep, heart rate and more, from your watch and your other apps, through Apple Health.
-* Allow
-  Allow
+* TODAY, 0, steps of 8,000, 8,000 to go
+  TODAY
+  0
+  steps of 8,000
+  8,000 to go
+* Count steps on this phone too
+  Count steps on this phone too
+* LAST NIGHT, No sleep recorded for last night.
+  LAST NIGHT
+  No sleep recorded for last night.
+* HEART RATE, No heart rate recorded today.
+  HEART RATE
+  No heart rate recorded today.
+  THIS WEEK
+  Tap a day to see it in full
+  Steps
+* Fri, 0 steps
+* Sat, 0 steps
+* Sun, 0 steps
+* Mon, 0 steps
+* Tue, 0 steps
+* Wed, 0 steps
+* Thu, 0 steps
+  Fri
+  Sat
+  Sun
+  Mon
+  Tue
+  Wed
+  Thu
+  Sleep
+* Fri, no sleep recorded
+* Sat, no sleep recorded
+* Sun, no sleep recorded
+* Mon, no sleep recorded
+* Tue, no sleep recorded
+* Wed, no sleep recorded
+* Thu, no sleep recorded
+  Fri
+  Sat
+  Sun
+  Mon
+  Tue
+  Wed
+  Thu
+  WHERE IT COMES FROM
+  Steps
+  No app is sharing this yet
+  Sleep
+  No app is sharing this yet
+  Heart rate
+  No app is sharing this yet
 * Today
   Today
 * Readings

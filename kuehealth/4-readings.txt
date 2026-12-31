@@ -2,12 +2,19 @@
 * Health
   Health
 * Settings
-  KueHealth can read more from your watch now.
-* Allow the new readings
-  Allow the new readings
 * Body age, Add your birthday to see it
   Body age
   Add your birthday to see it
+* Steps, 0, Today
+  Steps
+  0
+  Today
+* Sleep, Nothing this week
+  Sleep
+  Nothing this week
+* Heart rate, Nothing today
+  Heart rate
+  Nothing today
 * Check yourself, Your pulse by the camera, standing from a chair, one leg, and reactions
   Check yourself
   Your pulse by the camera, standing from a chair, one leg, and reactions
@@ -28,12 +35,6 @@
   Nothing yet · tap to add
 * Mood and stress, Nothing yet · tap to add
   Mood and stress
-  Nothing yet · tap to add
-* Blood pressure, Nothing yet · tap to add
-  Blood pressure
-  Nothing yet · tap to add
-* Blood sugar, Nothing yet · tap to add
-  Blood sugar
   Nothing yet · tap to add
   PLANS
 * Today

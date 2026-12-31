@@ -1,15 +1,3 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 32: no "Breathe" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 34: no "Start" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 41: no "Giving something up" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 43: no "Smoking, sugar in tea" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 43: no "Smoking, sugar in tea" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 43: no "Smoking, sugar in tea" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 43: no "a keyboard for Smoking" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 44: no "45" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 44: no "45" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 44: no "45" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 44: no "a keyboard for 45" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 46: no "Start counting" on the page
-Test Case '-[Checks.Checks testPages]' failed (679.020 seconds).
-** TEST EXECUTE FAILED **
+Test Case '-[Checks.Checks testPages]' passed (574.820 seconds).
+** TEST EXECUTE SUCCEEDED **

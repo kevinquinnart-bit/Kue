@@ -58,9 +58,9 @@ Went through its pages. Builds for a real iPhone.
 
 ## [KueHealth](kuehealth)
 
-Stopped part way through its pages. Builds for a real iPhone.
+Went through its pages. Builds for a real iPhone.
 
-<img src="kuehealth/light.png" width="24%" alt="KueHealth"> <img src="kuehealth/card-1.png" width="24%" alt="KueHealth"> <img src="kuehealth/self-3-chair.png" width="24%" alt="KueHealth"> <img src="kuehealth/6-record.png" width="24%" alt="KueHealth">
+<img src="kuehealth/light.png" width="24%" alt="KueHealth"> <img src="kuehealth/feel-1.png" width="24%" alt="KueHealth"> <img src="kuehealth/card-2.png" width="24%" alt="KueHealth"> <img src="kuehealth/5-a-reading.png" width="24%" alt="KueHealth">
 
 ## [KueTools](kuetools)
 

@@ -23,8 +23,8 @@
   Your medicines come from your record by themselves.
   Typing Predictions
   “P”
-  People
-  Put
+  Please
+  Play
 * Emoji
 * Dictate
 * Dictate

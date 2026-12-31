@@ -1,44 +1,20 @@
   KueHealth
-* Health
-  Health
-* Settings
-  KueHealth can read more from your watch now.
-* Blood pressure, Nothing yet · tap to add
-  Blood pressure
-  Nothing yet · tap to add
-* Blood sugar, Nothing yet · tap to add
-  Blood sugar
-  Nothing yet · tap to add
-* Water, Nothing yet · tap to add
-  Water
-  Nothing yet · tap to add
-* Weight, Nothing yet · tap to add
-  Weight
-  Nothing yet · tap to add
-* Heart rate variability, No app shares this yet
-  Heart rate variability
-  No app shares this yet
-* VO2 max, No app shares this yet
-  VO2 max
-  No app shares this yet
-* Women's health, Periods, pregnancy and menopause
-  Women's health
-  Periods, pregnancy and menopause
-* Past readings, Bring in files from any watch or health app
-  Past readings
-  Bring in files from any watch or health app
-  PLANS
-* Breathe, Slow breathing to calm down or drop off
-  Breathe
-  Slow breathing to calm down or drop off
-* Giving something up, Count the days, and what you save
   Giving something up
-  Count the days, and what you save
-* Steadier sleep
-  Steadier sleep
-* Today
-  Today
-* Readings
-  Readings
-* Record
-  Record
+  Smoking, sugar in tea
+  Smoking
+  0 days
+* Start again from today
+  Start again from today
+* Take it off
+  Take it off
+  ADD ONE
+  What
+  What
+  Since
+* 31 Dec 2026
+  31 Dec 2026
+  What it cost a week, if you like
+  What it cost a week, if you like
+  45
+  For stopping smoking, a pharmacist or your doctor can give help that makes it far likelier to last. If you drink every d
+* Dictate
