@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuecar
 
 import android.content.Intent
@@ -17,6 +17,7 @@ class MainActivity : ComponentActivity() {
         KueSettings.init(this)
         Garage.init(this)
         Fuel.init(this)
+        Kit.init(this)
         Reminders.schedule(applicationContext)
         if (savedInstanceState == null) take(intent)
         // Words on screen can be held to select and copy.

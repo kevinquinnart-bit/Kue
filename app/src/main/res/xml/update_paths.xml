@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The folder KueCar shares with the installer: a newer KueCar. -->
+<!-- The folders KueCar shares: a newer KueCar with the installer, and what you share yourself. -->
 <paths>
     <cache-path name="update" path="update/" />
+    <!-- What is shared from KueCar, and the papers and photos kept in it. -->
+    <cache-path name="share" path="share/" />
+    <files-path name="kept" path="kept/" />
 </paths>

@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuecar
 
 import android.Manifest
@@ -219,7 +219,7 @@ object SettingsPage {
                     { toggle("backup") },
                 ) {
                     KueSettings.Note(
-                        "Android's own backup keeps your cars, their dates, services and fill-ups, and these settings, and brings them back on a new phone. Keys stay on this phone only.",
+                        "Android's own backup keeps your cars, their dates, services, fill-ups, costs, work miles and glovebox, and these settings, and brings them back on a new phone. Keys, photos and papers stay on this phone only.",
                         look,
                     )
                 }
@@ -234,7 +234,7 @@ object SettingsPage {
                     { toggle("privacy") },
                 ) {
                     KueSettings.Note(
-                        "There is no KueCar server. A number plate goes to DVSA, and a postcode you type goes to postcodes.io. The UK's fuel prices all come down here, so KueCar never sends where you are.",
+                        "There is no KueCar server. A number plate goes to DVSA, and a postcode you type goes to postcodes.io. The UK's fuel prices all come down here, so KueCar never sends where you are. Where you parked stays on this phone unless you send it.",
                         look,
                     )
                     Button("Device permissions") { KueSettings.openPermissions(context) }

@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package art.kquinn.kuecar
 
 import android.Manifest
@@ -105,10 +105,12 @@ object Ways {
     private const val KUEGO = "art.kquinn.kuego"
 
     /** Directions to a station: in KueGo when it is on this phone, else in whichever map app takes it. */
-    fun to(context: Context, s: Station) {
-        val at = "%.6f,%.6f".format(Locale.UK, s.at.lat, s.at.lon)
+    fun to(context: Context, s: Station) = place(context, s.at.lat, s.at.lon, s.brand + ", " + s.line)
+
+    fun place(context: Context, lat: Double, lon: Double, name: String) {
+        val at = "%.6f,%.6f".format(Locale.UK, lat, lon)
         val go =
-            Intent(Intent.ACTION_VIEW, Uri.parse("geo:$at?q=$at(" + Uri.encode(s.brand + ", " + s.line) + ")"))
+            Intent(Intent.ACTION_VIEW, Uri.parse("geo:$at?q=$at(" + Uri.encode(name) + ")"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val kue = Intent(go).setPackage(KUEGO)
         val tries =

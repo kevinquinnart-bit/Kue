@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package art.kquinn.kuecar
 
 // Where the phone is, from Android itself (no Google services needed), so it works the same on any Android phone.
@@ -28,6 +28,17 @@ object Where {
     fun allowed(context: Context): Boolean =
         context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    /** Where the phone is now as closely as it can tell, for finding a car again: from its satellites, not the masts. */
+    @SuppressLint("MissingPermission")
+    suspend fun exact(context: Context, wait: Long = 12_000): Pt? {
+        if (!allowed(context)) return null
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val fine = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val gps = fine && runCatching { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)
+        val got = if (gps) withTimeoutOrNull(wait) { once(context, lm, LocationManager.GPS_PROVIDER) } else null
+        return if (got != null) Pt(got.latitude, got.longitude).also { last = it } else now(context)
+    }
 
     /** Where the phone is now, within about 12 seconds; the last known place if a fresh one doesn't come. */
     @SuppressLint("MissingPermission")

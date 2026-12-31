@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.31
 package art.kquinn.kuecar
 
 import android.Manifest
@@ -124,6 +124,14 @@ object CarIcons {
     const val WARN = "M12 4l9 16H3zM12 10v4.5M12 17.5v.5"
     const val CAL = "M4.5 6.5h15v13h-15zM4.5 10.5h15M8.5 4v4M15.5 4v4"
     const val REFRESH = "M19 12a7 7 0 1 1-2.05-4.95M19 4.5v3.5h-3.5"
+    const val SHARE = "M12 15V4M8 7.5L12 3.5l4 4M6 11.5v8h12v-8"
+    const val CLOCK = "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.5l3 2"
+    const val PHONE =
+        "M6.5 4H9l1.5 4-2 1.5a11 11 0 0 0 6 6l1.5-2 4 1.5v2.5a2 2 0 0 1-2 2A15 15 0 0 1 4.5 6a2 2 0 0 1 2-2z"
+    const val PAPER = "M6 3.5h8l4 4V20.5H6zM14 3.5v4h4M9 12h6M9 15.5h6"
+    const val CASE = "M4 8h16v11H4zM9 8V5.5h6V8M4 13h16"
+    const val COIN = "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM14.5 9a2.5 2.5 0 0 0-4.5 1.5V15h5M9 12.5h4M10 15a2 2 0 0 1-1 1"
+    const val BULB = "M12 4a5.5 5.5 0 0 0-3 10v2.5h6V14a5.5 5.5 0 0 0-3-10zM9.5 19h5"
     const val PIN =
         "M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"
 }
@@ -312,6 +320,19 @@ sealed class Screen {
     data class Car(val id: String, val pump: Pump? = null) : Screen()
 
     data object Fuel : Screen()
+
+    /** Where the car was left; [keep]: keep this place as it opens. */
+    data class Parked(val keep: Boolean = false) : Screen()
+
+    data object Trips : Screen()
+
+    data object Crash : Screen()
+
+    data object Lights : Screen()
+
+    data class Costs(val id: String) : Screen()
+
+    data class Papers(val id: String) : Screen()
 }
 
 object Ui {
@@ -347,10 +368,22 @@ object Ui {
             }
         }
         LaunchedEffect(asked) {
-            if (asked == "fuel") screen = Screen.Fuel
+            when (asked) {
+                "fuel" -> screen = Screen.Fuel
+                "parked" -> screen = Screen.Parked()
+                "park" -> screen = Screen.Parked(keep = true)
+            }
             asked = ""
         }
-        BackHandler(enabled = screen != Screen.Garage) { screen = Screen.Garage }
+        val back = {
+            screen =
+                when (val s = screen) {
+                    is Screen.Costs -> Screen.Car(s.id)
+                    is Screen.Papers -> Screen.Car(s.id)
+                    else -> Screen.Garage
+                }
+        }
+        BackHandler(enabled = screen != Screen.Garage) { back() }
 
         // Settings › Look and feel › Text size: every word drawn bigger or smaller.
         val dens = LocalDensity.current
@@ -367,9 +400,16 @@ object Ui {
                                         onAdd = { screen = Screen.AddCar },
                                         onOpen = { screen = Screen.Car(it) },
                                         onFuel = { screen = Screen.Fuel },
+                                        onGo = { screen = it },
                                     )
                                 Screen.AddCar -> AddCarPage.Show(onBack = home, onAdded = { screen = Screen.Car(it) })
-                                is Screen.Car -> CarPage.Show(s.id, s.pump, onBack = home)
+                                is Screen.Car -> CarPage.Show(s.id, s.pump, onGo = { screen = it }, onBack = home)
+                                is Screen.Parked -> ParkPage.Show(s.keep, onBack = home)
+                                Screen.Trips -> TripsPage.Show(onBack = home)
+                                Screen.Crash -> CrashPage.Show(onBack = home)
+                                Screen.Lights -> LightsPage.Show(onBack = home)
+                                is Screen.Costs -> CostsPage.Show(s.id, onBack = back)
+                                is Screen.Papers -> PapersPage.Show(s.id, onBack = back)
                                 Screen.Fuel ->
                                     FuelPage.Show(onBack = home, onFill = { id, at -> screen = Screen.Car(id, at) })
                                 Screen.Settings -> SettingsPage.Show(onBack = home)

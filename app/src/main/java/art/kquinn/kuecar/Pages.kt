@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuecar
 
 import android.app.DatePickerDialog
@@ -143,7 +143,7 @@ object Bits {
 /** The front page: every car and what is coming up. */
 object GaragePage {
     @Composable
-    fun Show(onSettings: () -> Unit, onAdd: () -> Unit, onOpen: (String) -> Unit, onFuel: () -> Unit) {
+    fun Show(onSettings: () -> Unit, onAdd: () -> Unit, onOpen: (String) -> Unit, onFuel: () -> Unit, onGo: (Screen) -> Unit = {}) {
         LaunchedEffect(Unit) { Garage.refreshAll() }
         Column(Modifier.fillMaxSize()) {
             TopBar(onHome = {}, onSettings = onSettings)
@@ -163,13 +163,32 @@ object GaragePage {
                     Spacer(Modifier.height(20.dp))
                     Button("Add a car", main = true, icon = KueSettings.Icons.PLUS, onClick = onAdd)
                     Button("Cheapest fuel", icon = CarIcons.FUEL, onClick = onFuel)
+                    Button("Where I parked", icon = CarIcons.PIN) { onGo(Screen.Parked()) }
+                    Button("What's that light?", icon = CarIcons.BULB) { onGo(Screen.Lights) }
+                    Button("After a crash", icon = CarIcons.WARN) { onGo(Screen.Crash) }
                 }
                 return@Column
             }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 for (c in Garage.cars) CarRow(c) { onOpen(c.id) }
                 Button("Add a car", icon = KueSettings.Icons.PLUS, onClick = onAdd)
+                val left = Kit.parked
+                Line(
+                    CarIcons.PIN,
+                    "Where I parked",
+                    when {
+                        left == null -> "Keep the place, and an arrow walks you back"
+                        left.note.isNotEmpty() -> left.note
+                        else -> "Kept. Tap for the way back"
+                    },
+                    colour = if (left == null) K.KueBlue else K.Accent,
+                ) {
+                    onGo(Screen.Parked())
+                }
                 FuelRow(onFuel)
+                Line(CarIcons.CASE, "Work miles", "Kept by journey, added up at HMRC's rate") { onGo(Screen.Trips) }
+                Line(CarIcons.BULB, "What's that light?", "On the dashboard, and whether to stop") { onGo(Screen.Lights) }
+                Line(CarIcons.WARN, "After a crash", "What to do, and what to write down") { onGo(Screen.Crash) }
                 val dues = Sums.dues(Garage.cars).filter { (Mot.daysTo(it.day) ?: 0) > -60 }.take(8)
                 if (dues.isNotEmpty()) {
                     KueSettings.GroupLabel("Coming up", K.look, Modifier.padding(top = 16.dp, bottom = 4.dp))
@@ -331,7 +350,7 @@ object AddCarPage {
 /** One car: what is due, its MOT history, services, fuel, costs and name. */
 object CarPage {
     @Composable
-    fun Show(id: String, pump: Pump?, onBack: () -> Unit) {
+    fun Show(id: String, pump: Pump?, onGo: (Screen) -> Unit = {}, onBack: () -> Unit) {
         val scope = rememberCoroutineScope()
         val c = Garage.car(id)
         if (c == null) {
@@ -415,6 +434,19 @@ object CarPage {
                         )
                     }
 
+                    val today = LocalDate.now()
+                    val facts =
+                        listOfNotNull(
+                            KitMaths.clock(c, today)?.let { "About %,d on the clock now".format(it / 100 * 100) },
+                            when (KitMaths.clean(c.fuel, c.firstUsed)) {
+                                true -> "Most likely free in ULEZ and clean air zones, going by its age"
+                                false -> "Most likely has to pay in ULEZ and clean air zones, going by its age"
+                                null -> null
+                            },
+                        )
+                    for (f in facts) Words(f, 13, K.Soft)
+                    Line(CarIcons.PAPER, "Glovebox", "Breakdown and insurance numbers, tyres, papers") { onGo(Screen.Papers(c.id)) }
+
                     KueSettings.GroupLabel("Due", K.look, Modifier.padding(top = 10.dp))
                     DueRow("MOT", c.motDue, if (c.motDue.isNotEmpty() && !c.motTyped) "from DVSA" else "") { d ->
                         Garage.change(c.id) { it.copy(motDue = d, motTyped = d.isNotEmpty()) }
@@ -422,6 +454,33 @@ object CarPage {
                     DueRow("Tax", c.taxDue, "") { d -> Garage.change(c.id) { it.copy(taxDue = d) } }
                     DueRow("Insurance", c.insuranceDue, "") { d -> Garage.change(c.id) { it.copy(insuranceDue = d) } }
                     DueRow("Service", c.serviceDue, "") { d -> Garage.change(c.id) { it.copy(serviceDue = d) } }
+
+                    val watch = KitMaths.watch(c)
+                    if (watch.isNotEmpty()) {
+                        KueSettings.GroupLabel("Before the next MOT", K.look, Modifier.padding(top = 10.dp))
+                        Words("What the last tester passed but warned about. These are the likeliest to fail next time.", 13, K.Soft)
+                        for (w in watch) Row(Modifier.padding(vertical = 4.dp)) {
+                            KueSettings.Icon(
+                                if (w.done) CarIcons.TICK else CarIcons.WARN,
+                                18.dp,
+                                if (w.done) K.KueBlue else if (w.times > 1) Bits.Late else K.Accent,
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Words(
+                                    w.part +
+                                        when {
+                                            w.done -> ", seen to since"
+                                            w.times > 1 -> ", warned of ${w.times} MOTs running"
+                                            else -> ""
+                                        },
+                                    15,
+                                    bold = true,
+                                )
+                                Words(w.text, 13, K.Soft)
+                            }
+                        }
+                    }
 
                     KueSettings.GroupLabel("MOT history", K.look, Modifier.padding(top = 10.dp))
                     if (c.tests.isEmpty())
@@ -575,6 +634,14 @@ object CarPage {
                             Sums.money(Sums.spent(c)),
                         15,
                     )
+                    Line(CarIcons.COIN, "What it costs", "Every kind of cost, and pence a mile") { onGo(Screen.Costs(c.id)) }
+
+                    KueSettings.GroupLabel("Selling it", K.look, Modifier.padding(top = 10.dp))
+                    val context = LocalContext.current
+                    Words("Its MOTs, services and mileage in one page a buyer can check.", 13, K.Soft)
+                    Button("Send its history", icon = CarIcons.SHARE) {
+                        Share.words(context, KitMaths.story(c, Kit.costs, LocalDate.now()))
+                    }
 
                     KueSettings.GroupLabel("This car", K.look, Modifier.padding(top = 10.dp))
                     var name by remember(c.id) { mutableStateOf(c.name) }
