@@ -179,7 +179,7 @@ jobs:
           # A pretend house of Wi-Fi lights for KueHome to find and to talk to.
           if [ "$APP" = kuehome ]; then
             (sudo python3 tests/lights/lights.py > "report/$APP/lights.txt" 2>&1 &)
-            (dns-sd -R Shelf _wled._tcp local 80 > /dev/null 2>&1 &)
+            (sudo dns-sd -R Shelf _wled._tcp local 80 > /dev/null 2>&1 &)
             sleep 2
           fi
           (while sleep 20; do

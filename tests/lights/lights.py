@@ -88,6 +88,7 @@ def line(name, port, read):
 
 class Wled(BaseHTTPRequestHandler):
     def do_GET(self):
+        say('WLED asked', self.path)
         self.said({'mac': 'a1b2c3d4e5f6', 'name': 'Shelf', 'ver': '0.15'} if self.path == '/json/info' else None)
 
     def do_POST(self):

@@ -5,6 +5,12 @@ v2026.12.31
 How the daily catch-up is done. Everything here is on the branch `ios`; the apps' own branches are only read, never
 changed.
 
+**Left from 31 December 2026** (take each out once it has been seen). The Macs were still going through these when the
+sitting ended, so look at their pictures first: KueDiary's Tasks and a reminder tapped with the app closed (also its
+weather, from Norway now), KueTools' timer told by the iPhone, KuePhotos' edit saved and a collage, KueHealth's Breathe and
+Giving something up, KueVault's What runs out kept after opening again, KueBooks' One word at a time and Read aloud, and
+KueHome's light called Shelf, which it hadn't found.
+
 1. **Look at the last run first.** `gh api "repos/kevinquinnart-bit/Kue/actions/runs?branch=ios&per_page=4"`: put right
    whatever a check of the last catch-up found wrong.
 2. **Follow the apps.** `python3 port/follow.py` finds each app that has moved on, readies it, compiles it for the iPhone
