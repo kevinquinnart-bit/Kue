@@ -60,14 +60,11 @@ object Doors {
     }
 
     private fun settings(which: String) {
-        Phone.open(
-            if (
-                which == Settings.ACTION_APP_NOTIFICATION_SETTINGS ||
-                    which == Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
-            )
-                UIApplicationOpenNotificationSettingsURLString
-            else UIApplicationOpenSettingsURLString
-        )
+        val notices =
+            which == Settings.ACTION_APP_NOTIFICATION_SETTINGS || which == Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
+        // Until it has asked, an app has no switch for them in the iPhone's Settings.
+        if (notices && !Notices.allowed && !Notices.refused) return Notices.ask {}
+        Phone.open(if (notices) UIApplicationOpenNotificationSettingsURLString else UIApplicationOpenSettingsURLString)
     }
 
     private fun to(intent: Intent) {

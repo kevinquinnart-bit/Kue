@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 package kue.base
 
 import android.app.Application
@@ -140,6 +140,13 @@ object Host {
         // The app's own address with nothing after it only brings it forward.
         if (uri.host.isNullOrEmpty() && uri.path.isNullOrEmpty() && uri.query == null) return
         Doors.hand(Intent(Intent.ACTION_VIEW, uri))
+    }
+
+    /** One of the things the app's icon offers when it is held: what is asked for, and what goes with it. */
+    fun held(what: Map<String, String>) {
+        val intent = Intent(what["action"] ?: Intent.ACTION_VIEW)
+        for ((name, value) in what) if (name != "action") intent.putExtra(name, value)
+        Doors.hand(intent)
     }
 
     /** The work that is due, for the moments the phone gives the app while it is closed. */

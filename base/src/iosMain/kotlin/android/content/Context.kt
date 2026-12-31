@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package android.content
 
 import android.content.pm.ApplicationInfo
@@ -26,6 +26,8 @@ import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSURL
+import platform.Foundation.NSURLIsExcludedFromBackupKey
 import platform.Foundation.NSUserDomainMask
 
 open class ActivityNotFoundException(message: String? = null) : RuntimeException(message)
@@ -50,8 +52,9 @@ abstract class Context {
     val filesDir: File
         get() = folder(NSApplicationSupportDirectory, "files")
 
+    /** What is in here stays out of the iPhone's own backup. */
     val noBackupFilesDir: File
-        get() = folder(NSApplicationSupportDirectory, "no_backup")
+        get() = folder(NSApplicationSupportDirectory, "no_backup").also { if (!apart) apart = keepOut(it) }
 
     val dataDir: File
         get() = folder(NSApplicationSupportDirectory, "")
@@ -164,6 +167,11 @@ abstract class Context {
         const val BATTERY_SERVICE = "batterymanager"
         const val TELEPHONY_SERVICE = "phone"
         const val DOWNLOAD_SERVICE = "download"
+
+        private var apart = false
+
+        private fun keepOut(of: File): Boolean =
+            NSURL.fileURLWithPath(of.path).setResourceValue(true, NSURLIsExcludedFromBackupKey, null)
 
         private fun folder(which: ULong, name: String): File {
             val base = NSSearchPathForDirectoriesInDomains(which, NSUserDomainMask, true).first() as String

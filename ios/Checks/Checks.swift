@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 import XCTest
 
 /// Opens the app on a simulated iPhone, goes through the steps in steps.json and keeps a picture of each page.
@@ -20,6 +20,10 @@ final class Checks: XCTestCase {
         var back: Bool?
         var home: Bool?
         var link: String?
+        /// Words of a notice to wait for with the app closed: it is tapped, and opens the app again.
+        var notice: String?
+        /// "KueDiary|Add a task": with the app closed its icon is held, and that is picked from what it offers.
+        var icon: String?
         var look: String?
         var maybe: Bool?
         var key: String?
@@ -175,6 +179,60 @@ final class Checks: XCTestCase {
         }
     }
 
+    /// "{+3}" in what is typed is the time three minutes from now.
+    private func timed(_ text: String) -> String {
+        guard let at = text.range(of: #"\{\+\d+\}"#, options: .regularExpression) else { return text }
+        let minutes = Double(text[at].dropFirst(2).dropLast()) ?? 3
+        let said = DateFormatter()
+        said.locale = Locale(identifier: "en_US_POSIX")
+        said.dateFormat = "h:mm a"
+        return text.replacingCharacters(in: at, with: said.string(from: Date().addingTimeInterval(minutes * 60)).lowercased())
+    }
+
+    /// The app's icon held on the home screen, and one of the things it offers picked.
+    private func offered(_ name: String, _ wanted: String, _ i: Int) -> Bool {
+        app.terminate()
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        let icon = phone.icons[name]
+        for _ in 0..<4 {
+            if icon.exists && icon.isHittable { break }
+            phone.swipeLeft()
+            sleep(1)
+        }
+        guard icon.exists && icon.isHittable else { return false }
+        icon.press(forDuration: 1.8)
+        let one = phone.buttons.matching(NSPredicate(format: "label CONTAINS %@", wanted)).firstMatch
+        guard one.waitForExistence(timeout: 6) else { return false }
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = "icon-\(i)"
+        a.lifetime = .keepAlways
+        add(a)
+        one.tap()
+        _ = app.wait(for: .runningForeground, timeout: 30)
+        sleep(5)
+        return true
+    }
+
+    /// With the app closed only the phone can tell: its notice is waited for, kept as a picture and tapped.
+    private func told(_ words: String, _ i: Int) -> Bool {
+        app.terminate()
+        let banner = phone.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        let end = Date().addingTimeInterval(270)
+        while !banner.exists {
+            if Date() > end { return false }
+            usleep(400_000)
+        }
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = "notice-\(i)"
+        a.lifetime = .keepAlways
+        add(a)
+        banner.tap()
+        _ = app.wait(for: .runningForeground, timeout: 30)
+        sleep(5)
+        return true
+    }
+
     private func spot(_ at: String) -> XCUICoordinate {
         let n = at.split(separator: " ").compactMap { Double($0) }
         return app.coordinate(withNormalizedOffset: CGVector(dx: n[0], dy: n[1]))
@@ -209,7 +267,7 @@ final class Checks: XCTestCase {
             spot(at).press(forDuration: 2.5)
             usleep(900_000)
         }
-        if let text = s.type {
+        if let text = s.type.map(timed) {
             if let name = s.into {
                 for _ in 0..<3 {
                     if let e = find(name) { e.tap() } else { missing(name) }
@@ -263,6 +321,11 @@ final class Checks: XCTestCase {
                 XCUIDevice.shared.system.open(URL(string: link)!)
             }
             sleep(2)
+        }
+        if let words = s.notice, !told(words, i) { missing(words) }
+        if let icon = s.icon {
+            let said = icon.components(separatedBy: "|")
+            if said.count == 2, !offered(said[0], said[1], i) { missing(said[1]) }
         }
         if let look = s.look {
             XCUIDevice.shared.appearance = look == "light" ? .light : .dark

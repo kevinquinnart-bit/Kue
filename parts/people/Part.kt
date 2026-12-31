@@ -1,6 +1,7 @@
 // v2026.12.31
 package kue.parts
 
+import kotlinx.cinterop.ObjCSignatureOverride
 import kue.base.Permissions
 import kue.base.Phone
 import kue.base.toBytes
@@ -8,12 +9,14 @@ import platform.Contacts.CNAuthorizationStatusAuthorized
 import platform.Contacts.CNAuthorizationStatusDenied
 import platform.Contacts.CNAuthorizationStatusRestricted
 import platform.Contacts.CNContact
+import platform.Contacts.CNContactEmailAddressesKey
 import platform.Contacts.CNContactFamilyNameKey
 import platform.Contacts.CNContactFetchRequest
 import platform.Contacts.CNContactGivenNameKey
 import platform.Contacts.CNContactIdentifierKey
 import platform.Contacts.CNContactOrganizationNameKey
 import platform.Contacts.CNContactPhoneNumbersKey
+import platform.Contacts.CNContactProperty
 import platform.Contacts.CNContactStore
 import platform.Contacts.CNContactThumbnailImageDataKey
 import platform.Contacts.CNEntityType
@@ -24,6 +27,7 @@ import platform.ContactsUI.CNContactPickerDelegateProtocol
 import platform.ContactsUI.CNContactPickerViewController
 import platform.ContactsUI.CNContactViewController
 import platform.ContactsUI.CNContactViewControllerDelegateProtocol
+import platform.Foundation.NSPredicate
 import platform.Foundation.NSString
 import platform.UIKit.UIAction
 import platform.UIKit.UIBarButtonItem
@@ -178,7 +182,49 @@ object PhoneBook {
         }
     }
 
-    private var picking: Picks? = null
+    /**
+     * The page to pick one person with an email address from; [done] hears their name and the address. The one picked is
+     * all that is handed over, so the iPhone asks for nothing.
+     */
+    fun pickEmail(done: (String, String) -> Unit) {
+        val page = CNContactPickerViewController()
+        page.displayedPropertyKeys = listOf(CNContactEmailAddressesKey)
+        page.predicateForEnablingContact = NSPredicate.predicateWithFormat("emailAddresses.@count > 0", argumentArray = null)
+        // Somebody with one address is picked with one tap; with more, which one is asked.
+        page.predicateForSelectionOfContact = NSPredicate.predicateWithFormat("emailAddresses.@count == 1", argumentArray = null)
+        val hears = Addresses(done)
+        picking = hears
+        page.delegate = hears
+        Phone.present(page)
+    }
+
+    private class Addresses(private val done: (String, String) -> Unit) : NSObject(), CNContactPickerDelegateProtocol {
+        private fun tell(c: CNContact, address: String) {
+            picking = null
+            if (address.isNotEmpty()) done(name(c), address)
+        }
+
+        private fun name(c: CNContact): String {
+            fun of(key: String?, it: () -> String) = if (key != null && c.isKeyAvailable(key)) it().trim() else ""
+            return (of(CNContactGivenNameKey) { c.givenName } + " " + of(CNContactFamilyNameKey) { c.familyName })
+                .trim()
+                .ifEmpty { of(CNContactOrganizationNameKey) { c.organizationName } }
+        }
+
+        @ObjCSignatureOverride
+        override fun contactPicker(picker: CNContactPickerViewController, didSelectContact: CNContact) =
+            tell(didSelectContact, (didSelectContact.emailAddresses.firstOrNull() as? CNLabeledValue)?.value?.toString().orEmpty().trim())
+
+        @ObjCSignatureOverride
+        override fun contactPicker(picker: CNContactPickerViewController, didSelectContactProperty: CNContactProperty) =
+            tell(didSelectContactProperty.contact, didSelectContactProperty.value?.toString().orEmpty().trim())
+
+        override fun contactPickerDidCancel(picker: CNContactPickerViewController) {
+            picking = null
+        }
+    }
+
+    private var picking: NSObject? = null
 
     private const val SOME = 4
 }

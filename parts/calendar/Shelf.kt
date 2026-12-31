@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package kue.parts
 
 import android.content.ContentResolver
@@ -79,6 +79,5 @@ internal object CalendarShelf {
         return out
     }
 
-    private fun number(e: EKEvent): Long =
-        e.eventIdentifier.orEmpty().fold(7L) { n, c -> n * 31 + c.code } and Long.MAX_VALUE
+    private fun number(e: EKEvent): Long = Calendars.number(e.eventIdentifier.orEmpty())
 }

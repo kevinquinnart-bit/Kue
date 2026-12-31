@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package java.util
 
 import java.security.MessageDigest
@@ -247,6 +247,11 @@ class TimeZone internal constructor(internal val zone: ZoneId) {
 
     companion object {
         fun getDefault(): TimeZone = TimeZone(ZoneId.systemDefault())
+
+        /** [zone] for the whole app in place of the phone's; with none, the phone's again. */
+        fun setDefault(zone: TimeZone?) {
+            ZoneId.chosen = zone?.zone
+        }
 
         fun getTimeZone(id: String): TimeZone = TimeZone(runCatching { ZoneId.of(id) }.getOrDefault(ZoneOffset.UTC))
 

@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 import kue.app.App
 import kue.base.Host
 import kue.base.Phone
@@ -17,6 +17,8 @@ object Kue {
     fun back() = Host.back()
 
     fun link(address: String) = Host.link(address)
+
+    fun held(what: Map<String, String>) = Host.held(what)
 
     fun work(done: () -> Unit) = Host.work(done)
 

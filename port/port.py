@@ -9,6 +9,7 @@ The app's code is used as it is. What an iPhone does another way is replaced by 
 the few lines that name something only Android has are changed by the rules here and by the edits in apps/APP/app.py.
 """
 import json, os, re, shutil, sys
+import xml.etree.ElementTree as ET
 import drawings
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -610,7 +611,11 @@ import kue.drawn.*
 import platform.UIKit.UIViewController
 
 object App {{
+    private var awake = false
+
     fun wake() {{
+        if (awake) return
+        awake = true
         {(chr(10) + '        ').join(setup)}
         {(chr(10) + '        ').join(kinds + ['kue.parts.' + p + '()' for p in said['parts']] + said['background'])}
         Host.wake({{ {pkg + '.' + first if first else 'Application'}() }}, {{ {pkg}.{said['activity']}() }})
@@ -623,11 +628,30 @@ object App {{
 }}
 '''
     open(os.path.join(code, 'App.kt'), 'w', encoding='utf-8').write(entry)
-    project(app, said, out, kept)
+    project(app, said, out, kept, res)
     print(f'{app}: {len(files)} files, {sum(t.count(chr(10)) for t in files.values())} lines')
 
 
-def project(app, said, out, kept):
+def held(res):
+    """What shows when the app's icon is held: the app's own list, in the iPhone's words."""
+    at = os.path.join(res, 'xml', 'shortcuts.xml')
+    if not os.path.exists(at):
+        return []
+    a = '{http://schemas.android.com/apk/res/android}'
+    said = {s.get('name'): s.text for s in ET.parse(os.path.join(res, 'values', 'strings.xml')).getroot().iter('string')}
+    signs = {'mic': 'mic', 'plus': 'plus', 'tick': 'checkmark'}
+    all = []
+    for s in ET.parse(at).getroot().iter('shortcut'):
+        intent = s.find('intent')
+        what = {'action': intent.get(a + 'action'), **{e.get(a + 'name'): e.get(a + 'value') for e in intent.findall('extra')}}
+        name, sign = s.get(a + 'shortcutShortLabel').split('/')[-1], s.get(a + 'icon').split('_')[-1]
+        all.append({'UIApplicationShortcutItemType': s.get(a + 'shortcutId'), 'UIApplicationShortcutItemTitle': said[name],
+                    'UIApplicationShortcutItemUserInfo': what,
+                    **({'UIApplicationShortcutItemIconSymbolName': signs[sign]} if sign in signs else {})})
+    return all
+
+
+def project(app, said, out, kept, res):
     """The settings XcodeGen makes the Xcode project from."""
     others = [a for a in 'kuetv kuesounds kuevault kuephotos kuephone kuehome kuecar kuebooks kuemoney kuehealth kuetools kuediary kuego'.split() if a != app]
     plist = {
@@ -646,6 +670,8 @@ def project(app, said, out, kept):
         'BGTaskSchedulerPermittedIdentifiers': ['art.kquinn.' + app + '.work'],
         'UIBackgroundModes': ['fetch'],
     }
+    if held(res):
+        plist['UIApplicationShortcutItems'] = held(res)
     for p in said['parts']:
         more = json.load(open(os.path.join(HERE, 'parts', p, 'part.json'), encoding='utf-8'))
         for k, v in more.get('plist', {}).items():

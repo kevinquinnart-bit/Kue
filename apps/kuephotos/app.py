@@ -1,15 +1,46 @@
-# v2026.12.25
+# v2026.12.31
 import re
 
 name = 'KuePhotos'
-saved = ['PlaceKind', 'Place', 'Kept']
-parts = ['pictures', 'photos', 'place', 'google', 'film', 'homeshare']
+saved = ['PlaceKind', 'Place', 'Kept', 'Hidden']
+parts = ['pictures', 'photos', 'place', 'google', 'film', 'homeshare', 'reading', 'sqlite', 'lock', 'eye']
 plist = {
     'KueGoogleScopes': 'https://www.googleapis.com/auth/drive.file',
     'NSLocalNetworkUsageDescription': "To keep your archive on your home computer.",
     'NSPhotoLibraryUsageDescription': 'To show your photos and videos, keep an archive of them, and find copies.',
+    'NSCameraUsageDescription': 'To take an old photo again. Only the photo you take is kept.',
+    'NSFaceIDUsageDescription': 'To open your locked photos.',
 }
 edits = {
+    # The photos are looked into while KuePhotos is open: an iPhone gives no app the night to do it in. What the phone
+    # has of each will do, so nothing is fetched from iCloud for it, and where it was taken comes from the phone's list.
+    'Seen.kt': [
+        without('atNight', 'SeenJob'),
+        *drop('android.app.job.JobInfo', 'android.app.job.JobParameters', 'android.app.job.JobScheduler', 'android.app.job.JobService',
+              'android.graphics.ImageDecoder', 'android.provider.MediaStore'),
+        ('        if (on) atNight()\n', ''),
+        ('        if (to) {\n            atNight()\n            begin()\n', '        if (to) {\n            begin()\n'),
+        ('            app.getSystemService(JobScheduler::class.java)?.cancel(71)\n', ''),
+        ('        val at = Media.inside(app, s)\n        val place = if (at.lat != null && at.lon != null && !(at.lat == 0.0 && at.lon == 0.0)) named(at.lat, at.lon) else ""\n',
+         '        val at = kue.parts.PhotoShelf.place(s.uri)\n        val place = if (at != null && !(at.first == 0.0 && at.second == 0.0)) named(at.first, at.second) else ""\n'),
+        ('return Sight(things, words, at.lat, at.lon, place)', 'return Sight(things, words, at?.first, at?.second, place)'),
+        instead('small', '''    fun small(context: Context, uri: Uri, most: Int): Bitmap? = runCatching { kue.parts.PhotoShelf.fit(uri, most, far = most > 720) }.getOrNull()
+'''),
+        # What the iPhone says of nearly every photo.
+        ('setOf("room", "fun",', 'setOf("people", "adult", "clothing", "structure", "material", "textile", "outdoor", "processed", "conveyance", "consumer", "electronics", "interior", "machine", "land", "liquid", "raw", "printed", "page", "room", "fun",'),
+    ],
+    'KeepPages.kt': [
+        # Kept out of the iPhone's own backup, as the page says.
+        ('File(app.filesDir, "locked")', 'File(app.noBackupFilesDir, "locked")'),
+        ('Set a PIN, pattern or fingerprint for the phone first: the locked place opens with it.', 'Set a passcode on the iPhone first: the locked place opens with it.'),
+        ('Opens with your fingerprint, face or PIN.', 'Opens with your face, finger or passcode.'),
+        ("Your camera's own settings have a switch for it, usually called location tags.",
+         "The camera's switch for it is in Settings, under Privacy and Security, Location Services."),
+        ("The word reader isn't on this phone yet. It comes from Google Play by itself: try again in a minute.", "The words couldn't be read. Try again."),
+    ],
+    'Viewer.kt': [
+        ('"Edit in another app"', '"Mark it up"'),
+    ],
     # An iPhone puts one photo in as many albums as you like, so its albums are read as they are.
     'Media.kt': [
         (re.compile(r'shots\n *\.groupBy \{ it\.albumId \}.*?(?=\n {16}\})', re.S), 'PhoneAlbums.all(shots)'),
@@ -22,6 +53,7 @@ edits = {
         ('import android.provider.MediaStore\n', ''),
     ],
     'SettingsPage.kt': [
+        ('The looking is done on this phone. Off, what it found is forgotten.', 'The looking is done on this phone, while KuePhotos is open. Off, what it found is forgotten.'),
         ('            KueSettings.Place("notices", "Notifications", null, "Update notice"),\n', ''),
         ('"Update notice: " + if (allowed) "on" else "off"', '"None sent"'),
         (re.compile(r'                    KueSettings\.Toggle\("Update notice", "Says when a new KuePhotos is on\.".*?\n                    \}\n', re.S),
@@ -29,6 +61,7 @@ edits = {
     ],
     'Ui.kt': [gone('if (\n                    answers.isNotEmpty() &&')],
     'Pages.kt': [
+        ('"Opens with your fingerprint"', '"Opens with your face or passcode"'),
         ('"Deleted photos stay here for 30 days, then go for good."',
          '"Your iPhone keeps deleted photos for 30 days in its own Photos app: Collections, then Recently Deleted."'),
         ('Words("The bin is empty.", 15, K.Soft, centre = true)',

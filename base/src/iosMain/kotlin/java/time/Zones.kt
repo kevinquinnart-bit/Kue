@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package java.time
 
 import java.time.format.DateTimeFormatter
@@ -44,7 +44,10 @@ open class ZoneId internal constructor(val id: String, private val zone: NSTimeZ
     override fun toString(): String = id
 
     companion object {
-        fun systemDefault(): ZoneId = NSTimeZone.localTimeZone.let { ZoneId(it.name, it) }
+        /** The one an app has chosen for itself in place of the phone's. */
+        internal var chosen: ZoneId? = null
+
+        fun systemDefault(): ZoneId = chosen ?: NSTimeZone.localTimeZone.let { ZoneId(it.name, it) }
 
         fun of(id: String): ZoneId {
             if (id == "Z") return ZoneOffset.UTC

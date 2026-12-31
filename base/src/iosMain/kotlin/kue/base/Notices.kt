@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package kue.base
 
 import android.app.Notification
@@ -20,6 +20,7 @@ import platform.UserNotifications.UNAuthorizationStatusProvisional
 import platform.UserNotifications.UNMutableNotificationContent
 import platform.UserNotifications.UNNotification
 import platform.UserNotifications.UNNotificationAction
+import platform.UserNotifications.UNNotificationActionOptionForeground
 import platform.UserNotifications.UNNotificationCategory
 import platform.UserNotifications.UNNotificationPresentationOptionBanner
 import platform.UserNotifications.UNNotificationPresentationOptionList
@@ -59,6 +60,9 @@ object Notices {
      */
     val sounds = HashMap<String, String>()
 
+    /** What is done once the phone's owner says yes: whatever was planned before that was turned away. */
+    val welcomed = ArrayList<() -> Unit>()
+
     fun start() {
         allowed = prefs.getBoolean("allowed", false)
         centre.delegate = taps
@@ -70,11 +74,13 @@ object Notices {
         centre.getNotificationSettingsWithCompletionHandler { s ->
             val now = s?.authorizationStatus
             refused = now == UNAuthorizationStatusDenied
+            val was = allowed
             allowed =
                 now == UNAuthorizationStatusAuthorized ||
                     now == UNAuthorizationStatusProvisional ||
                     now == UNAuthorizationStatusEphemeral
             prefs.edit().putBoolean("allowed", allowed).apply()
+            if (allowed && !was) Phone.onMain { for (w in welcomed) runCatching { w() } }
             Phone.onMain(then)
         }
     }
@@ -115,13 +121,18 @@ object Notices {
             val info = HashMap<Any?, Any?>()
             n.contentIntent?.let { info += pack(it.intent) }
             if (n.actions.isNotEmpty()) {
-                setCategoryIdentifier(buttons(n.actions.map { it.title.toString() }))
+                setCategoryIdentifier(buttons(n.actions.map { (if (opens(it.actionIntent)) OPENS else "") + it.title }))
                 n.actions.forEachIndexed { i, a ->
                     a.actionIntent?.let { info["button.$i"] = pack(it.intent) }
                 }
             }
             setUserInfo(info)
         }
+
+    /** Whether a button brings the app up, as anything that opens a page or another app has to. */
+    private fun opens(what: PendingIntent?) = what?.how == PendingIntent.Kind.ACTIVITY
+
+    private const val OPENS = "\u2197"
 
     /** The buttons a notice can have are told to the phone beforehand, by name, and kept for the next start. */
     private fun buttons(titles: List<String>): String {
@@ -141,7 +152,11 @@ object Notices {
                     UNNotificationCategory.categoryWithIdentifier(
                         set,
                         set.split('|').mapIndexed { i, t ->
-                            UNNotificationAction.actionWithIdentifier(i.toString(), t, 0u)
+                            UNNotificationAction.actionWithIdentifier(
+                                i.toString(),
+                                t.removePrefix(OPENS),
+                                if (t.startsWith(OPENS)) UNNotificationActionOptionForeground else 0u,
+                            )
                         },
                         emptyList<String>(),
                         0u,
@@ -211,15 +226,22 @@ object Notices {
         )
     }
 
-    /** Takes back every notice planned under names that start with [start]; none already shown goes. */
+    /** How many times each kind has been planned afresh. */
+    private val turns = HashMap<String, Int>()
+
+    /**
+     * Takes back every notice planned under names that start with [start], none already shown, and [then] plans them
+     * afresh. Asked again before that was done, only the last asked is: else what the first planned would be left over.
+     */
     fun unplan(start: String, then: () -> Unit = {}) {
+        val turn = synchronized(turns) { ((turns[start] ?: 0) + 1).also { turns[start] = it } }
         centre.getPendingNotificationRequestsWithCompletionHandler { all ->
             val gone =
                 all.orEmpty()
                     .mapNotNull { (it as? UNNotificationRequest)?.identifier }
                     .filter { it.startsWith("plan.$start") }
             if (gone.isNotEmpty()) centre.removePendingNotificationRequestsWithIdentifiers(gone)
-            Phone.onMain(then)
+            Phone.onMain { if (synchronized(turns) { turns[start] } == turn) then() }
         }
     }
 
@@ -269,8 +291,11 @@ object Notices {
             if (button.toIntOrNull() != null) {
                 val info = request.content.userInfo["button.$button"] as? Map<Any?, *>
                 val kind = Kinds.receivers.keys.firstOrNull { it.simpleName == info?.get("kind") }
+                val act = shown?.actions?.getOrNull(button.toInt())?.actionIntent
                 if (info != null && kind != null) Kinds.receivers[kind]?.invoke()?.onReceive(Phone.app, unpack(info))
-                else shown?.actions?.getOrNull(button.toInt())?.actionIntent?.send()
+                else if (act != null) act.send()
+                // One planned ahead: all that is left of what it opens is what the phone kept.
+                else if (info != null) unpack(info).let { if (it.data == null) Doors.hand(it) else runCatching { Doors.open(Phone.app, it) } }
                 up.removeAll { name(it.tag, it.id) == name }
                 return withCompletionHandler()
             }

@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package android.media
 
 import android.content.Context
@@ -10,8 +10,10 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import kotlinx.cinterop.useContents
+import kue.base.Films
 import kue.base.Picked
 import kue.base.toBytes
+import platform.AVFoundation.AVAsset
 import platform.AVFoundation.AVAssetImageGenerator
 import platform.AVFoundation.AVAssetTrack
 import platform.AVFoundation.AVMediaTypeVideo
@@ -33,6 +35,7 @@ import platform.AVFoundation.AVMetadataIdentifieriTunesMetadataTrackNumber
 import platform.AVFoundation.AVMetadataIdentifieriTunesMetadataUserGenre
 import platform.AVFoundation.AVMetadataItem
 import platform.AVFoundation.AVURLAsset
+import platform.AVFoundation.asset
 import platform.AVFoundation.commonMetadata
 import platform.AVFoundation.dataValue
 import platform.AVFoundation.dateValue
@@ -43,9 +46,14 @@ import platform.AVFoundation.stringValue
 import platform.AVFoundation.tracksWithMediaType
 import platform.CoreGraphics.CGImageRelease
 import platform.CoreMedia.CMTimeGetSeconds
+import platform.CoreMedia.CMTimeMake
 import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.Foundation.NSURL
 import platform.Foundation.timeIntervalSince1970
+import platform.darwin.DISPATCH_TIME_FOREVER
+import platform.darwin.dispatch_semaphore_create
+import platform.darwin.dispatch_semaphore_signal
+import platform.darwin.dispatch_semaphore_wait
 
 /** A file read from anywhere, a piece at a time. */
 abstract class MediaDataSource : Closeable {
@@ -57,7 +65,7 @@ abstract class MediaDataSource : Closeable {
 
 /** What a song or video file says of itself. */
 class MediaMetadataRetriever : Closeable {
-    private var asset: AVURLAsset? = null
+    private var asset: AVAsset? = null
     private var said: Details? = null
 
     /** The details of a file that isn't on the phone, read out of only the parts of it that hold them. */
@@ -73,7 +81,18 @@ class MediaMetadataRetriever : Closeable {
 
     fun setDataSource(path: String) = open(NSURL.fileURLWithPath(path))
 
-    fun setDataSource(context: Context, uri: Uri) = open(Picked.url(uri))
+    /** One of the phone's own videos is asked of the phone: not on the page's own thread, as that can take a while. */
+    fun setDataSource(context: Context, uri: Uri) {
+        val done = dispatch_semaphore_create(0)
+        val asked =
+            Films.way?.invoke(uri) { got ->
+                asset = got?.asset
+                dispatch_semaphore_signal(done)
+            } == true
+        if (!asked) return open(Picked.url(uri))
+        dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER)
+        if (asset == null) throw IllegalArgumentException("the phone doesn't have it")
+    }
 
     fun setDataSource(address: String, heads: Map<String, String>) = open(NSURL.URLWithString(address))
 
@@ -153,9 +172,13 @@ class MediaMetadataRetriever : Closeable {
     val embeddedPicture: ByteArray?
         get() = said?.picture ?: item(AVMetadataCommonIdentifierArtwork)?.dataValue?.toBytes()
 
-    /** The picture at [at] millionths of a second in. */
-    fun getFrameAtTime(at: Long = 0): Bitmap? {
+    /** The picture at [at] millionths of a second in, or near it; [how] can ask for that very one. */
+    fun getFrameAtTime(at: Long = 0, how: Int = OPTION_CLOSEST_SYNC): Bitmap? {
         val from = AVAssetImageGenerator(asset ?: return null).apply { appliesPreferredTrackTransform = true }
+        if (how == OPTION_CLOSEST) {
+            from.requestedTimeToleranceBefore = CMTimeMake(0, 1)
+            from.requestedTimeToleranceAfter = CMTimeMake(0, 1)
+        }
         val image = from.copyCGImageAtTime(CMTimeMakeWithSeconds(at / 1e6, 600), null, null) ?: return null
         return BitmapFactory.drawn(image).also { CGImageRelease(image) }
     }
@@ -170,6 +193,10 @@ class MediaMetadataRetriever : Closeable {
     companion object {
         /** How a file elsewhere is read, for the apps that have a part for it. */
         var reader: ((MediaDataSource) -> Details)? = null
+        const val OPTION_PREVIOUS_SYNC = 0
+        const val OPTION_NEXT_SYNC = 1
+        const val OPTION_CLOSEST_SYNC = 2
+        const val OPTION_CLOSEST = 3
         const val METADATA_KEY_CD_TRACK_NUMBER = 0
         const val METADATA_KEY_ALBUM = 1
         const val METADATA_KEY_ARTIST = 2

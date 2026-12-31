@@ -15,8 +15,8 @@ a newer one is named there once it has been tried.
 - `port/follow.py`: brings the iPhone versions up to the apps' newest code; `CATCHUP.md` says how that is done.
 - `port/patterns.py`: tries each of an app's text patterns, as an iPhone's Kotlin reads some otherwise than Android.
 - `.github/workflows/check.yml` builds the code; `iphone.yml` builds the apps on a Mac and runs them.
-- `tests/`: a channel list, a book of our own (ebook, PDF, FB2), a comic and a pretend house of Wi-Fi lights, for those
-  checks.
+- `tests/`: a channel list, a book of our own (ebook, PDF, FB2), a comic, a short film, a photo of a ticket, an invite and
+  a pretend house of Wi-Fi lights, for those checks.
 
 Left out on an iPhone, as Apple lets no app do it: reading other apps' notices and messages, recording calls, other apps'
 widgets, working Audible or Spotify from KueSounds, KueSounds' audiobooks on KueBooks' shelf, turning

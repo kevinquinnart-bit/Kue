@@ -146,6 +146,8 @@ class LocationManager {
 /** A place's names. */
 class Address
 internal constructor(
+    /** What it is called: a place's own name, a town's, or a street and number. */
+    val featureName: String?,
     val subLocality: String?,
     val locality: String?,
     val subAdminArea: String?,
@@ -182,6 +184,7 @@ class Geocoder(context: Context, private val words: Locale = Locale.getDefault()
         return got.filterIsInstance<CLPlacemark>().map { p ->
             val at = p.location?.coordinate?.useContents { latitude to longitude }
             Address(
+                p.name,
                 p.subLocality,
                 p.locality,
                 p.subAdministrativeArea,

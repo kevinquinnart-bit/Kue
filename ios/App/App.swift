@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 import BackgroundTasks
 import KueCode
 import UIKit
@@ -13,6 +13,8 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         openDoors()
+        // Going before this is over, or the tap on a notice that opened the app is not told of.
+        Kue.shared.wake()
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.work, using: .main) { task in
             var over = false
             let end = { (done: Bool) in
@@ -49,10 +51,26 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         self.window = window
         open(options.urlContexts)
+        if let item = options.shortcutItem { held(item) }
     }
 
     func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
         open(contexts)
+    }
+
+    func windowScene(
+        _ windowScene: UIWindowScene, performActionFor item: UIApplicationShortcutItem,
+        completionHandler: @escaping (Bool) -> Void
+    ) {
+        held(item)
+        completionHandler(true)
+    }
+
+    /// One of the things the app's icon offers when it is held.
+    private func held(_ item: UIApplicationShortcutItem) {
+        var what: [String: String] = [:]
+        for (name, value) in item.userInfo ?? [:] { what[name] = value as? String }
+        Kue.shared.held(what: what)
     }
 
     private func open(_ contexts: Set<UIOpenURLContext>) {

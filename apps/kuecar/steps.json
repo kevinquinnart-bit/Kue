@@ -55,6 +55,7 @@
   {"tap": "Work miles"},
   {"wait": 1},
   {"type": "12.4", "into": "12.4"},
+  {"swipe": "up"},
   {"tap": "Add it"},
   {"wait": 2},
   {"shot": "miles"},

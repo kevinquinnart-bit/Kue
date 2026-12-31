@@ -1,6 +1,6 @@
 # Bringing the iPhone versions up to date
 
-v2026.12.30
+v2026.12.31
 
 How the daily catch-up is done. Everything here is on the branch `ios`; the apps' own branches are only read, never
 changed.
@@ -39,4 +39,16 @@ Worth knowing:
 - An app that can't be made to fit in a sitting stays at the version in `apps/at.json`, which still builds. Leave it there
   and say so.
 - Code that compiles can still close the app as it opens, so the Mac's check counts for more than the compiler's.
+- Read what is new in an app even when it compiles (`git diff` from its commit in `apps/at.json`): things kept as JSON,
+  words that name Android or Google Play, and promises an iPhone can't keep ("every night", "nothing leaves the phone").
+- Send the apps that fit while the rest are being fitted: the Macs are the longest wait, and a later push doesn't stop
+  them. One `port/follow.py` at a time: two at once write over each other's `apps/at.json`.
+- An iPhone wakes no app at a set time. Reminders are planned ahead, afresh each time: `kue.base.Notices.unplan("kind") {
+  Notices.plan("kind|...", at, notice) }`, 60 at most.
+- In `plist` in `app.py`, `None` takes away a key a part adds. An iPhone takes no notice of `NSAllowsArbitraryLoads` where
+  `NSAllowsLocalNetworking` is there too. What is `internal` in `base/` can't be reached from `parts/` and `apps/`.
+- In `steps.json`: `{"notice": "words"}` closes the app, waits for the notice with those words and taps it; `{+4}` in
+  what is typed is the time four minutes from now; `{"icon": "KueDiary|Add a task"}` holds the app's icon. The
+  keyboard covers the foot of a page: swipe up before tapping there.
+- KueHome's check talks to a pretend house of lights; what they were told is in `kuehome/lights.txt` on `ios-report`.
 - Never say something was checked that wasn't. None of this has been on a real iPhone.

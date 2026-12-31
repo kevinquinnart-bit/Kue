@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package kue.parts
 
 import android.content.Intent
@@ -18,6 +18,7 @@ import platform.EventKit.EKCalendar
 import platform.EventKit.EKEntityType
 import platform.EventKit.EKEvent
 import platform.EventKit.EKEventStore
+import platform.EventKit.EKRecurrenceDayOfWeek
 import platform.EventKit.EKRecurrenceFrequency
 import platform.EventKit.EKRecurrenceRule
 import platform.EventKitUI.EKEventEditViewAction
@@ -66,7 +67,10 @@ object Calendars {
     fun all(): List<EKCalendar> = store.calendarsForEntityType(EKEntityType.EKEntityTypeEvent) as List<EKCalendar>
 
     /** A calendar's own number: the iPhone knows it by a long word, which always gives the same number here. */
-    fun number(of: EKCalendar): Long = of.calendarIdentifier.fold(7L) { n, c -> n * 31 + c.code } and Long.MAX_VALUE
+    fun number(of: EKCalendar): Long = number(of.calendarIdentifier)
+
+    /** The number for one of the iPhone's long words, the same in every Kue app. */
+    fun number(word: String): Long = word.fold(7L) { n, c -> n * 31 + c.code } and Long.MAX_VALUE
 
     /** Everything in [calendars] (all of them when null) from [from] to [to]: each time of a repeat on its own. */
     @Suppress("UNCHECKED_CAST")
@@ -110,8 +114,21 @@ object Calendars {
             }
         val until = r.recurrenceEnd?.endDate?.let { ";UNTIL=" + stamp(ms(it)) }.orEmpty()
         val count = r.recurrenceEnd?.occurrenceCount?.toInt()?.takeIf { it > 0 }?.let { ";COUNT=$it" }.orEmpty()
-        return "FREQ=$often;INTERVAL=" + r.interval + count + if (count.isEmpty()) until else ""
+        // "Every Monday and Friday" is MO,FR; "the second Tuesday" is 2TU, or TU with a place of 2.
+        val on =
+            r.daysOfTheWeek.orEmpty().filterIsInstance<EKRecurrenceDayOfWeek>().joinToString(",") {
+                (if (it.weekNumber != 0L) it.weekNumber.toString() else "") + DAYS[(it.dayOfTheWeek - 1).toInt().coerceIn(0, 6)]
+            }
+        val place = r.setPositions.orEmpty().filterIsInstance<Number>().joinToString(",") { it.toInt().toString() }
+        return "FREQ=$often;INTERVAL=" +
+            r.interval +
+            (if (on.isEmpty()) "" else ";BYDAY=$on") +
+            (if (place.isEmpty()) "" else ";BYSETPOS=$place") +
+            count +
+            if (count.isEmpty()) until else ""
     }
+
+    private val DAYS = listOf("SU", "MO", "TU", "WE", "TH", "FR", "SA")
 
     private fun stamp(at: Long): String {
         val whole = Instant.ofEpochMilli(at).toString().substringBefore('.').removeSuffix("Z")

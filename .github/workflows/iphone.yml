@@ -153,6 +153,8 @@ jobs:
           # Apple Health is slow to answer an app the first time on a phone that has just been made.
           [ "$APP" = kuehealth ] && xcrun simctl launch "$UDID" com.apple.Health && sleep 60 || true
           xcrun simctl status_bar "$UDID" override --time 09:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+          # A short film and a photo of a ticket, for the apps that look into photos.
+          case "$APP" in kuephotos|kuediary) xcrun simctl addmedia "$UDID" tests/photos/clip.mp4 tests/photos/ticket.jpg || true ;; esac
           # In London, for the apps that ask where they are.
           xcrun simctl location "$UDID" set 51.5226,-0.1571 || true
 
