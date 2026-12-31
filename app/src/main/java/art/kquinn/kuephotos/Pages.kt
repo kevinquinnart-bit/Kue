@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.31.4
 package art.kquinn.kuephotos
 
 import android.app.Activity
@@ -203,6 +203,27 @@ object Pages {
                             onOpen(Screen.Album("Screenshots", "screenshots"))
                         }
                     }
+                item(key = "places") {
+                    val places = remember(Seen.all, Media.all) { Seen.places() }
+                    AlbumTile(
+                        "Places",
+                        places.size,
+                        places.firstOrNull()?.second?.firstOrNull(),
+                        PhotoIcons.PIN,
+                        when (places.size) {
+                            0 -> "Where they were taken"
+                            1 -> "1 place"
+                            else -> places.size.toString() + " places"
+                        },
+                    ) {
+                        onOpen(Screen.Places)
+                    }
+                }
+                item(key = "locked") {
+                    AlbumTile("Locked", 0, null, PhotoIcons.LOCK, "Opens with your fingerprint") {
+                        onOpen(Screen.Locked)
+                    }
+                }
                 item(key = "archive") {
                     val first = Archive.kept.firstOrNull()
                     val cover = first?.let { k -> Media.all.firstOrNull { Archive.key(it) == k.key } }
@@ -296,9 +317,11 @@ object Pages {
     fun Album(album: Screen.Album, onBack: () -> Unit, onOpen: (List<Shot>, Int) -> Unit) {
         val shots =
             remember(Media.all, album.key) {
-                when (album.key) {
-                    "videos" -> Media.videos()
-                    "screenshots" -> Media.screenshots()
+                when {
+                    album.key == "videos" -> Media.videos()
+                    album.key == "screenshots" -> Media.screenshots()
+                    album.key.startsWith("place:") ->
+                        Seen.places().firstOrNull { it.first == album.key.drop(6) }?.second.orEmpty()
                     else -> Media.inAlbum(album.key)
                 }
             }
@@ -416,12 +439,15 @@ object Pages {
         var typed by rememberSaveable { mutableStateOf("") }
         var found by remember { mutableStateOf<List<Shot>>(emptyList()) }
         var looking by remember { mutableStateOf(false) }
-        LaunchedEffect(typed, Media.all) {
+        LaunchedEffect(typed, Media.all, Seen.all.size / 50) {
             looking = true
             found = withContext(Dispatchers.Default) { Media.search(typed) }
             looking = false
         }
         val years = remember(Media.all) { Media.years() }
+        // What there is most of; not worked out again for every photo looked at.
+        val some = Seen.all.size / 50
+        val common = remember(some) { Seen.common() }
         val focus = remember { FocusRequester() }
         Column(Modifier.fillMaxSize()) {
             TopBar(onHome, onSettings)
@@ -451,7 +477,7 @@ object Pages {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                for (pick in listOf("Videos", "Favourites") + years.map { it.toString() }) {
+                for (pick in listOf("Videos", "Favourites") + common + years.map { it.toString() }) {
                     KueSettings.SubChip(pick, typed.equals(pick, true), K.look) {
                         typed = if (typed.equals(pick, true)) "" else pick
                     }
@@ -461,7 +487,15 @@ object Pages {
             when {
                 typed.isBlank() ->
                     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                        Words("Type a year, month, day, album or name.", 15, K.Soft, centre = true)
+                        Words(
+                            if (!Seen.on) "Type a year, month, day, album or name."
+                            else
+                                "Type what's in it, words in it, a place, a year or a name: dog, receipt, York, March 2023." +
+                                    if (Seen.left > 0) "\n\n%,d photos still to be looked at.".format(Seen.left) else "",
+                            15,
+                            K.Soft,
+                            centre = true,
+                        )
                     }
                 looking && found.isEmpty() -> Working("Looking")
                 found.isEmpty() ->

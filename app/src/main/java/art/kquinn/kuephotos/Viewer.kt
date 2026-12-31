@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.31.4
 package art.kquinn.kuephotos
 
 import android.app.Activity
@@ -96,6 +96,8 @@ object Viewer {
         var details by remember { mutableStateOf(false) }
         var playing by remember { mutableStateOf(false) }
         var after by remember { mutableStateOf("") }
+        // What is open over the photo: "edit", "cut", "words" or "again".
+        var tool by remember { mutableStateOf("") }
         LaunchedEffect(pager.currentPage) {
             scale = 1f
             pan = Offset.Zero
@@ -120,6 +122,17 @@ object Viewer {
             }
         }
         val shot = list[pager.currentPage.coerceIn(0, list.size - 1)]
+        val shut = {
+            tool = ""
+            scope.launch { Media.load(context) }
+            Unit
+        }
+        when (tool) {
+            "edit" -> return EditPage.Show(shot) { shut() }
+            "cut" -> return KeepPages.Trim(shot, shut)
+            "words" -> return KeepPages.WordsIn(shot, shut)
+            "again" -> return KeepPages.Again(shot, shut)
+        }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             HorizontalPager(
                 state = pager,
@@ -225,11 +238,28 @@ object Viewer {
                                 playing = !playing
                                 chrome = !playing
                             }
-                            if (!shot.video)
+                            if (!shot.video) {
+                                MenuRow(PhotoIcons.WORDS, "Words in it") {
+                                    more = false
+                                    tool = "words"
+                                }
+                                MenuRow(PhotoIcons.CAMERA, "Take it again") {
+                                    more = false
+                                    tool = "again"
+                                }
+                                MenuRow(PhotoIcons.HIDE, "Share without its details") {
+                                    more = false
+                                    scope.launch { Act.shareBare(context, listOf(shot)) }
+                                }
+                                MenuRow(KueSettings.Icons.EDIT, "Edit in another app") {
+                                    more = false
+                                    Act.edit(context, shot)
+                                }
                                 MenuRow(PhotoIcons.WALLPAPER, "Use as") {
                                     more = false
                                     Act.useAs(context, shot)
                                 }
+                            }
                             MenuRow(KueSettings.Icons.INFO, "Details") {
                                 more = false
                                 details = true
@@ -256,8 +286,13 @@ object Viewer {
                                     ask.launch(IntentSenderRequest.Builder(it).build())
                                 }
                             }
-                        if (!shot.video)
-                            IconButton(KueSettings.Icons.EDIT, "Edit", onPicture = true) { Act.edit(context, shot) }
+                        IconButton(
+                            if (shot.video) PhotoIcons.CUT else KueSettings.Icons.EDIT,
+                            if (shot.video) "Cut it" else "Edit",
+                            onPicture = true,
+                        ) {
+                            tool = if (shot.video) "cut" else "edit"
+                        }
                         IconButton(KueSettings.Icons.BIN, "Put in the bin", onPicture = true) {
                             if (Build.VERSION.SDK_INT >= 30) {
                                 after = "In the bin for 30 days"

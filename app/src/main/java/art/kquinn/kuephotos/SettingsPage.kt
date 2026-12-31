@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuephotos
 
 import android.Manifest
@@ -42,6 +42,7 @@ object SettingsPage {
             KueSettings.Place("look", "Look and feel", null, "Stronger contrast"),
             KueSettings.Place("notices", "Notifications", null, "Update notice"),
             KueSettings.Place("backup", "Backup and sync", null, "Android's own backup"),
+            KueSettings.Place("privacy", "Privacy and storage", null, "Look inside my photos"),
             KueSettings.Place("privacy", "Privacy and storage", null, "What leaves this phone"),
             KueSettings.Place("privacy", "Privacy and storage", null, "Device permissions"),
             KueSettings.Place("kue", "Your Kue apps", null, "KueTV"),
@@ -250,6 +251,14 @@ object SettingsPage {
                         "There is no KuePhotos server. Photos go only to the archive place you choose: your own Google account, computer or cloud storage. KuePhotos sees only the files it puts there. Home computer passwords stay on this phone, locked.",
                         look,
                     )
+                    KueSettings.Toggle(
+                        "Look inside my photos",
+                        "Finds photos by what's in them, words in them and where they were. The looking is done on this phone. Off, what it found is forgotten.",
+                        Seen.on,
+                        look,
+                    ) {
+                        Seen.choose(it)
+                    }
                     Button("Device permissions", modifier = Modifier.fillMaxWidth()) {
                         KueSettings.openPermissions(context)
                     }

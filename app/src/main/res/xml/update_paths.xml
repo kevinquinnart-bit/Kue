@@ -2,4 +2,6 @@
 <!-- The folder KuePhotos shares with the installer: a newer KuePhotos. -->
 <paths>
     <cache-path name="update" path="update/" />
+    <!-- Copies made to be shared. -->
+    <cache-path name="share" path="share/" />
 </paths>

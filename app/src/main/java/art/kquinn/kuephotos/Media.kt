@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuephotos
 
 import android.Manifest
@@ -400,7 +400,9 @@ object Media {
                         (if (s.video) " video videos" else " photo photos") +
                         (if (s.favourite) " favourite favourites" else ""))
                     .lowercase(Locale.UK)
-            words.all { it in hay }
+            // What is in the photo counts too, once it has been looked at.
+            val sight = Seen.all[s.id]
+            words.all { it in hay || Seen.holds(sight, it) }
         }
     }
 
@@ -447,18 +449,20 @@ object Media {
     /** The details a photo holds inside it: camera and where it was taken. */
     data class Inside(val camera: String?, val lat: Double?, val lon: Double?)
 
+    /** A photo as the camera left it: Android takes the place out of it otherwise. */
+    fun whole(context: Context, uri: Uri): Uri =
+        if (
+            Build.VERSION.SDK_INT >= 29 &&
+                context.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED
+        )
+            runCatching { MediaStore.setRequireOriginal(uri) }.getOrDefault(uri)
+        else uri
+
     fun inside(context: Context, shot: Shot): Inside {
         if (shot.video) return Inside(null, null, null)
         return runCatching {
-            val uri =
-                if (
-                    Build.VERSION.SDK_INT >= 29 &&
-                        context.checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) ==
-                            PackageManager.PERMISSION_GRANTED
-                )
-                    MediaStore.setRequireOriginal(shot.uri)
-                else shot.uri
-            context.contentResolver.openInputStream(uri)?.use { stream ->
+            context.contentResolver.openInputStream(whole(context, shot.uri))?.use { stream ->
                 val exif = ExifInterface(stream)
                 val camera =
                     listOfNotNull(exif.getAttribute(ExifInterface.TAG_MAKE), exif.getAttribute(ExifInterface.TAG_MODEL))

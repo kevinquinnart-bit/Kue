@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -128,6 +128,16 @@ dependencies {
     // Playing videos, as in KueSounds.
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
+    // Cutting a video to length.
+    implementation("androidx.media3:media3-transformer:1.11.1")
+    // Looking inside photos on the phone itself: things, words and faces. Google Play services has the finders.
+    implementation("com.google.android.gms:play-services-mlkit-image-labeling:16.0.8")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
+    implementation("com.google.android.gms:play-services-mlkit-face-detection:17.1.0")
+    // Then and now: an old photo laid over the camera.
+    implementation("androidx.camera:camera-camera2:1.7.0")
+    implementation("androidx.camera:camera-lifecycle:1.7.0")
+    implementation("androidx.camera:camera-view:1.7.0")
     testImplementation("junit:junit:4.13.2")
 }
 

@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.31.4
 package art.kquinn.kuephotos
 
 import android.Manifest
@@ -120,6 +120,18 @@ object PhotoIcons {
     const val SHARE =
         "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4"
     const val HEART = "M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.5C19.5 15.4 12 20 12 20z"
+    const val WAND = "M5 19L15 9M13.5 7.5l3 3M18 3v4M16 5h4M6 5v3M4.5 6.5h3M19 14v3M17.5 15.5h3"
+    const val SUN =
+        "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M5.6 18.4l1.5-1.5M16.9 7.1l1.5-1.5"
+    const val CROP = "M7 2.5V17h14.5M2.5 7H17v14.5"
+    const val HIDE = "M4 12c2-3.8 4.7-5.7 8-5.7s6 1.9 8 5.7c-2 3.8-4.7 5.7-8 5.7S6 15.8 4 12zM5 19L19 5"
+    const val TURN = "M7 10h10v10H7zM4 9a7 7 0 0 1 9-5M10.5 2l3 2-2 3"
+    const val MIRROR = "M12 3v18M9 7L3.5 17H9zM15 7l5.5 10H15z"
+    const val LOCK = "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2"
+    const val WORDS = "M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M8 9h8M12 9v7"
+    const val COLLAGE = "M4 4h16v16H4zM12 4v16M12 11h8"
+    const val CUT =
+        "M6 9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM6 20a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM8 8l12 9.5M8 16L20 6.5"
     const val RESTORE = "M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4"
     const val PIN = "M12 21s-6-5.6-6-11a6 6 0 0 1 12 0c0 5.4-6 11-6 11zM12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"
     const val SCREEN = "M7 3h10v18H7zM10.5 18h3"
@@ -323,6 +335,12 @@ sealed class Screen {
     /** Bringing photos in: a Shutterfly download, or any zip or folder of photos. */
     data object BringIn : Screen()
 
+    /** Where the photos were taken, by town. */
+    data object Places : Screen()
+
+    /** Photos kept out of sight, behind the phone's own lock. */
+    data object Locked : Screen()
+
     /** Copies of the same photo, to delete. */
     data object Copies : Screen()
 
@@ -400,6 +418,8 @@ object Ui {
                     Screen.Bin,
                     Screen.Archive,
                     Screen.BringIn,
+                    Screen.Places,
+                    Screen.Locked,
                     Screen.Copies -> Screen.Albums
                     is Screen.ArchivePlace -> now.from
                     else -> Screen.Photos
@@ -447,6 +467,9 @@ object Ui {
                                             onChoose = { screen = Screen.ArchivePlace(Screen.Archive) },
                                             onOpen = open,
                                         )
+                                    Screen.Places ->
+                                        KeepPages.Places(onBack = { screen = Screen.Albums }, onOpen = { screen = it })
+                                    Screen.Locked -> KeepPages.LockedPlace(onBack = { screen = Screen.Albums })
                                     Screen.BringIn -> TidyPage.BringIn(onBack = { screen = Screen.Albums })
                                     Screen.Copies -> TidyPage.Copies(onBack = { screen = Screen.Albums })
                                     is Screen.ArchivePlace ->

@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.31.4
 package art.kquinn.kuephotos
 
 import android.app.Activity
@@ -61,10 +61,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import android.graphics.Bitmap
+import androidx.core.content.FileProvider
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import java.io.File
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** One photo or video in the grid: its picture, a video's length, a favourite's heart, and its tick while picking. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -319,15 +324,29 @@ internal fun ShotsPage(
     if (chosen.any { it !in ids }) chosen = chosen.filter { it in ids }.toSet()
     BackHandler(enabled = chosen.isNotEmpty()) { chosen = emptySet() }
     var after by remember { mutableStateOf("") }
+    // Copied into the locked place, until the phone has been told whether the ones outside may go.
+    var locking by remember { mutableStateOf<List<Hidden>>(emptyList()) }
     val ask =
         rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
             if (r.resultCode == Activity.RESULT_OK) {
                 Media.told = after
                 chosen = emptySet()
+            } else if (locking.isNotEmpty()) {
+                Locked.remove(*locking.toTypedArray())
+                Media.told = "Not locked: they are where they were."
             }
+            locking = emptyList()
             scope.launch { Media.load(context) }
         }
     val picked = shots.filter { it.id in chosen }
+    var collage by remember { mutableStateOf<List<Shot>>(emptyList()) }
+    if (collage.isNotEmpty()) {
+        KeepPages.Collage(collage) {
+            collage = emptyList()
+            chosen = emptySet()
+        }
+        return
+    }
     Column(Modifier.fillMaxSize()) {
         if (chosen.isEmpty()) header()
         else {
@@ -346,6 +365,26 @@ internal fun ShotsPage(
                         after = if (allFav) "Not favourites any more" else "Added to favourites"
                         Media.favouriteRequest(context, picked, !allFav)?.let {
                             ask.launch(IntentSenderRequest.Builder(it).build())
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                }
+                if (picked.size in 2..9 && picked.none { it.video }) {
+                    IconButton(PhotoIcons.COLLAGE, "Make a collage") { collage = picked }
+                    Spacer(Modifier.width(8.dp))
+                }
+                if (Build.VERSION.SDK_INT >= 30) {
+                    IconButton(PhotoIcons.LOCK, "Lock away") {
+                        scope.launch {
+                            val got = withContext(Dispatchers.IO) { Locked.take(picked) }
+                            // Safely copied in: now the phone asks before the ones outside are deleted.
+                            after = got.size.toString() + " locked away"
+                            if (got.isEmpty()) Media.told = "Couldn't lock them. Is there room on the phone?"
+                            else
+                                Media.deleteRequest(context, got.map { it.first })?.let {
+                                    locking = got.map { it.second }
+                                    ask.launch(IntentSenderRequest.Builder(it).build())
+                                }
                         }
                     }
                     Spacer(Modifier.width(8.dp))
@@ -418,6 +457,32 @@ object Act {
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         runCatching {
             context.startActivity(Intent.createChooser(intent, "Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+            .onFailure { Media.told = "Nothing on this phone can take it." }
+    }
+
+    /** Copies with nothing in them but the picture: no place, no time, no camera. */
+    suspend fun shareBare(context: Context, shots: List<Shot>) {
+        val files =
+            withContext(Dispatchers.IO) {
+                val dir = File(context.cacheDir, "share").apply { mkdirs() }
+                dir.listFiles()?.forEach { it.delete() }
+                shots.filter { !it.video }.mapIndexedNotNull { i, s ->
+                    val b = Seen.small(context, s.uri, 4600) ?: return@mapIndexedNotNull null
+                    File(dir, "Photo " + (i + 1) + ".jpg").also { f ->
+                        f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 93, it) }
+                    }
+                }
+            }
+        if (files.isEmpty()) return
+        val uris = ArrayList(files.map { FileProvider.getUriForFile(context, context.packageName + ".files", it) })
+        val i =
+            if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+            else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+        i.clipData = ClipData.newRawUri(null, uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
+        i.setType("image/jpeg").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        runCatching {
+            context.startActivity(Intent.createChooser(i, "Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
             .onFailure { Media.told = "Nothing on this phone can take it." }
     }
