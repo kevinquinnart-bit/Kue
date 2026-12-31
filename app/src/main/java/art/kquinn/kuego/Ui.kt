@@ -410,6 +410,7 @@ object Ui {
             when {
                 asked == "follow" -> screen = Screen.Follow
                 asked == "last" -> screen = Screen.Last
+                asked == "near" -> screen = Screen.Near
                 asked.startsWith("regular:") ->
                     MyTrips.regular
                         .firstOrNull { it.id.toString() == asked.substringAfter(':') }

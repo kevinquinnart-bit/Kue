@@ -387,7 +387,7 @@ object NearPage {
         var round by remember { mutableIntStateOf(0) }
 
         val shown =
-            stops
+            KeptStops.first(KeptStops.list, stops, here)
                 .filter {
                     when (filter) {
                         1 -> it.kind == "bus" || it.kind == "tram"
@@ -395,7 +395,7 @@ object NearPage {
                         else -> true
                     }
                 }
-                .take(10)
+                .take(10 + KeptStops.list.size)
 
         suspend fun times() {
             val got = coroutineScope {
@@ -434,7 +434,7 @@ object NearPage {
         LaunchedEffect(Unit) { locate() }
         // Live times: now, then every 45 seconds while the page is open (the whole-app switch).
         LaunchedEffect(round, filter, Go.fresh) {
-            if (stops.isEmpty()) return@LaunchedEffect
+            if (shown.isEmpty()) return@LaunchedEffect
             doing = "Getting live times"
             times()
             doing = ""
@@ -499,13 +499,24 @@ object NearPage {
                                 Words(
                                     listOf(
                                             if (s.towards.isNotEmpty()) "Towards " + s.towards else "",
-                                            Maths.distance(s.metres) + " away",
+                                            if (here != null) Maths.distance(s.metres) + " away" else "",
                                         )
                                         .filter { it.isNotEmpty() }
                                         .joinToString(" · "),
                                     13,
                                     K.Soft,
                                 )
+                            }
+                            val kept = KeptStops.has(s.id)
+                            IconButton(
+                                KueSettings.Icons.STAR,
+                                if (kept) "Let this stop go" else "Keep this stop",
+                                on = kept,
+                            ) {
+                                KeptStops.flip(s)
+                                Go.told =
+                                    if (kept) s.name + " isn't kept any more"
+                                    else s.name + " is kept: first here, and in KueGo's widget for the home screen"
                             }
                             IconButton(GoIcons.ROUTE, "Go to " + s.name) {
                                 onPlan(Place(s.name, "Stop near you", s.pt, s.id))

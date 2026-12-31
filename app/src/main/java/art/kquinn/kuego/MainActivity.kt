@@ -19,6 +19,7 @@ class MainActivity : ComponentActivity() {
         KueSettings.init(this)
         Go.init(this)
         MyTrips.init(this)
+        KeptStops.init(this)
         Bells.set(this)
         if (savedInstanceState == null) take(intent)
         // Words on screen can be held to select and copy.

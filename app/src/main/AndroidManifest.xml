@@ -109,6 +109,14 @@
             </intent-filter>
         </receiver>
 
+        <!-- The next buses at a kept stop, on the home screen. -->
+        <receiver android:name=".StopWidget" android:exported="false" android:label="KueGo: next buses and trains">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_stop_info" />
+        </receiver>
+
         <!-- Hands a downloaded newer KueGo to the installer. -->
         <provider
             android:name="androidx.core.content.FileProvider"

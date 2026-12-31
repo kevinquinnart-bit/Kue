@@ -3,7 +3,7 @@
 
 The Kue family's way of getting around London, for Android: plan a journey by public transport
 (TfL's live journeys, fares and disruption), on foot, by car or by bike (OpenStreetMap routes, each turn in words); live
-times at the stops and stations near you; Tube, Overground, Elizabeth line, DLR and tram line status; a map (hold a spot
+times at the stops and stations near you, those kept with a star first, and in a widget for the home screen; Tube, Overground, Elizabeth line, DLR and tram line status; a map (hold a spot
 to go there); cabs (Uber opens with the route set; Bolt, FREE NOW, Addison Lee and Gett open with the destination copied,
 and the prices you see can be typed back to find the cheapest); coaches (National Express, Megabus, FlixBus) and
 National Rail; Tell me when to get off goes along with a journey while the phone is locked and wakes you before each stop
