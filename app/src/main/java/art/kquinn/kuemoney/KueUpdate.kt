@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuemoney
 
 import android.app.ActivityManager
@@ -40,7 +40,8 @@ import okhttp3.Request
  * - it goes on together with a list of what the app runs ([fetchList]), so that Android has the app's code ready to
  *   run. Without one it is worked out piece by piece as the app is used, which is slow after every update;
  * - an update still coming down when the app is left is seen through ([KueUpdateJob]);
- * - on a phone that allows it, the update goes on by itself a while after the app is left ([left]).
+ * - on a phone that allows it, the update goes on by itself a while after the app is left ([left]);
+ * - an app that isn't opened looks for a new version about once a day all the same ([daily]).
  */
 object KueUpdate {
     private fun prefs(context: Context) = context.getSharedPreferences("kue-update", Context.MODE_PRIVATE)
@@ -203,7 +204,11 @@ object KueUpdate {
     /** Whether updates go on by themselves: a switch in Settings, on to start. */
     fun byItself(context: Context): Boolean = prefs(context).getBoolean("byItself", true)
 
-    fun byItself(context: Context, on: Boolean) = prefs(context).edit().putBoolean("byItself", on).apply()
+    /** Switched off, the look once a day stops too. On again, it is back when the app is next left. */
+    fun byItself(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean("byItself", on).apply()
+        if (!on) context.getSystemService(JobScheduler::class.java).cancel(DAILY)
+    }
 
     /** Whether an update can go on by itself here. */
     fun quiet(context: Context): Boolean = whyAsked(context) == null
@@ -274,6 +279,7 @@ object KueUpdate {
         isUnderneath = !context.getSystemService(PowerManager::class.java).isInteractive
         isExpected = sentOutAt > 0 && SystemClock.elapsedRealtime() - sentOutAt < 30_000
         isLeft = true
+        unseen(context, false)
         if (fetching) seeThrough(context, job)
         goesOnLater(context, receiver)
     }
@@ -306,6 +312,33 @@ object KueUpdate {
             if (!atOnce) jobs.schedule(plain().build())
         }
     }
+
+    /** The number of the job that looks for a new version about once a day. */
+    internal const val DAILY = 2_000_000_002
+
+    private const val DAY_MS = 24 * 60 * 60_000L
+
+    /**
+     * Has [job] look for a new version about once a day, on Wi-Fi, whether or not the app is opened. Not where an
+     * update has to be pressed anyway. Android keeps this up through a restart of the phone.
+     */
+    fun daily(context: Context, job: Class<out JobService>) {
+        val jobs = context.getSystemService(JobScheduler::class.java)
+        if (!quiet(context)) return jobs.cancel(DAILY)
+        // Set going once: again would start the day afresh each time.
+        if (jobs.getPendingJob(DAILY) != null) return
+        val once =
+            JobInfo.Builder(DAILY, ComponentName(context, job))
+                .setPeriodic(DAY_MS)
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_UNMETERED)
+                .setPersisted(true)
+        runCatching { jobs.schedule(once.build()) }
+    }
+
+    /** Whether the update came of the look once a day, with nobody using the app: its notice makes no sound. */
+    fun unseen(context: Context): Boolean = prefs(context).getBoolean("unseen", false)
+
+    internal fun unseen(context: Context, on: Boolean) = prefs(context).edit().putBoolean("unseen", on).apply()
 
     private fun alarm(context: Context, receiver: Class<*>, look: Int): PendingIntent =
         PendingIntent.getBroadcast(
@@ -419,17 +452,23 @@ object KueUpdate {
 }
 
 /**
- * Sees an update's download through after the app has been left. Android 15 cuts an app off from the internet a few
- * seconds after that, and any Android may close it, but neither while it has a job on. Each app has its own.
+ * Sees an update's download through after the app has been left, and looks for a new version once a day. Android 15
+ * cuts an app off from the internet a few seconds after it is left, and any Android may close it, but neither while it
+ * has a job on. Each app has its own.
  */
 abstract class KueUpdateJob : JobService() {
     /** Waits for the download that is going on, and begins it again if that was cut off. Not on the main thread. */
     abstract fun fetch()
 
+    /** Looks for a new version and fetches it, to go on in a while. Not on the main thread. */
+    abstract fun look()
+
     override fun onStartJob(job: JobParameters): Boolean {
         isOn = true
+        val daily = job.jobId == KueUpdate.DAILY
+        if (daily && !KueUpdate.isOpen()) KueUpdate.unseen(this, true)
         Thread {
-            runCatching { fetch() }
+            runCatching { if (daily) look() else fetch() }
             isOn = false
             jobFinished(job, false)
         }
