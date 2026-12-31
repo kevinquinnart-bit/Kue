@@ -1,4 +1,0 @@
-Query chain:
- →Find: Target Application 'art.kquinn.kuecar'
-  ↪︎Find: Descendants matching type Button
-    ↪︎Find: Elements matching predicate '"Continue" IN identifiers'

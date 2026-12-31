@@ -40,7 +40,7 @@ Went through its pages. Builds for a real iPhone.
 
 ## [KueCar](kuecar)
 
-Stopped part way through its pages. Builds for a real iPhone.
+Went through its pages. Builds for a real iPhone.
 
 <img src="kuecar/miles.png" width="24%" alt="KueCar"> <img src="kuecar/crash-1.png" width="24%" alt="KueCar"> <img src="kuecar/miles-still-there.png" width="24%" alt="KueCar"> <img src="kuecar/2-add-a-car.png" width="24%" alt="KueCar">
 

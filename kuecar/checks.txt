@@ -1,5 +1,3 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 56: no "Add it" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 63: no "£6.82" on the page
-Test Case '-[Checks.Checks testPages]' failed (426.302 seconds).
-** TEST EXECUTE FAILED **
+Test Case '-[Checks.Checks testPages]' passed (565.495 seconds).
+** TEST EXECUTE SUCCEEDED **
