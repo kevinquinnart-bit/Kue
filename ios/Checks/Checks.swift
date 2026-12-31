@@ -94,7 +94,21 @@ final class Checks: XCTestCase {
         return all
     }
 
-    private func find(_ name: String, _ wait: Double = 6) -> XCUIElement? {
+    /// Whether it is in sight, though a page under it answers for its place: one drawn over another can be so.
+    private func seen(_ e: XCUIElement) -> Bool {
+        let f = e.frame
+        guard f.width > 1 && f.height > 1 && app.frame.contains(CGPoint(x: f.midX, y: f.midY)) else { return false }
+        let keys = app.keyboards.firstMatch
+        return !keys.exists || f.midY < keys.frame.minY
+    }
+
+    /// A tap, on the spot where it stands when it can't be tapped as itself.
+    private func press(_ e: XCUIElement) {
+        if e.isHittable { e.tap() } else { e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+    }
+
+    /// What has this name on the page. With [sure] it is one that has to be there.
+    private func find(_ name: String, _ wait: Double = 6, sure: Bool = false) -> XCUIElement? {
         let exact = NSPredicate(format: "label == %@ OR identifier == %@ OR value == %@", name, name, name)
         let near = NSPredicate(format: "label CONTAINS %@", name)
         let end = Date().addingTimeInterval(wait)
@@ -109,6 +123,12 @@ final class Checks: XCTestCase {
             }
             usleep(300_000)
         } while Date() < end
+        if sure {
+            for want in [exact, near] {
+                let all = app.descendants(matching: .any).matching(want).allElementsBoundByIndex
+                if let one = all.last(where: { seen($0) }) { return one }
+            }
+        }
         return nil
     }
 
@@ -252,14 +272,14 @@ final class Checks: XCTestCase {
             XCTFail("step \(i): no \"\(what)\" on the page")
         }
         if let name = s.tap {
-            var e = find(name, maybe ? 2 : 6)
+            var e = find(name, maybe ? 2 : 6, sure: !maybe)
             // The keyboard covers the foot of the page, and a long page runs on below it: moved up, as a finger would.
             for _ in 0..<(maybe ? 1 : 3) where e == nil && (!maybe || app.keyboards.count > 0) {
                 app.swipeUp()
                 usleep(700_000)
-                e = find(name, 2)
+                e = find(name, 2, sure: !maybe)
             }
-            if let e { e.tap() } else { missing(name) }
+            if let e { press(e) } else { missing(name) }
             usleep(900_000)
         }
         if let name = s.hold {

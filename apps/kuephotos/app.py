@@ -16,6 +16,8 @@ edits = {
     # has of each will do, so nothing is fetched from iCloud for it, and where it was taken comes from the phone's list.
     'Seen.kt': [
         without('atNight', 'SeenJob'),
+        # The iPhone says the wide and the narrow of everything: "outdoor", "liquid" and "water" as well as "waterfall".
+        ('.take(8).joinToString(" ") { it.text.lowercase() }', '.take(30).joinToString(" ") { it.text.lowercase() }'),
         *drop('android.app.job.JobInfo', 'android.app.job.JobParameters', 'android.app.job.JobScheduler', 'android.app.job.JobService',
               'android.graphics.ImageDecoder', 'android.provider.MediaStore'),
         ('        if (on) atNight()\n', ''),
