@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2026.12.31.2
 package art.kquinn.kuephotos
 
 // The update offer drawn as KueSounds draws it, the same in every Kue phone app.
@@ -120,7 +120,7 @@ internal fun UpdateSwitch(look: KueSettings.Look) {
     else
         KueSettings.Toggle(
             "Auto update",
-            "On: new versions go on a few minutes after you leave KuePhotos. Off: only when you tap Update.",
+            "On: new versions go on by themselves when KuePhotos isn't open. Off: only when you tap Update.",
             on,
             look,
         ) {
