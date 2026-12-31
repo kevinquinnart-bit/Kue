@@ -949,7 +949,7 @@ object Dialler {
         Raised(
             d.toString(),
             if (Phone.light) K.Panel else K.Raised,
-            RoundedCornerShape(20.dp),
+            RoundedCornerShape(16.dp),
             Modifier.size(width = 84.dp * grow.coerceAtMost(1.15f), height = 60.dp * grow),
             onHold = {
                 if (Phone.buzz) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
