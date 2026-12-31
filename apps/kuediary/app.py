@@ -85,6 +85,8 @@ edits = {
         # The copy among the iPhone's calendars goes where they do.
         ('"Your diary and journal stay on this phone and go only where you save a backup. On this day',
          '"Your diary and journal stay on this phone and go only where you save a backup. Shared with other apps, the diary is in your phone\'s calendars too, and iCloud keeps those with your account if you use it. On this day'),
+        # Said in full, however many lines it takes.
+        ('No recording is kept.",\n                        look,\n', 'No recording is kept.",\n                        look,\n                        lines = 20,\n'),
         ('                    "Your diary stays on this phone",\n',
          '                    if (Ways.share && calendarOk) "On this phone and in your calendars" else "Your diary stays on this phone",\n'),
     ],

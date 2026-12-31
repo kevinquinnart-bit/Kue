@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package kue.parts
 
 import android.content.Context
@@ -120,12 +120,16 @@ object HealthDoor {
             .toSet()
     }
 
-    fun ask(names: Set<String>, done: (Set<String>) -> Unit) {
+    /** The page of Apple Health's own that asks. It can be slow to wake, and is then asked [once] more. */
+    fun ask(names: Set<String>, done: (Set<String>) -> Unit) = ask(names, true, done)
+
+    private fun ask(names: Set<String>, once: Boolean, done: (Set<String>) -> Unit) {
         if (!here) return done(emptySet())
         val read = names.filter { it.startsWith("read:") }.flatMap { kinds(it.drop(5)) }.toSet()
         val write = names.filter { it.startsWith("write:") }.flatMap { kinds(it.drop(6)) }.toSet()
         store.requestAuthorizationToShareTypes(write, read) { yes, why ->
             if (!yes) Log.w("KueHealth", "Health was not asked: ${why?.localizedDescription}")
+            if (!yes && once) return@requestAuthorizationToShareTypes Phone.onMain { ask(names, false, done) }
             if (yes) {
                 val before = prefs.getStringSet("asked", emptySet()).orEmpty()
                 prefs.edit().putStringSet("asked", before + names).apply()

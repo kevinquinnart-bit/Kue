@@ -24,6 +24,10 @@ import platform.CoreLocation.CLPlacemark
 import platform.Foundation.NSLocale
 import platform.Foundation.NSThread
 import platform.Foundation.timeIntervalSince1970
+import platform.MapKit.MKLocalSearch
+import platform.MapKit.MKLocalSearchRequest
+import platform.MapKit.MKLocalSearchResultTypeAddress
+import platform.MapKit.MKMapItem
 import platform.darwin.DISPATCH_TIME_NOW
 import platform.darwin.NSEC_PER_SEC
 import platform.darwin.dispatch_semaphore_create
@@ -206,8 +210,19 @@ class Geocoder(context: Context, private val words: Locale = Locale.getDefault()
         by.reverseGeocodeLocation(CLLocation(lat, lon), NSLocale(words.toLanguageTag())) { all, _ -> done(all) }
     }
 
-    fun getFromLocationName(name: String, most: Int): List<Address>? = ask { by, done ->
-        by.geocodeAddressString(name) { all, _ -> done(all) }
+    /** The likeliest first; the map's own search knows the others of the same name. */
+    fun getFromLocationName(name: String, most: Int): List<Address>? {
+        val sure = ask { by, done -> by.geocodeAddressString(name) { all, _ -> done(all) } }
+        if (most < 2) return sure
+        val more = ask { _, done ->
+            val what = MKLocalSearchRequest()
+            what.naturalLanguageQuery = name
+            what.resultTypes = MKLocalSearchResultTypeAddress
+            MKLocalSearch(what).startWithCompletionHandler { got, _ ->
+                done(got?.mapItems?.mapNotNull { (it as? MKMapItem)?.placemark })
+            }
+        }
+        return (sure + more).distinctBy { listOf(it.locality ?: it.featureName, it.subAdminArea, it.adminArea, it.countryName) }.take(most)
     }
 
     companion object {
