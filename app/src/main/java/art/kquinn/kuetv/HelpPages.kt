@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2026.12.31.2
 package art.kquinn.kuetv
 
 import android.content.ClipData
@@ -287,7 +287,7 @@ object UpdateSwitch {
                 KueUpdate.byItself(context, !on)
                 Choices.touch()
             }
-            val below = "On: a few minutes after you leave KueTV. Off: only when you tap Update."
+            val below = "On: by itself when KueTV isn't open. Off: only when you tap Update."
             FocusRow(LABEL, turn, look = Look.OTHER, below = below, switch = on)
         }
     }

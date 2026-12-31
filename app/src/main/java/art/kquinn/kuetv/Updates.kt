@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2026.12.31.2
 package art.kquinn.kuetv
 
 import android.app.NotificationChannel
@@ -435,7 +435,14 @@ object Updates {
      * update goes on while the TV is off ([Prepared]).
      */
     fun left(context: Context) {
-        if (!isTv(context)) KueUpdate.left(context, UpdateReceiver::class.java, UpdateJob::class.java, fetching)
+        if (isTv(context)) return
+        KueUpdate.left(context, UpdateReceiver::class.java, UpdateJob::class.java, fetching)
+        daily(context)
+    }
+
+    /** On a phone, looks for a new version about once a day too, whether or not KueTV is opened. */
+    fun daily(context: Context) {
+        if (!isTv(context)) KueUpdate.daily(context, UpdateJob::class.java)
     }
 
     /** For [UpdateJob]: the download KueTV was left in the middle of, to its end; begun again if it was cut off. */
@@ -607,6 +614,8 @@ class UpdateReceiver : BroadcastReceiver() {
 /** Sees through a download that KueTV was left in the middle of, on a phone. */
 class UpdateJob : KueUpdateJob() {
     override fun fetch() = Updates.seeThrough(applicationContext)
+
+    override fun look() = Updates.checkAndFetch(applicationContext)
 }
 
 /**
@@ -630,6 +639,7 @@ object Reopen {
     }
 
     fun afterUpdate(context: Context) {
+        Updates.daily(context)
         val prefs = context.getSharedPreferences("updates-reopen", Context.MODE_PRIVATE)
         val at = prefs.getLong("at", 0L)
         // Already opened by onStart: Android's message adds nothing.
@@ -698,6 +708,7 @@ object Reopen {
                     d.draw(Canvas(b))
                 }
             }
+        val isInteractive = context.getSystemService(PowerManager::class.java).isInteractive
         val n =
             NotificationCompat.Builder(context, "updates")
                 .setSmallIcon(R.drawable.kue_status)
@@ -711,8 +722,8 @@ object Reopen {
                 // After Install pressed it goes after 20 minutes; after an update that went on by itself it stays until
                 // seen.
                 .setTimeoutAfter(if (byHand) WITHIN_MS else 0L)
-                // After one that went on by itself with the screen off it makes no sound.
-                .setSilent(!byHand && !context.getSystemService(PowerManager::class.java).isInteractive)
+                // After one that went on by itself with the screen off, or with the app not in use, it makes no sound.
+                .setSilent(!byHand && (KueUpdate.unseen(context) || !isInteractive))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build()
         runCatching { manager.notify(4242, n) }

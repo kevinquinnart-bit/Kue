@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2026.12.31.2
 package art.kquinn.kuetv
 
 import android.app.AlarmManager
@@ -97,6 +97,24 @@ class KueUpdateTest {
         jobs.cancelAll()
         KueUpdate.seeThrough(app, UpdateJob::class.java)
         assertEquals(1, jobs.allPendingJobs.size)
+    }
+
+    @Test
+    fun aNewVersionIsLookedForOnceADay() {
+        fun look() = jobs.getPendingJob(KueUpdate.DAILY)
+        KueUpdate.daily(app, UpdateJob::class.java)
+        val job = look()!!
+        assertEquals(24 * 60 * MINUTE, job.intervalMillis)
+        assertTrue("kept up through a restart of the phone", job.isPersisted)
+        @Suppress("DEPRECATION") assertEquals(JobInfo.NETWORK_TYPE_UNMETERED, job.networkType)
+        KueUpdate.byItself(app, false)
+        assertNull("stops with the switch", look())
+        KueUpdate.daily(app, UpdateJob::class.java)
+        assertNull("and isn't begun with it off", look())
+        KueUpdate.byItself(app, true)
+        shadowOf(app.packageManager).setInstallSourceInfo(app.packageName, "com.example", "com.example")
+        KueUpdate.daily(app, UpdateJob::class.java)
+        assertNull("nor where an update has to be pressed anyway", look())
     }
 
     @Test
