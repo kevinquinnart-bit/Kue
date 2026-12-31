@@ -1,3 +1,4 @@
 Test Case '-[Checks.Checks testPages]' started.
-Test Case '-[Checks.Checks testPages]' passed (195.709 seconds).
-** TEST EXECUTE SUCCEEDED **
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 115: no "Toss it" on the page
+Test Case '-[Checks.Checks testPages]' failed (864.457 seconds).
+** TEST EXECUTE FAILED **

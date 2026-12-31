@@ -1,0 +1,26 @@
+  KueTools
+  Chirp finder
+  For the smoke alarm that chirps once a minute and won't say which one it is. Stand in a room, tap its name, and wait for
+  Where are you?
+* Hall
+  Hall
+* Landing
+  Landing
+* Kitchen
+  Kitchen
+* Living room
+  Living room
+* Bedroom
+  Bedroom
+* Bedroom 2
+  Bedroom 2
+* Bedroom 3
+  Bedroom 3
+* Bathroom
+  Bathroom
+* Loft
+  Loft
+* Garage
+  Garage
+  Listening for a chirp
+  Once you find it, it's nearly always the battery. An alarm over ten years old needs a new alarm.

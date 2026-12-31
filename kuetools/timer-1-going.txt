@@ -1,0 +1,46 @@
+  KueTools
+  Timers
+  Eggs
+* Take it away
+  0:40
+* Hold
+  Hold
+* 1 more minute
+  1 more minute
+  What it's for: eggs, washing, bath
+  What it's for: eggs, washing, bath
+* 1 min
+  1 min
+* 3 min
+  3 min
+* 5 min
+  5 min
+* 10 min
+  10 min
+* 15 min
+  15 min
+* 20 min
+  20 min
+* 30 min
+  30 min
+* 45 min
+  45 min
+* 1 hour
+  1 hour
+  h
+  0
+  0
+  min
+  0
+  0
+  s
+  0
+  0
+  With KueTools closed, a notice rings for half a minute. An iPhone on silent only buzzes.
+  Typing Predictions
+  I
+  The
+  I’m
+* Emoji
+* Dictate
+* Dictate

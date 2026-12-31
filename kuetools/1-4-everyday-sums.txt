@@ -1,0 +1,36 @@
+  KueTools
+  Everyday sums
+  £
+* Split a bill
+  Split a bill
+* Better buy
+  Better buy
+* Percent
+  Percent
+* VAT
+  VAT
+* Trip fuel
+  Trip fuel
+* Hang pictures
+  Hang pictures
+* Paint
+  Paint
+* Dripping tap
+  Dripping tap
+  The bill
+  0
+  0
+* No tip
+  No tip
+* 10%
+  10%
+* 12.5%
+  12.5%
+* 15%
+  15%
+* 20%
+  20%
+  Between
+* Fewer people
+  2
+* More people

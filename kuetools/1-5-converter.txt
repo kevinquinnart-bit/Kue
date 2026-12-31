@@ -12,6 +12,22 @@
   Speed
 * Area
   Area
+* Time
+  Time
+* Data
+  Data
+* Energy
+  Energy
+* Power
+  Power
+* Pressure
+  Pressure
+* Money
+  Money
+* Cooking
+  Cooking
+* Fuel used
+  Fuel used
   m
 * Millimetres
   Millimetres

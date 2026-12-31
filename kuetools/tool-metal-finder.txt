@@ -1,0 +1,3 @@
+  KueTools
+  Metal finder
+  This phone has no compass inside it, so it can't feel metal.

@@ -1,0 +1,6 @@
+  KueTools
+  What's that noise?
+  -
+  Hz
+  No one note stands out. Move closer to it.
+  Walk towards it: the bar for its note grows.

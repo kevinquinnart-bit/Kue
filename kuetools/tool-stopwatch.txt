@@ -1,0 +1,11 @@
+  KueTools
+  Stopwatch
+  0:23.87
+* Stop
+  Stop
+* Lap
+  Lap
+  Lap 1
+  0:05.39
+  0:05.39
+  It carries on with KueTools closed.

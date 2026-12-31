@@ -3,9 +3,9 @@
 * Account, No account needed
   Account
   No account needed
-* KueTools, 7 tools
+* KueTools, 24 tools
   KueTools
-  7 tools
+  24 tools
 * Screen
   Screen
 * Sound meter, 0 dB

@@ -1,0 +1,8 @@
+  KueTools
+  Magnifier
+* Hold it still
+  Hold it still
+* Read it to me
+  Read it to me
+* Light on
+  Light on

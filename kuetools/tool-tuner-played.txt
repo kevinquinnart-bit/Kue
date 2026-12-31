@@ -1,0 +1,32 @@
+  KueTools
+  Tuner
+* Guitar
+  Guitar
+* Ukulele
+  Ukulele
+* Bass
+  Bass
+* Violin
+  Violin
+* Mandolin
+  Mandolin
+* Banjo
+  Banjo
+* Any note
+  Any note
+  -
+  Play a string
+   
+  Tap a string to hear it
+* E
+  E
+* A
+  A
+* D
+  D
+* G
+  G
+* B
+  B
+* E
+  E

@@ -1,3 +1,0 @@
-  KueTools
-  Compass
-  This phone has no compass.

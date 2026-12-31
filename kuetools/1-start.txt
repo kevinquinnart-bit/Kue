@@ -2,24 +2,40 @@
 * Tools
   Tools
 * Settings
-* Calculator, Sums, with what came before
+  Find a tool: loud, stud, tip
+  Find a tool: loud, stud, tip
+  Sums
+* Calculator
   Calculator
-  Sums, with what came before
-* Spirit level, Flat on its back, or on an edge
-  Spirit level
-  Flat on its back, or on an edge
-* Sound meter, How loud it is around you
-  Sound meter
-  How loud it is around you
-* Compass, Which way you are facing
-  Compass
-  Which way you are facing
-* Torch, The camera light, or the screen
-  Torch
-  The camera light, or the screen
-* Converter, Length, weight, temperature and more
+* Everyday sums
+  Everyday sums
+* Converter
   Converter
-  Length, weight, temperature and more
-* Ruler, Centimetres and inches on the screen
+* Dates
+  Dates
+  Measure
+* Spirit level
+  Spirit level
+* Ruler
   Ruler
-  Centimetres and inches on the screen
+* How tall?
+  How tall?
+* Speed
+  Speed
+* Compass
+  Compass
+* Shake and spin
+  Shake and spin
+  Listen
+* Sound meter
+  Sound meter
+* Chirp finder
+  Chirp finder
+* What's that noise?
+  What's that noise?
+* Tuner
+  Tuner
+* Metronome
+  Metronome
+  Look
+  Everyday
