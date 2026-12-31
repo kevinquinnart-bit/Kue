@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuetv
 
 import org.junit.Assert.assertEquals
@@ -9,43 +9,93 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Search reaching into the streaming apps: JustWatch's answer read, and the apps on the TV matched to its services. */
+/** Search reaching into the streaming apps: TVmaze's and Wikidata's answers read, and the apps on the TV matched. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class StreamingSearchTest {
-    private val answer =
+    // Shaped as TVmaze answered: a service's own series, a channel's, and one whose name only looks alike.
+    private val maze =
         """
-        {"data":{"popularTitles":{"edges":[
-          {"node":{"objectType":"SHOW","content":{"title":"Stranger Things","originalReleaseYear":2016,"posterUrl":"/poster/1/{profile}/st.{format}"},
-            "offers":[
-              {"monetizationType":"FLATRATE","standardWebURL":"https://www.netflix.com/title/80057281","package":{"clearName":"Netflix"}},
-              {"monetizationType":"FLATRATE","standardWebURL":"https://www.netflix.com/title/80057281","package":{"clearName":"Netflix"}},
-              {"monetizationType":"BUY","standardWebURL":"https://tv.apple.com/x","package":{"clearName":"Apple TV"}}]}},
-          {"node":{"objectType":"MOVIE","content":{"title":"Paddington","originalReleaseYear":2014,"posterUrl":null},
-            "offers":[{"monetizationType":"ADS","standardWebURL":"https://www.itv.com/x","package":{"clearName":"ITVX"}},
-                      {"monetizationType":"FLATRATE","standardWebURL":"https://app.primevideo.com/detail?gti=1","package":{"clearName":"Amazon Prime Video"}}]}}
-        ]}}}
+        [{"score":1.2,"show":{"id":2993,"name":"Stranger Things","premiered":"2016-07-15","officialSite":"https://www.netflix.com/title/80057281",
+            "webChannel":{"id":1,"name":"Netflix","country":null},"network":null,"image":{"medium":"https://static.tvmaze.com/st.jpg"}}},
+         {"score":0.7,"show":{"id":1,"name":"Strange","premiered":"2002-03-09","officialSite":null,"webChannel":null,
+            "network":{"name":"BBC One","country":{"code":"GB"}},"image":null}},
+         {"score":0.6,"show":{"id":2,"name":"Stronger Thongs","premiered":"2020-01-01","officialSite":null,"webChannel":{"name":"Netflix"},"image":null}}]
         """
             .trimIndent()
 
+    private fun row(id: String, title: String, show: Boolean, year: String?, kind: String, value: String) =
+        """{"i":{"value":"http://www.wikidata.org/entity/$id"},"t":{"value":"$title"},"show":{"value":"$show"},""" +
+            (if (year == null) "" else """"y":{"value":"$year"},""") +
+            """"k":{"value":"$kind"},"v":{"value":"$value"}}"""
+
+    private fun answer(vararg rows: String) = """{"results":{"bindings":[${rows.joinToString(",")}]}}"""
+
     @Test
-    fun readsEachTitleOnEachServiceToWatchNotBuy() {
-        val found = StreamingSearch.parse(answer)
-        assertEquals(
-            listOf("Stranger Things|Netflix", "Paddington|ITVX", "Paddington|Amazon Prime Video"),
-            found.map { it.title + "|" + it.service },
-        )
-        assertEquals("2016", found[0].year)
-        assertTrue(found[0].show)
+    fun aServicesOwnSeriesIsSure() {
+        val found = StreamingSearch.originals(maze, "stranger things")
+        assertEquals(listOf("Stranger Things|Netflix|2016"), found.map { it.title + "|" + it.service + "|" + it.year })
+        assertTrue(found[0].sure && found[0].show)
         assertEquals("https://www.netflix.com/title/80057281", found[0].link)
-        assertEquals("https://images.justwatch.com/poster/1/s332/st.jpg", found[0].poster)
-        assertEquals("", found[1].poster)
+        assertEquals("https://static.tvmaze.com/st.jpg", found[0].poster)
+        assertEquals("a channel's series is for its own player", 0, StreamingSearch.originals(maze, "strange").count { it.service != "Netflix" })
     }
 
     @Test
-    fun nothingFoundIsEmpty() {
-        assertEquals(0, StreamingSearch.parse("""{"data":{"popularTitles":{"edges":[]}}}""").size)
-        assertEquals(0, StreamingSearch.parse("""{"errors":[{"message":"x"}]}""").size)
+    fun aPageOnAServiceIsAMaybeOnceForEachService() {
+        val text =
+            answer(
+                row("Q1", "Paddington 2", false, "2018", "P1874", "80195897"),
+                row("Q1", "Paddington 2", false, "2017", "P1874", "80195897"),
+                row("Q1", "Paddington 2", false, "2017", "P8055", "B07"),
+                row("Q1", "Paddington 2", false, "2017", "P14462", "amzn1.dv.gti.1"),
+                row("Q2", "Paddington, season 1", true, "2020", "P8055", "B08"),
+                row("Q3", "Paddington", false, null, "P13902", "page-5"),
+                row("Q4", "Murder, She Said", false, "1961", "P1874", "70046583"),
+                row("Q5", "Paddington Station", true, "2001", "P8298", "x"),
+            )
+        val found = StreamingSearch.linked(text, "paddington")
+        assertEquals(
+            listOf(
+                "Paddington 2|2017|Netflix|https://www.netflix.com/title/80195897",
+                "Paddington 2|2017|Prime Video|https://app.primevideo.com/detail?gti=amzn1.dv.gti.1",
+                "Paddington Station|2001|HBO Max|",
+            ),
+            found.map { it.title + "|" + it.year + "|" + it.service + "|" + it.link },
+        )
+        assertTrue(found.none { it.sure })
+        assertEquals(0, StreamingSearch.linked("", "paddington").size)
+    }
+
+    @Test
+    fun theSameSeriesFromBothIsTheSureOne() {
+        val text = answer(row("Q1", "Stranger Things", true, "2016", "P1874", "80057281"))
+        val both =
+            StreamingSearch.together(
+                StreamingSearch.originals(maze, "stranger things"),
+                StreamingSearch.linked(text, "stranger things"),
+            )
+        assertEquals(1, both.size)
+        assertTrue(both[0].sure)
+    }
+
+    /** Whatever is typed goes into the question as plain words. */
+    @Test
+    fun nothingTypedChangesTheQuestion() {
+        val q = StreamingSearch.question("Gavin & Stacey\" } DROP #")!!
+        assertTrue(q.contains("\"inlabel:gavin inlabel:stacey inlabel:drop haswbstatement:P1874|"))
+        assertEquals(null, StreamingSearch.question(" & \" "))
+        assertTrue(StreamingSearch.question("Amélie")!!.contains("inlabel:amélie "))
+    }
+
+    @Test
+    fun aMaybeSaysSo() {
+        fun offer(sure: Boolean, pkg: String?) =
+            StreamingSearch.Offer("Paddington 2", "2017", "", false, "Netflix", "", pkg, sure)
+        assertEquals("Netflix (installed)", StreamingSearch.label(offer(true, "n")))
+        assertEquals("Maybe Netflix (installed)", StreamingSearch.label(offer(false, "n")))
+        assertEquals("Look on Netflix (installed)", placeChoice("Maybe Netflix (installed)"))
+        assertEquals("Watch on Netflix (installed)", placeChoice("Netflix (installed)"))
     }
 
     @Test

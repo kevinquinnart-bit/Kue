@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuetv
 
 import com.google.gson.JsonParser
@@ -134,10 +134,10 @@ object FilmFacts {
             VALUES (?p ?k) { (wdt:P57 "dir") (wdt:P58 "wri") (wdt:P162 "pro") (wdt:P86 "mus") (wdt:P344 "cam") (wdt:P1040 "edi")
                              (wdt:P272 "com") (wdt:P750 "dis") (wdt:P495 "cou") (wdt:P364 "lan") (wdt:P2629 "cert") (wdt:P1657 "cert")
                              (wdt:P170 "cre") (wdt:P449 "net") }
-            ?film ?p ?x . ?x rdfs:label ?v . FILTER(LANG(?v) = "en")
+            ?film ?p ?x . ${Credits.named("?x", "?v")}
             OPTIONAL { ?x wdt:P18 ?pic . FILTER(?k IN ("dir", "wri", "pro", "mus", "cam", "edi", "cre")) }
           } UNION {
-            ?film p:P161 ?st . ?st ps:P161 ?x . ?x rdfs:label ?v . FILTER(LANG(?v) = "en")
+            ?film p:P161 ?st . ?st ps:P161 ?x . ${Credits.named("?x", "?v")}
             OPTIONAL { ?st pq:P1545 ?ord } OPTIONAL { ?x wdt:P18 ?pic } BIND("cast" AS ?k)
           } UNION {
             ?film wdt:P2047 ?n . BIND(STR(?n) AS ?v) BIND("len" AS ?k)
@@ -151,7 +151,7 @@ object FilmFacts {
           } UNION {
             ?film p:P2142/psv:P2142 ?q . ?q wikibase:quantityAmount ?a ; wikibase:quantityUnit ?unit . BIND(STR(?a) AS ?v) BIND("box" AS ?k)
           } UNION {
-            ?film p:P444 ?rs . ?rs ps:P444 ?score ; pq:P447 ?by . ?by rdfs:label ?byL . FILTER(LANG(?byL) = "en")
+            ?film p:P444 ?rs . ?rs ps:P444 ?score ; pq:P447 ?by . ${Credits.named("?by", "?byL")}
             BIND(CONCAT(?byL, "|||", STR(?score)) AS ?v) BIND("rate" AS ?k)
           } UNION {
             ?film wdt:P345 ?i . BIND(STR(?i) AS ?v) BIND("imdb" AS ?k)
@@ -228,7 +228,10 @@ object FilmFacts {
                             values
                                 .map { it.v.split("|||") }
                                 .filter { it.size == 2 && it[1].isNotBlank() }
+                                // Rotten Tomatoes is known by its percentage: its average out of ten only without one.
+                                .sortedBy { it[0] == "Rotten Tomatoes" && !it[1].endsWith("%") }
                                 .distinctBy { it[0] }
+                                .sortedBy { it[0] != "Rotten Tomatoes" }
                                 .take(most)
                                 .joinToString(" · ") { it[0] + " " + it[1] }
                         "cast" ->

@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -333,7 +333,7 @@ object Credits {
                 """
                 SELECT ?item ?label ?about ?pic ?links WHERE {
                   VALUES ?item { ${ids.joinToString(" ") { "wd:$it" }} }
-                  ?item rdfs:label ?label . FILTER(LANG(?label) = "en")
+                  ${Credits.named("?item", "?label")}
                   OPTIONAL { ?item schema:description ?about . FILTER(LANG(?about) = "en") }
                   OPTIONAL { ?item wdt:P18 ?pic }
                   OPTIONAL { ?item wikibase:sitelinks ?links }
@@ -346,6 +346,15 @@ object Credits {
         // The look-up failed: those from the name search, as they came, without photos.
         return rankPeople(read ?: byStart, asked).take(most)
     }
+
+    /**
+     * The words in a question to Wikidata that put [item]'s name in [name]: the English one, else the one it keeps for
+     * every language, where it now has the names that are the same in all of them (Moana, Keanu Reeves).
+     */
+    internal fun named(item: String, name: String): String =
+        "OPTIONAL { $item rdfs:label ${name}En . FILTER(LANG(${name}En) = \"en\") } " +
+            "OPTIONAL { $item rdfs:label ${name}Any . FILTER(LANG(${name}Any) = \"mul\") } " +
+            "BIND(COALESCE(${name}En, ${name}Any) AS $name) FILTER(BOUND($name))"
 
     private fun sparql(query: String): String =
         http
@@ -500,7 +509,7 @@ object Credits {
             SELECT ?role ?film ?imdb ?title (MIN(?date) AS ?first) WHERE {
               VALUES (?prop ?role) { (wdt:P161 "acted") (wdt:P57 "directed") }
               ?film ?prop wd:$id ; wdt:P31 wd:Q11424 ; wdt:P345 ?imdb .
-              ?film rdfs:label ?title . FILTER(LANG(?title) = "en")
+              ${Credits.named("?film", "?title")}
               OPTIONAL { ?film wdt:P577 ?date }
             } GROUP BY ?role ?film ?imdb ?title ORDER BY DESC(?first) LIMIT 160
         """
@@ -521,7 +530,7 @@ object Credits {
             """
             SELECT ?film (GROUP_CONCAT(DISTINCT ?gl; separator="|") AS ?genres) WHERE {
               VALUES ?film { ${items.joinToString(" ") { "wd:$it" }} }
-              ?film wdt:P136 ?g . ?g rdfs:label ?gl . FILTER(LANG(?gl) = "en")
+              ?film wdt:P136 ?g . ${Credits.named("?g", "?gl")}
             } GROUP BY ?film
         """
                 .trimIndent()

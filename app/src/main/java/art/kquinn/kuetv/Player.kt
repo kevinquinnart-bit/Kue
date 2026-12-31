@@ -1238,7 +1238,7 @@ fun PlayerScreen(
                 )
                 when {
                     here != null -> {
-                        note = "It's on " + here.service + ". Opening it…"
+                        note = (if (here.sure) "It's on " else "It may be on ") + here.service + ". Opening it…"
                         delay(1_500)
                         StreamingSearch.open(context, here)
                         onClose()

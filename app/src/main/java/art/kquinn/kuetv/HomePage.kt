@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -919,7 +919,7 @@ private fun HomeTop(library: Library, channels: List<ChannelGroup>, hero: State<
         }
         return
     }
-    // The banner of what is trending on Netflix, Prime Video, iPlayer and the rest, in place of Amazon's. Until it has
+    // The banner of what is new on Netflix, Prime Video, iPlayer and the rest, in place of Amazon's. Until it has
     // been fetched (or with no internet): the channel last watched.
     LaunchedEffect(Unit) { Trending.load(context) }
     val slides = Trending.slides
@@ -1174,9 +1174,9 @@ private fun <T> PosterRow(
 }
 
 /**
- * The banner across the top of Home on a TV, in place of Amazon's: what is trending on each streaming service, a title
+ * The banner across the top of Home on a TV, in place of Amazon's: what is new on each streaming service, a title
  * at a time, with its picture. It moves on by itself every eight seconds; with the remote on it, ◀ ▶ go back and on,
- * and OK opens that service's app.
+ * and OK opens it in that service's app.
  */
 @Composable
 private fun TrendingBanner(slides: List<Trending.Slide>, clock: String, modifier: Modifier) {
@@ -1208,7 +1208,7 @@ private fun TrendingBanner(slides: List<Trending.Slide>, clock: String, modifier
                 }
                 true
             }
-            .press({ Trending.open(context, slide.service) }, null)
+            .press({ Trending.open(context, slide) }, null)
     ) {
         Crossfade(
             slide,
@@ -1251,7 +1251,7 @@ private fun TrendingBanner(slides: List<Trending.Slide>, clock: String, modifier
                         // Whole, never cut short: the line may run on past the words' column, over the dark edge of the
                         // picture.
                         Text(
-                            (if (s.popular) "Most popular · " else "Trending · ") + s.service,
+                            s.what + " · " + s.service,
                             color = AccentInk,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,

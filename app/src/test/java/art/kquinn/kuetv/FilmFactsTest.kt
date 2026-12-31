@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuetv
 
 import org.junit.Assert.assertEquals
@@ -68,15 +68,15 @@ class FilmFactsTest {
     }
 }
 
-/** Review scores, one from each site. */
+/** Review scores, one from each site: Rotten Tomatoes by its percentage, whichever comes first. */
 class FilmReviewsTest {
     @Test
     fun oneScoreFromEachSite() {
         val rows =
             listOf(
                 """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"type"},"v":{"value":"http://www.wikidata.org/entity/Q11424"}}""",
-                """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"rate"},"v":{"value":"Rotten Tomatoes|||85%"}}""",
                 """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"rate"},"v":{"value":"Rotten Tomatoes|||7.2/10"}}""",
+                """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"rate"},"v":{"value":"Rotten Tomatoes|||85%"}}""",
                 """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"rate"},"v":{"value":"Metacritic|||70/100"}}""",
                 """{"film":{"value":"http://www.wikidata.org/entity/Q1"},"k":{"value":"cert"},"v":{"value":"12A"}}""",
             )

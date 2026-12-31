@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package art.kquinn.kuetv
 
 import android.content.ComponentName
@@ -395,7 +395,8 @@ object Vpn {
     }
 
     /**
-     * Asks a lookup site where this device appears to be, or where it would through [proxy]. Call off the main thread.
+     * Asks country.is (free to use in any app; it says it keeps no record of who asks) where this device appears to be, or
+     * where it would through [proxy]. Call off the main thread.
      * Throws when it can't be reached.
      */
     fun where(proxy: Proxy? = null): Where {
@@ -409,7 +410,7 @@ object Vpn {
                 .build()
         val request =
             Request.Builder()
-                .url("https://ipinfo.io/json")
+                .url("https://api.country.is/?fields=city")
                 .cacheControl(CacheControl.FORCE_NETWORK)
                 .header("User-Agent", Provider.USER_AGENT)
                 .build()

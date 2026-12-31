@@ -2038,7 +2038,15 @@ internal fun MainScreen(
                                                 Note(
                                                     "No KueTV server. It talks to what you set up. The weather needs your town: only where that is goes to Norway's weather service, to about a kilometre."
                                                 )
+                                                Note(
+                                                    "What you search for, and the titles you open, are looked up on TVmaze and Wikidata, and in your add-ons."
+                                                )
+                                                Note(
+                                                    "With a VPN or your phone's internet, KueTV asks country.is which country you appear to be in. It sees your internet address, as every site does, and says it keeps no record."
+                                                )
                                                 Note("Weather: " + Norway.CREDIT)
+                                                Note("Series and what's new: " + Maze.CREDIT)
+                                                Note("Films and people: Wikidata, and photos from Wikimedia Commons")
                                                 if (!phone) Note("Towns: GeoNames (geonames.org), CC BY 4.0")
                                                 FocusRow(
                                                     "Permissions",

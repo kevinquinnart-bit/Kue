@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -162,8 +162,8 @@ object TvAppList {
                 "Paramount+",
                 listOf("paramount+", "paramount plus"),
                 emptyList(),
-                listOf("com.cbs.ott", "com.cbs.app"),
-                country = USA,
+                listOf("com.cbs.ott", "com.cbs.app", "com.cbs.ca"),
+                country = STREAMING,
             ),
             TvApp("NBC", listOf("nbc app"), listOf("nbc"), listOf("com.nbcuni.nbc"), country = USA),
             TvApp(

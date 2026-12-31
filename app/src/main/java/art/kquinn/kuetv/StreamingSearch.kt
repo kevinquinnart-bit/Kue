@@ -1,24 +1,26 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuetv
 
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.google.gson.JsonParser
+import java.io.IOException
+import java.time.LocalDate
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
-import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.FormBody
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
-import org.json.JSONObject
 
 /**
- * Search reaching into the streaming apps. Netflix and the rest don't let other apps see what they have, so JustWatch
- * is asked, as for the Trending banner: which service has each title, here, to watch on a subscription or free. OK
- * opens the service's app on the title where the app takes the link, otherwise just the app, or the app store when it
- * isn't on the TV.
+ * Search reaching into the streaming apps. Netflix and the rest don't let other apps see what they have, so two open
+ * sources are asked: TVmaze, which knows whose series is whose (Stranger Things is Netflix's own), and Wikidata, which
+ * keeps the address of a film's or series' page on each service. A page there doesn't promise that it can be watched in
+ * this country now, so that is only a "maybe", and only for apps on this TV. OK opens the service's app on the title
+ * where the app takes the link, otherwise just the app, or the app store when it isn't on the TV.
  */
 object StreamingSearch {
-    /** A title on a service. [pkg] is the service's app on this TV, or null. */
+    /** A title on a service. [pkg] is the service's app on this TV, or null. [sure]: it is the service's own series. */
     class Offer(
         val title: String,
         val year: String,
@@ -27,100 +29,176 @@ object StreamingSearch {
         val service: String,
         val link: String,
         val pkg: String?,
+        val sure: Boolean = true,
     )
 
-    /** Watched as part of a subscription, free, or free with adverts: not rented or bought. */
-    private val KINDS = setOf("FLATRATE", "FREE", "ADS")
     private const val MAX = 16
+    private const val ENDPOINT = "https://query.wikidata.org/sparql"
+    private const val AGENT = "KueTV/1.0 (https://github.com/kevinquinnart-bit/Kue)"
 
     private val http by lazy { Provider.http.newBuilder().callTimeout(15, TimeUnit.SECONDS).build() }
+
+    /** Wikidata's name for a kind of address, the service it is on, and the address ("$" for the title's part). */
+    private class Page(val kind: String, val service: String, val address: String)
+
+    // The first that a title has on a service is the one used.
+    private val pages =
+        listOf(
+            Page("P1874", "Netflix", "https://www.netflix.com/title/$"),
+            Page("P14462", "Prime Video", "https://app.primevideo.com/detail?gti=$"),
+            Page("P14440", "Prime Video", "https://www.primevideo.com/detail/$"),
+            Page("P8055", "Prime Video", "https://www.primevideo.com/detail/$"),
+            Page("P13902", "Disney+", "https://www.disneyplus.com/browse/$"),
+            Page("P7595", "Disney+", "https://www.disneyplus.com/movies/wd/$"),
+            Page("P7596", "Disney+", "https://www.disneyplus.com/series/wp/$"),
+            Page("P13147", "Paramount+", "https://www.paramountplus.com/shows/video/$/"),
+            // HBO Max's addresses there are from before it last changed them: its app is opened, no more.
+            Page("P8298", "HBO Max", ""),
+        )
+
+    /** The services whose own series TVmaze knows, by its names for them, that are shown even when not on this TV. */
+    private val services =
+        mapOf(
+            "Netflix" to "Netflix",
+            "Prime Video" to "Prime Video",
+            "Disney+" to "Disney+",
+            "Apple TV" to "Apple TV",
+            "Apple TV+" to "Apple TV",
+            "Paramount+" to "Paramount+",
+            "HBO Max" to "HBO Max",
+            "Max" to "HBO Max",
+            "discovery+" to "discovery+",
+            "Crunchyroll" to "Crunchyroll",
+            "BritBox" to "BritBox",
+            "YouTube" to "YouTube",
+        )
 
     /**
      * The titles matching [asked] on the streaming services, the ones whose app is on this TV first. Off the screen's
      * thread.
      */
     fun search(context: Context, asked: String): List<Offer> {
-        val country = Weather.country?.uppercase()?.takeIf { it.length == 2 } ?: "GB"
-        val body =
-            JSONObject()
-                .put("operationName", "GetSearchTitles")
-                .put(
-                    "variables",
-                    JSONObject()
-                        .put("first", 10)
-                        .put("searchTitlesFilter", JSONObject().put("searchQuery", asked))
-                        .put("filter", JSONObject().put("bestOnly", true))
-                        .put("country", country)
-                        .put("language", "en"),
-                )
-                .put("query", QUERY)
-                .toString()
-        val request =
-            Request.Builder()
-                .url("https://apis.justwatch.com/graphql")
-                .post(body.toRequestBody("application/json".toMediaType()))
-                .header("User-Agent", Provider.USER_AGENT)
-                .build()
-        val text =
-            http.newCall(request).execute().use { r ->
-                if (!r.isSuccessful) throw IllegalStateException("answered " + r.code)
-                r.body.string()
-            }
+        val own = CompletableFuture.supplyAsync {
+            runCatching { originals(Maze.search(asked), asked) }
+                .onFailure { Report.note("Search", "TVmaze: " + it.message) }
+                .getOrDefault(emptyList())
+        }
+        val linked =
+            runCatching { linked(wikidata(asked), asked) }
+                .onFailure { Report.note("Search", "Wikidata: " + it.message) }
+                .getOrDefault(emptyList())
         val apps = appsHere(context)
         val found =
-            parse(text).map { o ->
+            together(own.get(), linked).map { o ->
+                val pkg = apps.firstOrNull { (_, name) -> sameService(name, o.service) }?.first
+                Offer(o.title, o.year, o.poster, o.show, o.service, o.link, pkg, o.sure)
+            }
+        Report.note("Search", "streaming apps: " + found.size + " for \"" + asked + "\"")
+        return found
+            .filter { it.sure || it.pkg != null }
+            .sortedWith(compareBy({ it.pkg == null }, { titleKey(it.title) != titleKey(asked) }, { !it.sure }))
+            .take(MAX)
+    }
+
+    /** Both sources' titles, each once on each service: the service's own series from TVmaze first. */
+    internal fun together(own: List<Offer>, linked: List<Offer>): List<Offer> =
+        (own + linked).distinctBy {
+            titleKey(it.title) + "|" + (if (it.show) "series" else it.year) + "|" + it.service
+        }
+
+    /** From TVmaze's answer: the series that are a streaming service's own. */
+    internal fun originals(text: String, asked: String): List<Offer> =
+        with(Maze) {
+            array(text).mapNotNull { e ->
+                val s = e.takeIf { it.isJsonObject }?.asJsonObject?.part("show") ?: return@mapNotNull null
+                val title = s.words("name")
+                val service = services[s.part("webChannel")?.words("name").orEmpty()] ?: return@mapNotNull null
+                // Not one that is only announced: it can't be watched anywhere yet.
+                val began = s.words("premiered").ifEmpty { return@mapNotNull null }
+                if (began > LocalDate.now().toString() || !fits(title, asked)) return@mapNotNull null
                 Offer(
-                    o.title,
-                    o.year,
-                    o.poster,
-                    o.show,
-                    o.service,
-                    o.link,
-                    apps.firstOrNull { (_, name) -> sameService(name, o.service) }?.first,
+                    title,
+                    began.take(4),
+                    s.part("image")?.words("medium").orEmpty(),
+                    true,
+                    service,
+                    s.words("officialSite").takeIf { it.startsWith("https://") }.orEmpty(),
+                    null,
                 )
             }
-        Report.note("Search", "streaming apps: " + found.size + " for \"" + asked + "\" (" + country + ")")
-        return found.sortedBy { if (it.pkg != null) 0 else 1 }.take(MAX)
-    }
-
-    /** The offers in JustWatch's answer, one for each title on each service. */
-    internal fun parse(text: String): List<Offer> {
-        val edges =
-            JSONObject(text).optJSONObject("data")?.optJSONObject("popularTitles")?.optJSONArray("edges")
-                ?: return emptyList()
-        val out = ArrayList<Offer>()
-        val seen = HashSet<String>()
-        for (i in 0 until edges.length()) {
-            val node = edges.optJSONObject(i)?.optJSONObject("node") ?: continue
-            val c = node.optJSONObject("content") ?: continue
-            val title = c.optString("title").takeUnless { it.isBlank() || it == "null" } ?: continue
-            val year = c.optInt("originalReleaseYear", 0).takeIf { it > 0 }?.toString().orEmpty()
-            val poster = Trending.image(c.optString("posterUrl"), "s332")
-            val offers = node.optJSONArray("offers") ?: JSONArray()
-            for (j in 0 until offers.length()) {
-                val o = offers.optJSONObject(j) ?: continue
-                if (o.optString("monetizationType") !in KINDS) continue
-                val service =
-                    o.optJSONObject("package")?.optString("clearName").orEmpty().takeUnless {
-                        it.isBlank() || it == "null"
-                    } ?: continue
-                // One row for each title on each service, whatever the quality or the plan.
-                if (!seen.add(title + "|" + year + "|" + service)) continue
-                out +=
-                    Offer(
-                        title,
-                        year,
-                        poster,
-                        node.optString("objectType") == "SHOW",
-                        service,
-                        o.optString("standardWebURL").takeUnless { it == "null" }.orEmpty(),
-                        null,
-                    )
-            }
         }
-        return out
+
+    /** Whether each word [asked] for starts a word of [title]: TVmaze also answers with names that only look alike. */
+    internal fun fits(title: String, asked: String): Boolean {
+        val has = norm(title).split(' ')
+        return norm(asked).split(' ').all { w -> has.any { it.startsWith(w) } }
     }
 
+    /** Wikidata's answer about the titles with [asked] in their name that have a page on a service. Blocks. */
+    private fun wikidata(asked: String): String {
+        val question = question(asked) ?: return ""
+        val r =
+            Request.Builder()
+                .url(ENDPOINT)
+                .post(FormBody.Builder().add("query", question).build())
+                .header("Accept", "application/sparql-results+json")
+                .header("User-Agent", AGENT)
+                .build()
+        return http.newCall(r).execute().use { a ->
+            if (!a.isSuccessful) throw IOException("answered " + a.code) else a.body.string()
+        }
+    }
+
+    /** The question for Wikidata: letters and numbers only, so nothing typed can change it. Null for no words. */
+    internal fun question(asked: String): String? {
+        val words = asked.lowercase().split(notLetters).filter { it.isNotEmpty() }.take(6)
+        if (words.isEmpty()) return null
+        val named = words.joinToString(" ") { "inlabel:$it" }
+        val has = "haswbstatement:" + pages.joinToString("|") { it.kind }
+        val kinds = pages.joinToString(" ") { "(wdt:" + it.kind + " \"" + it.kind + "\")" }
+        return """
+            SELECT ?i ?t ?show ?y ?k ?v WHERE {
+              SERVICE wikibase:mwapi { bd:serviceParam wikibase:api "Search" ; wikibase:endpoint "www.wikidata.org" ;
+                mwapi:srsearch "$named $has" ; mwapi:srlimit "20" ; mwapi:srqiprofile "popular_inclinks" .
+                ?i wikibase:apiOutputItem mwapi:title . }
+              VALUES (?p ?k) { $kinds }
+              ?i ?p ?v . ${Credits.named("?i", "?t")}
+              BIND(EXISTS { ?i wdt:P31/wdt:P279* wd:Q15416 } && NOT EXISTS { ?i wdt:P31/wdt:P279* wd:Q11424 } AS ?show)
+              ?i wdt:P577|wdt:P580 ?d . BIND(YEAR(?d) AS ?y)
+            } LIMIT 600
+        """
+            .trimIndent()
+    }
+
+    /** From Wikidata's answer: each title once on each service it has a page on. */
+    internal fun linked(text: String, asked: String): List<Offer> {
+        if (text.isBlank()) return emptyList()
+        class Title(val name: String, val show: Boolean, var year: Int, val on: MutableMap<String, String>)
+        val titles = LinkedHashMap<String, Title>()
+        val rows = JsonParser.parseString(text).asJsonObject.getAsJsonObject("results").getAsJsonArray("bindings")
+        for (row in rows) {
+            val value: (String) -> String = { k -> row.asJsonObject.getAsJsonObject(k)?.get("value")?.asString.orEmpty() }
+            val name = value("t")
+            // One season of a series, sold by itself, is not a title of its own.
+            if (oneSeason.containsMatchIn(name) || !fits(name, asked)) continue
+            val year = value("y").toIntOrNull() ?: continue
+            val t = titles.getOrPut(value("i")) { Title(name, value("show") == "true", year, LinkedHashMap()) }
+            if (year < t.year) t.year = year
+            t.on.putIfAbsent(value("k"), value("v"))
+        }
+        return titles.values.flatMap { t ->
+            pages
+                .filter { it.kind in t.on }
+                .distinctBy { it.service }
+                .map { p ->
+                    val link = p.address.replace("$", t.on.getValue(p.kind))
+                    Offer(t.name, t.year.toString(), "", t.show, p.service, link, null, sure = false)
+                }
+        }
+    }
+
+    private val notLetters = Regex("[^\\p{L}\\p{N}]+")
+    private val oneSeason = Regex(", (season|series) \\d+$", RegexOption.IGNORE_CASE)
     private val notInWords = Regex("[^a-z0-9 ]")
     private val spaces = Regex("\\s+")
     private val country = Regex("^(\\[[^]]*]|\\|[^|]*\\||[A-Z]{2,4}\\s*[-:|]\\s)\\s*")
@@ -173,6 +251,12 @@ object StreamingSearch {
         return out.toList()
     }
 
+    /** How Search names it: "Netflix (installed)", or "Maybe Netflix (installed)" when it only has a page there. */
+    internal fun label(offer: Offer): String =
+        (if (offer.sure) "" else "Maybe ") +
+            serviceBase(offer.service) +
+            if (offer.pkg != null) " (installed)" else " (not installed)"
+
     /**
      * Opens the title in its service's app; just the app when it won't take the link; the app store when it isn't here.
      */
@@ -203,12 +287,4 @@ object StreamingSearch {
         )
         if (!onTitle && !TvAppsOnDevice.open(context, pkg)) kueToast(context, offer.service + " wouldn't open.")
     }
-
-    // As JustWatch's own website asks (field names as in simple-justwatch-python-api, September 2026).
-    private const val QUERY =
-        "query GetSearchTitles(\$searchTitlesFilter: TitleFilter!, \$country: Country!, \$language: Language!, \$first: Int!, " +
-            "\$filter: OfferFilter!) { popularTitles(country: \$country, filter: \$searchTitlesFilter, first: \$first, sortBy: POPULAR, sortRandomSeed: 0) " +
-            "{ edges { node { objectType content(country: \$country, language: \$language) { title originalReleaseYear posterUrl } " +
-            "... on MovieOrShowOrSeason { offers(country: \$country, platform: WEB, filter: \$filter) { monetizationType standardWebURL " +
-            "package { clearName } } } } } } }"
 }

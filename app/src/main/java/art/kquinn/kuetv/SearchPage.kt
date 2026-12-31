@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuetv
 
 import androidx.compose.foundation.background
@@ -171,15 +171,12 @@ internal fun Pane.SearchPane(
                         .getOrDefault(emptyList<CatItem>() to emptyList())
                 }
         }
-    // The streaming apps too: which of them has it, from JustWatch. Null while asked.
+    // The streaming apps too: which of them has it, or may have it.
     val appContext = LocalContext.current.applicationContext
     val streaming by
-        produceState<List<StreamingSearch.Offer>?>(null, asked) {
-            value = null
-            if (asked.length < 3) {
-                value = emptyList()
-                return@produceState
-            }
+        produceState(emptyList<StreamingSearch.Offer>(), asked) {
+            value = emptyList()
+            if (asked.length < 3) return@produceState
             delay(700)
             value =
                 withContext(Dispatchers.IO) {
@@ -188,13 +185,13 @@ internal fun Pane.SearchPane(
         }
     // In the free players, whichever country's, so there is no waiting for it to be on TV.
     val players by
-        produceState(emptyList<LocalPlayers.Place>(), asked, streaming, Weather.country) {
+        produceState(emptyList<LocalPlayers.Place>(), asked, Weather.country) {
             value = emptyList()
-            val offers = streaming ?: return@produceState
             if (asked.trim().length < 3) return@produceState
+            delay(700)
             value =
                 withContext(Dispatchers.IO) {
-                    runCatching { LocalPlayers.find(appContext, asked.trim(), offers) }.getOrDefault(emptyList())
+                    runCatching { LocalPlayers.find(appContext, asked.trim()) }.getOrDefault(emptyList())
                 }
         }
     // The same title from two catalogues shows once (twice, it would crash the list).
@@ -643,7 +640,7 @@ internal fun Pane.SearchPane(
                                             onOpenShow(catShow(show))
                                         }
                         }
-                        streaming.orEmpty().forEach { o ->
+                        streaming.forEach { o ->
                             val h =
                                 hit(
                                     if (o.show) showHits else filmHits,
@@ -653,12 +650,8 @@ internal fun Pane.SearchPane(
                                 )
                             val service = StreamingSearch.serviceBase(o.service)
                             // Each app says whether it is on this device.
-                            if (h.places.none { it.first.startsWith(service) })
-                                h.places +=
-                                    (service + if (o.pkg != null) " (installed)" else " (not installed)") to
-                                        {
-                                            StreamingSearch.open(context, o)
-                                        }
+                            if (h.places.none { it.first.removePrefix("Maybe ").startsWith(service) })
+                                h.places += StreamingSearch.label(o) to { StreamingSearch.open(context, o) }
                         }
                         // A series the catalogues also list as a film, with no year or picture of its own as one, is
                         // the series: its film row goes, so it shows once.

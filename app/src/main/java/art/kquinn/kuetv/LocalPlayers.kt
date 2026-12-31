@@ -1,11 +1,8 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuetv
 
 import android.content.Context
 import com.google.gson.JsonParser
-import java.net.URLEncoder
-import java.util.concurrent.TimeUnit
-import okhttp3.Request
 
 /**
  * A searched-for programme in its broadcaster's free player, whichever country's: nothing is left out for where this
@@ -13,8 +10,7 @@ import okhttp3.Request
  */
 object LocalPlayers {
     /**
-     * [sure]: the player itself, or JustWatch, says it is there; otherwise the programme is that broadcaster's, to look
-     * for there.
+     * [sure]: the player itself says it is there; otherwise the programme is that broadcaster's, to look for there.
      */
     class Place(
         val app: TvAppList.TvApp,
@@ -22,7 +18,6 @@ object LocalPlayers {
         val sure: Boolean,
         val installed: Boolean,
         val link: Pair<String, String>?,
-        val offer: StreamingSearch.Offer?,
         val note: String = "",
         val poster: String = "",
         val about: About = About(),
@@ -31,11 +26,9 @@ object LocalPlayers {
     /** A show of the searched-for name: who shows it, its poster and what it is about. */
     internal class Found(val title: String, val network: String, val poster: String, val about: About)
 
-    private val http by lazy { Provider.http.newBuilder().callTimeout(15, TimeUnit.SECONDS).build() }
-
     /** Said beside a player of another country than this device's: "plays in Ireland". Nothing for its own. */
     internal fun note(app: TvAppList.TvApp, here: String?): String =
-        if (app.country == here) ""
+        if (app.country == here || app.country == TvAppList.STREAMING) ""
         else
             "plays in " +
                 (if (
@@ -54,33 +47,13 @@ object LocalPlayers {
         else if (show.island) "plays on the island of Ireland"
         else if (show.republic) "plays in the Republic only" else "plays in Ireland"
 
-    /** Off the screen's thread. [offers]: what JustWatch already found for the same words. */
-    fun find(context: Context, asked: String, offers: List<StreamingSearch.Offer>): List<Place> {
+    /** Off the screen's thread. */
+    fun find(context: Context, asked: String): List<Place> {
         val here = TvAppList.countryOf(Weather.country?.uppercase() ?: "GB")
         val onDevice = TvAppsOnDevice.find(context)
         fun installed(app: TvAppList.TvApp) = onDevice.getOrNull(TvAppList.all.indexOf(app)) != null
         val out = LinkedHashMap<String, Place>()
-        val shows = runCatching {
-            val url = "https://api.tvmaze.com/search/shows?q=" + URLEncoder.encode(asked, "UTF-8")
-            http.newCall(Request.Builder().url(url).build()).execute().use {
-                if (it.isSuccessful) broadcasters(it.body.string(), asked) else emptyList()
-            }
-        }
-            .getOrDefault(emptyList())
-        for ((app, o) in listed(offers, asked)) out.getOrPut(app.title) {
-            val s = shows.firstOrNull { playerOf(it.network) == app }
-            Place(
-                app,
-                o.title,
-                true,
-                installed(app),
-                null,
-                o,
-                "",
-                s?.poster.orEmpty().ifBlank { o.poster },
-                s?.about ?: About(year = o.year),
-            )
-        }
+        val shows = runCatching { broadcasters(Maze.search(asked), asked) }.getOrDefault(emptyList())
         for (s in shows) {
             val app = playerOf(s.network) ?: continue
             if (app.title in out) continue
@@ -99,7 +72,6 @@ object LocalPlayers {
                         show != null,
                         installed(app),
                         show?.let { RteCatchUp.link(it) to "com.twentyfouri.tvbridge.rte" },
-                        null,
                         show?.let { note(it) } ?: note(app, here),
                         s.poster.ifBlank { show?.image.orEmpty() },
                         s.about.copy(backdrop = show?.image.orEmpty()),
@@ -115,7 +87,6 @@ object LocalPlayers {
                     link != null && app.title == "ITVX",
                     installed(app),
                     link,
-                    null,
                     note(app, here),
                     s.poster,
                     s.about,
@@ -123,19 +94,6 @@ object LocalPlayers {
         }
         return out.values.sortedBy { if (it.installed) 0 else 1 }
     }
-
-    /** JustWatch's offers of exactly [asked] on a broadcaster's own player. */
-    internal fun listed(
-        offers: List<StreamingSearch.Offer>,
-        asked: String,
-    ): List<Pair<TvAppList.TvApp, StreamingSearch.Offer>> =
-        offers
-            .filter { CatchUpApps.plain(it.title) == CatchUpApps.plain(asked) }
-            .mapNotNull { o ->
-                playerOf(StreamingSearch.serviceBase(o.service))
-                    ?.takeIf { it.country != TvAppList.STREAMING }
-                    ?.let { it to o }
-            }
 
     /** The player a channel, or a service by its own name, plays in. */
     internal fun playerOf(name: String): TvAppList.TvApp? =
@@ -216,10 +174,6 @@ object LocalPlayers {
             "Search",
             place.title + ": opening " + place.app.title + if (place.installed) "" else " (not installed)",
         )
-        if (place.offer != null) {
-            StreamingSearch.open(context, place.offer)
-            return
-        }
         HomeGuard.pause()
         if (place.installed && place.link != null && CatchUpApps.open(context, place.link)) return
         if (place.installed) kueToast(context, "Find \"" + place.title + "\" there.")

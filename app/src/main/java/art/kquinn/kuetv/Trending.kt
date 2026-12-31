@@ -13,52 +13,83 @@ import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import java.io.File
 import java.io.IOException
 import java.net.URLEncoder
 import java.text.Normalizer
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.util.Optional
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * What is trending on the big streaming services and the UK's own TV apps, for the banner across the top of Home: a few
- * titles from each, with a wide picture and a line about it. JustWatch's own figures, for the UK. Kept on the device
- * for six hours, so the banner shows straight away when KueTV opens.
+ * What is new on the big streaming services and the UK's own TV apps, for the banner across the top of Home: from each,
+ * the best known of the series that have had new episodes in the last ten days, with a wide picture and a line about it. From
+ * TVmaze ([Maze]). Kept on the device for twelve hours, so the banner shows straight away when KueTV opens.
  */
 object Trending {
-    /** A service: JustWatch's short name for it, its name, and how its app on the TV is recognised. */
-    class Service(val code: String, val name: String, val names: List<String>, val packages: List<String> = emptyList())
+    /**
+     * A service: its name, TVmaze's names for it and the channels whose programmes are in it, and how its app on the TV
+     * is recognised.
+     */
+    class Service(
+        val name: String,
+        val channels: List<String>,
+        val names: List<String>,
+        val packages: List<String> = emptyList(),
+    )
 
     val services =
         listOf(
-            Service("nfx", "Netflix", listOf("netflix"), listOf("netflix")),
-            Service("amp", "Prime Video", listOf("prime video"), listOf("com.amazon.avod", "primevideo")),
-            Service("dnp", "Disney+", listOf("disney"), listOf("disney")),
-            Service("bbc", "BBC iPlayer", listOf("iplayer"), listOf("iplayer")),
-            Service("itv", "ITVX", listOf("itvx", "itv hub"), listOf("com.itv.", "air.itv")),
-            Service("al4", "Channel 4", listOf("channel 4", "all 4"), listOf("channel4")),
-            Service("myf", "5", listOf("my5", "channel 5"), listOf("channel5", "my5", "demand5")),
-            Service("ptv", "Pluto TV", listOf("pluto"), listOf("pluto")),
+            Service("Netflix", listOf("Netflix"), listOf("netflix"), listOf("netflix")),
+            Service("Prime Video", listOf("Prime Video"), listOf("prime video"), listOf("com.amazon.avod", "primevideo")),
+            Service(
+                "BBC iPlayer",
+                listOf("BBC iPlayer", "BBC One", "BBC Two", "BBC Three", "BBC Four"),
+                listOf("iplayer"),
+                listOf("iplayer"),
+            ),
+            Service("Disney+", listOf("Disney+"), listOf("disney"), listOf("disney")),
+            Service(
+                "ITVX",
+                listOf("ITVX", "ITV1", "ITV2", "ITV3", "ITV4", "ITVBe"),
+                listOf("itvx", "itv hub"),
+                listOf("com.itv.", "air.itv"),
+            ),
+            Service("Apple TV", listOf("Apple TV", "Apple TV+"), listOf("apple tv"), listOf("com.apple.atve")),
+            Service(
+                "Channel 4",
+                listOf("Channel 4", "E4", "More4", "Film4"),
+                listOf("channel 4", "all 4"),
+                listOf("channel4"),
+            ),
+            Service("Paramount+", listOf("Paramount+"), listOf("paramount"), listOf("com.cbs.")),
+            Service(
+                "5",
+                listOf("5", "5STAR", "5USA", "5ACTION", "5SELECT"),
+                listOf("my5", "channel 5"),
+                listOf("channel5", "my5", "demand5"),
+            ),
+            Service("HBO Max", listOf("HBO Max", "Max"), listOf("hbo max"), listOf("com.wbd.", "com.hbo.")),
         )
 
-    /** One slide: a title trending on a service, or ([popular]) one of its most popular shows. */
+    /** One slide: a series with something new ([what]: "New series", "New season", "New episodes") on a service. */
     data class Slide(
         val service: String,
         val title: String,
+        val what: String,
         val about: String,
         val picture: String,
         val poster: String,
-        val show: Boolean,
-        val popular: Boolean = false,
+        val link: String = "",
     )
 
     /** The slides, a service at a time in turn; empty until they have been fetched. */
@@ -70,201 +101,209 @@ object Trending {
         slides = list
     }
 
-    private const val KEEP_MS = 6 * 60 * 60_000L
-    private const val PER_SERVICE = 3
-    /** Most popular shows put in among the trending ones, from each service. */
-    private const val POPULAR_PER_SERVICE = 2
-    private const val IMAGES = "https://images.justwatch.com"
+    private const val KEEP_MS = 12 * 60 * 60_000L
+    private const val DAYS = 10
+    private const val PER_SERVICE = 4
 
-    private val http by lazy { Provider.http.newBuilder().callTimeout(20, TimeUnit.SECONDS).build() }
+    private fun file(context: Context) = File(context.filesDir, "newontv.json")
 
-    // trending2: the kept list from before the most popular shows were mixed in is not used again.
-    private fun file(context: Context) = File(context.filesDir, "trending2.json")
-
-    /** The kept slides at once, then fresh ones from the internet if the kept ones are more than six hours old. */
+    /** The kept slides at once, then fresh ones from the internet if the kept ones are more than half a day old. */
     suspend fun load(context: Context) {
         val f = file(context)
         val kept = withContext(Dispatchers.IO) { runCatching { parseKept(f.readText()) }.getOrNull() }
-        if (kept != null && kept.second.isNotEmpty()) slides = kept.second
-        if (kept != null && System.currentTimeMillis() - kept.first < KEEP_MS && kept.second.isNotEmpty()) return
-        val fresh = withContext(Dispatchers.IO) { fetchAll() }
+        if (kept != null && kept.slides.isNotEmpty()) slides = kept.slides
+        if (kept != null && System.currentTimeMillis() - kept.at < KEEP_MS && kept.slides.isNotEmpty()) return
+        val pictures = HashMap(kept?.pictures.orEmpty())
+        val found =
+            withContext(Dispatchers.IO) {
+                // The list the banner was made from before is not used again.
+                File(context.filesDir, "trending2.json").delete()
+                runCatching { lately(LocalDate.now()) }
+                    .onFailure { Report.note("New on TV", "couldn't ask TVmaze: " + it.message) }
+                    .getOrDefault(emptyMap())
+            }
+        if (found.isEmpty()) return
+        // A picture for each, a service at a time in turn, so the first ones are there soon the first time.
+        val each = services.associate { it.name to ArrayList<Slide>() }
+        val waiting = services.associate { it.name to ArrayDeque(found[it.name].orEmpty()) }
+        repeat(PER_SERVICE) {
+            for (s in services) {
+                val next =
+                    withContext(Dispatchers.IO) { runCatching { pictured(waiting.getValue(s.name), pictures) } }
+                        .getOrNull() ?: continue
+                each.getValue(s.name) += next
+            }
+            if (kept == null || kept.slides.isEmpty()) slides = inTurn(services.map { each.getValue(it.name) })
+        }
+        val fresh = inTurn(services.map { each.getValue(it.name) })
         if (fresh.isEmpty()) return
         slides = fresh
-        withContext(Dispatchers.IO) { runCatching { f.writeText(keep(System.currentTimeMillis(), fresh)) } }
-    }
-
-    /** Each service's top shows and films, interleaved: Netflix, Prime Video, Disney+, … then round again. */
-    private fun fetchAll(): List<Slide> {
-        val each = services.map { s ->
-            val shows = runCatching {
-                fetch(s, "SHOW")
-            }
-                .onFailure { Report.note("Trending", s.name + ": " + it.message) }
-                .getOrDefault(emptyList())
-            val films = runCatching {
-                fetch(s, "MOVIE")
-            }
-                .onFailure { Report.note("Trending", s.name + ": " + it.message) }
-                .getOrDefault(emptyList())
-            // Shows and films in turn, the most trending first.
-            val trending =
-                (0 until maxOf(shows.size, films.size))
-                    .flatMap { i -> listOfNotNull(shows.getOrNull(i), films.getOrNull(i)) }
-                    .take(PER_SERVICE)
-            // The service's most popular shows, not already trending, put in between them.
-            val popular = runCatching {
-                fetch(s, "SHOW", "POPULAR")
-            }
-                .onFailure { Report.note("Trending", s.name + " popular: " + it.message) }
-                .getOrDefault(emptyList())
-                .filter { p -> trending.none { it.title.equals(p.title, ignoreCase = true) } }
-                .take(POPULAR_PER_SERVICE)
-                .map { it.copy(popular = true) }
-            mix(trending, popular)
+        Report.note("New on TV", services.joinToString { it.name + " " + each.getValue(it.name).size })
+        val known = found.values.flatten().map { it.id }.toSet()
+        withContext(Dispatchers.IO) {
+            runCatching { f.writeText(keep(Kept(System.currentTimeMillis(), fresh, pictures.filterKeys { it in known }))) }
         }
-        val most = each.maxOfOrNull { it.size } ?: 0
-        return (0 until most).flatMap { i -> each.mapNotNull { it.getOrNull(i) } }
     }
 
-    /** Trending and most popular in turn: trending first, so the newest talk of the town leads. */
-    internal fun mix(trending: List<Slide>, popular: List<Slide>): List<Slide> =
-        (0 until maxOf(trending.size, popular.size)).flatMap { i ->
-            listOfNotNull(trending.getOrNull(i), popular.getOrNull(i))
+    /** The next of [waiting] that has a wide picture, as a slide; the banner is built round the picture. */
+    private fun pictured(waiting: ArrayDeque<New>, pictures: MutableMap<Int, String>): Slide? {
+        while (true) {
+            val n = waiting.removeFirstOrNull() ?: return null
+            val picture = pictures.getOrPut(n.id) { Maze.widePicture(n.id) }
+            if (picture.isNotBlank()) return Slide(n.service, n.title, n.what, n.about, picture, n.poster, n.link)
         }
+    }
 
-    private fun fetch(service: Service, type: String, sortBy: String = "TRENDING"): List<Slide> {
-        val body =
-            JSONObject()
-                .put("operationName", "GetPopularTitles")
-                .put(
-                    "variables",
-                    JSONObject()
-                        .put("popularTitlesSortBy", sortBy)
-                        .put("first", PER_SERVICE + 2)
-                        .put("sortRandomSeed", 0)
-                        .put("platform", "WEB")
-                        // The filter as JustWatch's own website sends it: every part present, most of them empty.
-                        .put(
-                            "popularTitlesFilter",
-                            JSONObject()
-                                .put("ageCertifications", JSONArray())
-                                .put("excludeGenres", JSONArray())
-                                .put("excludeProductionCountries", JSONArray())
-                                .put("genres", JSONArray())
-                                .put("objectTypes", JSONArray().put(type))
-                                .put("productionCountries", JSONArray())
-                                .put("packages", JSONArray().put(service.code))
-                                .put("excludeIrrelevantTitles", false)
-                                .put("presentationTypes", JSONArray())
-                                .put("monetizationTypes", JSONArray()),
-                        )
-                        .put("language", "en")
-                        .put("country", "GB"),
-                )
-                .put("query", QUERY)
-                .toString()
-        val request =
-            Request.Builder()
-                .url("https://apis.justwatch.com/graphql")
-                .post(body.toRequestBody("application/json".toMediaType()))
-                .header("User-Agent", Provider.USER_AGENT)
-                .build()
-        val text =
-            http.newCall(request).execute().use { r ->
-                if (!r.isSuccessful) throw IllegalStateException("answered " + r.code)
-                r.body.string()
+    /** The first of each service, then the second of each, and so on. */
+    internal fun inTurn(each: List<List<Slide>>): List<Slide> =
+        (0 until (each.maxOfOrNull { it.size } ?: 0)).flatMap { i -> each.mapNotNull { it.getOrNull(i) } }
+
+    /** A series with new episodes on a service; the higher its [score], the sooner it is shown. */
+    internal class New(
+        val id: Int,
+        val service: String,
+        val title: String,
+        val what: String,
+        val about: String,
+        val poster: String,
+        val link: String,
+        val score: Int,
+    )
+
+    private fun lately(today: LocalDate): Map<String, List<New>> =
+        pick((0 until DAYS).flatMap { Maze.shownOn(today.minusDays(it.toLong()).toString()) }, today)
+
+    /**
+     * From TVmaze's lists of what was first shown each day: each service's series, the best known first (TVmaze's own
+     * weight for each, 0 to 100). A new series or season goes up, one shown days ago or not in English down a little,
+     * and sport further; the news is left out.
+     */
+    internal fun pick(days: List<String>, today: LocalDate): Map<String, List<New>> {
+        class Seen(val show: JsonObject, val service: String) {
+            val parts = HashSet<Pair<Int, Int>>()
+            var last = ""
+        }
+        val seen = LinkedHashMap<Int, Seen>()
+        with(Maze) {
+            for (e in days.flatMap { array(it) }) {
+                val o = e.takeIf { it.isJsonObject }?.asJsonObject ?: continue
+                val show = o.part("show") ?: o.part("_embedded")?.part("show") ?: continue
+                val id = show.words("id").toIntOrNull() ?: continue
+                if (show.words("type") == "News") continue
+                val channel = (show.part("webChannel") ?: show.part("network"))?.words("name").orEmpty()
+                val service = services.firstOrNull { channel in it.channels }?.name ?: continue
+                val s = seen.getOrPut(id) { Seen(show, service) }
+                s.parts += (o.words("season").toIntOrNull() ?: 0) to (o.words("number").toIntOrNull() ?: 0)
+                s.last = maxOf(s.last, o.words("airdate"))
             }
-        return parse(service.name, text)
-    }
-
-    /** The slides in JustWatch's answer: only titles with a wide picture, since the banner is built round it. */
-    internal fun parse(serviceName: String, text: String): List<Slide> {
-        val edges =
-            JSONObject(text).optJSONObject("data")?.optJSONObject("popularTitles")?.optJSONArray("edges")
-                ?: return emptyList()
-        val out = ArrayList<Slide>()
-        for (i in 0 until edges.length()) {
-            val node = edges.optJSONObject(i)?.optJSONObject("node") ?: continue
-            val c = node.optJSONObject("content") ?: continue
-            val backdrop = c.optJSONArray("backdrops")?.optJSONObject(0)?.optString("backdropUrl").orEmpty()
-            if (backdrop.isBlank()) continue
-            out +=
-                Slide(
-                    serviceName,
-                    c.optString("title"),
-                    c.optString("shortDescription").takeUnless { it == "null" }.orEmpty(),
-                    image(backdrop, "s1440"),
-                    image(c.optString("posterUrl"), "s332"),
-                    node.optString("objectType") == "SHOW",
-                )
+            return seen
+                .map { (id, s) ->
+                    val what = whatIsNew(s.parts)
+                    val old = runCatching { ChronoUnit.DAYS.between(LocalDate.parse(s.last), today).toInt() }
+                    val score =
+                        (s.show.words("weight").toIntOrNull() ?: 0) +
+                            (when (what) {
+                                "New series" -> 8
+                                "New season" -> 5
+                                else -> 0
+                            }) - (if (s.show.words("language") == "English") 0 else 10) -
+                            (if (s.show.words("type") == "Sports") 25 else 0) - old.getOrDefault(DAYS)
+                    New(
+                        id,
+                        s.service,
+                        s.show.words("name"),
+                        what,
+                        LocalPlayers.plainWords(s.show.words("summary")),
+                        s.show.part("image")?.words("original").orEmpty(),
+                        s.show.words("officialSite").takeIf { it.startsWith("https://") }.orEmpty(),
+                        score,
+                    )
+                }
+                .sortedByDescending { it.score }
+                .groupBy { it.service }
         }
-        return out
     }
 
-    /** JustWatch gives "/backdrop/123/{profile}/name.{format}": a picture of the given size, as a JPEG. */
-    internal fun image(path: String, size: String): String =
-        if (path.isBlank() || path == "null") ""
-        else IMAGES + path.replace("{profile}", size).replace("{format}", "jpg")
+    /**
+     * What is new about a series, from the (season, number) of what was shown. Some programmes count their seasons by
+     * the year, and start another each January: that is not a new season to anyone.
+     */
+    internal fun whatIsNew(parts: Set<Pair<Int, Int>>): String =
+        when {
+            (1 to 1) in parts -> "New series"
+            parts.any { (season, number) -> number == 1 && season in 2..999 } -> "New season"
+            parts.size == 1 -> "New episode"
+            else -> "New episodes"
+        }
 
-    private fun keep(at: Long, list: List<Slide>): String =
+    internal class Kept(val at: Long, val slides: List<Slide>, val pictures: Map<Int, String>)
+
+    internal fun keep(k: Kept): String =
         JSONObject()
-            .put("at", at)
+            .put("at", k.at)
+            .put("pictures", JSONObject().apply { k.pictures.forEach { (id, url) -> put(id.toString(), url) } })
             .put(
                 "slides",
                 JSONArray().apply {
-                    list.forEach { s ->
+                    k.slides.forEach { s ->
                         put(
                             JSONObject()
                                 .put("service", s.service)
                                 .put("title", s.title)
+                                .put("what", s.what)
                                 .put("about", s.about)
                                 .put("picture", s.picture)
                                 .put("poster", s.poster)
-                                .put("show", s.show)
-                                .put("popular", s.popular)
+                                .put("link", s.link)
                         )
                     }
                 },
             )
             .toString()
 
-    private fun parseKept(text: String): Pair<Long, List<Slide>> {
+    internal fun parseKept(text: String): Kept {
         val o = JSONObject(text)
         val a = o.getJSONArray("slides")
-        return o.getLong("at") to
+        val p = o.getJSONObject("pictures")
+        return Kept(
+            o.getLong("at"),
             (0 until a.length()).map { i ->
                 val s = a.getJSONObject(i)
                 Slide(
                     s.getString("service"),
                     s.getString("title"),
+                    s.getString("what"),
                     s.optString("about"),
                     s.getString("picture"),
                     s.optString("poster"),
-                    s.optBoolean("show"),
-                    s.optBoolean("popular"),
+                    s.optString("link"),
                 )
-            }
+            },
+            p.keys().asSequence().associate { it.toInt() to p.getString(it) },
+        )
     }
 
-    /** Opens the service's app on this TV; if it isn't on the TV, the app store on a search for it. */
-    fun open(context: Context, serviceName: String) {
-        val service = services.firstOrNull { it.name == serviceName } ?: return
+    /**
+     * Opens the series in the service's app on this TV, or just the app where it won't take the link; if it isn't on
+     * the TV, the app store on a search for it.
+     */
+    fun open(context: Context, slide: Slide) {
+        val service = services.firstOrNull { it.name == slide.service } ?: return
         val pkg =
             DeviceApps.list(context)
                 .firstOrNull { a ->
                     val n = a.name.lowercase()
-                    service.names.any { n.contains(it) } ||
+                    n == service.name.lowercase() ||
+                        service.names.any { n.contains(it) } ||
                         service.packages.any { a.packageName.lowercase().contains(it) }
                 }
                 ?.packageName
+        if (pkg != null && slide.link.isNotBlank() && CatchUpApps.open(context, slide.link to pkg)) {
+            Report.note("New on TV", slide.service + ": opened on " + slide.title)
+            return
+        }
         if (pkg == null || !TvAppsOnDevice.open(context, pkg)) TvAppsOnDevice.openStore(context, service.name)
     }
-
-    private const val QUERY =
-        "query GetPopularTitles(\$country: Country!, \$popularTitlesFilter: TitleFilter, \$popularTitlesSortBy: PopularTitlesSorting! = POPULAR, " +
-            "\$first: Int!, \$language: Language!, \$sortRandomSeed: Int! = 0) { popularTitles(country: \$country, filter: \$popularTitlesFilter, sortBy: \$popularTitlesSortBy, " +
-            "first: \$first, sortRandomSeed: \$sortRandomSeed) { edges { node { objectType content(country: \$country, language: \$language) { title shortDescription " +
-            "posterUrl backdrops { backdropUrl } } } } } }"
 }
 
 /** Every app on this device that can be opened, for the row of apps on Home. */

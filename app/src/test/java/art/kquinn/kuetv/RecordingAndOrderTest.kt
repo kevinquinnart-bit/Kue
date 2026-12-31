@@ -1,4 +1,4 @@
-// v2026.12.27
+// v2026.12.31
 package art.kquinn.kuetv
 
 import org.junit.Assert.assertEquals
@@ -313,15 +313,6 @@ class RecordingAndOrderTest {
         assertEquals("BBC iPlayer", LocalPlayers.playerOf("BBC iPlayer")?.title)
         assertEquals("5 (Channel 5)", LocalPlayers.playerOf("My5")?.title)
         assertEquals(null, LocalPlayers.playerOf("Netflix"))
-        fun offer(title: String, service: String) =
-            StreamingSearch.Offer(title, "2010", "", true, service, "https://x", null)
-        val offers =
-            listOf(
-                offer("Gavin & Stacey", "BBC iPlayer"),
-                offer("Gavin & Stacey", "Netflix"),
-                offer("Stacey Dooley", "BBC iPlayer"),
-            )
-        assertEquals(listOf("BBC iPlayer"), LocalPlayers.listed(offers, "gavin and stacey").map { it.first.title })
     }
 
     /** Every country's player is shown; one from elsewhere says where it plays. */
@@ -331,6 +322,7 @@ class RecordingAndOrderTest {
         assertEquals("plays in Ireland", LocalPlayers.note(app("RTÉ Player"), TvAppList.UK))
         assertEquals("plays in the UK", LocalPlayers.note(app("BBC iPlayer"), TvAppList.IRELAND))
         assertEquals("", LocalPlayers.note(app("BBC iPlayer"), TvAppList.UK))
+        assertEquals("a service in many countries", "", LocalPlayers.note(app("Paramount+"), TvAppList.UK))
         assertEquals("", LocalPlayers.note(RteCatchUp.Show("1", "Fair City", "", true)))
         assertEquals(
             "plays on the island of Ireland",

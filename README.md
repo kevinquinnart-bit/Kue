@@ -41,3 +41,7 @@ December 2026).
 
 Towns (`app/src/main/assets/towns.txt`): from GeoNames (geonames.org), CC BY 4.0, by way of the npm packages cities.json
 1.1.67 and all-the-cities 3.1.0: every place of 1,000 people or more in the UK and Ireland, 15,000 elsewhere.
+
+What's new on the services, series, their scores and pictures: TVmaze (tvmaze.com), CC BY-SA 4.0, which allows any use with
+that credit. Films, people, review scores and links to titles on the streaming services: Wikidata (CC0). The country a
+connection comes out in: country.is (free for commercial use; it says it keeps no logs).

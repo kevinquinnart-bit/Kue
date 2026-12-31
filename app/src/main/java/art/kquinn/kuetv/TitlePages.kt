@@ -711,9 +711,9 @@ internal fun FilmPage(
 internal class PageFacts(val facts: List<FilmFacts.Fact> = emptyList(), val scores: List<Ratings.Score> = emptyList())
 
 /**
- * A film's or series' facts for its page, looked up once: Wikipedia's (from Wikidata), and the rating sites' scores
- * (Rotten Tomatoes, TMDB, JustWatch from JustWatch; Metacritic and others from Wikidata), shown at the top beside its
- * own rating. IMDb's only when the page shows no rating of its own ([shown]).
+ * A film's or series' facts for its page, looked up once: Wikipedia's (from Wikidata), and the review sites' scores
+ * (Rotten Tomatoes, Metacritic and others from Wikidata; a series' own from TVmaze), shown at the top beside its own
+ * rating. IMDb's only when the page shows no rating of its own ([shown]).
  */
 @Composable
 internal fun rememberFacts(
@@ -770,7 +770,8 @@ internal fun rememberFacts(
 /** What a place to watch is called in the Play choices: "Watch on Netflix (installed)", "Play from the catalogues". */
 internal fun placeChoice(label: String): String =
     if (label == "The catalogues") "Play from the catalogues"
-    else if (label.startsWith("Your provider")) label.replace(" · ", ": ") else "Watch on $label"
+    else if (label.startsWith("Your provider")) label.replace(" · ", ": ")
+    else if (label.startsWith("Maybe ")) "Look on " + label.removePrefix("Maybe ") else "Watch on $label"
 
 /** The certificate among the facts ("12A"), for the corner of the page; empty when there is none. */
 internal fun certificateIn(facts: List<FilmFacts.Fact>): String =
