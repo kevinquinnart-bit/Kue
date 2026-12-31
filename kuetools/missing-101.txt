@@ -4,21 +4,7 @@
 * Settings
   Lately
   Sums
-* Calculator
-  Calculator
-* Everyday sums
-  Everyday sums
-* Converter
-  Converter
-* Dates
-  Dates
   Measure
-* Spirit level
-  Spirit level
-* Ruler
-  Ruler
-* How tall?
-  How tall?
 * Speed
   Speed
 * Compass
@@ -43,4 +29,16 @@
   Magnifier
 * Codes
   Codes
+* Metal finder
+  Metal finder
   Everyday
+* Timers
+  Timers
+* Stopwatch
+  Stopwatch
+* Counter
+  Counter
+* Decide for me
+  Decide for me
+* Phone check
+  Phone check

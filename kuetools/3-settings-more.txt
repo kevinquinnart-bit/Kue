@@ -16,9 +16,9 @@
 * Look and feel, Text size 3 of 5
   Look and feel
   Text size 3 of 5
-* Notifications, Notices: off
+* Notifications, Notices: on
   Notifications
-  Notices: off
+  Notices: on
 * Backup and sync, Kept by the iPhone's own backup
   Backup and sync
   Kept by the iPhone's own backup

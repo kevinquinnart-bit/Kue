@@ -18,9 +18,9 @@
   Stronger contrast, Stronger contrast, Fainter words made stronger.
   Stronger contrast
   Fainter words made stronger.
-* Notifications, Notices: off
+* Notifications, Notices: on
   Notifications
-  Notices: off
+  Notices: on
 * Backup and sync, Kept by the iPhone's own backup
   Backup and sync
   Kept by the iPhone's own backup

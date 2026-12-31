@@ -14,7 +14,7 @@
   Typing Predictions
   “l”
   like
-  love
+  let
 * Emoji
 * Dictate
 * Dictate

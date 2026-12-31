@@ -1,46 +1,46 @@
   KueTools
-* Tools
-  Tools
-* Settings
-  Lately
-  Sums
-* Calculator
-  Calculator
-* Everyday sums
-  Everyday sums
-* Converter
-  Converter
-* Dates
-  Dates
-  Measure
-* Spirit level
-  Spirit level
-* Ruler
-  Ruler
-* How tall?
-  How tall?
-* Speed
-  Speed
-* Compass
-  Compass
-* Shake and spin
-  Shake and spin
-  Listen
-* Sound meter
-  Sound meter
-* Chirp finder
-  Chirp finder
-* What's that noise?
-  What's that noise?
-* Tuner
-  Tuner
-* Metronome
-  Metronome
-  Look
-* Torch
-  Torch
-* Magnifier
-  Magnifier
-* Codes
-  Codes
-  Everyday
+  Timers
+  Eggs
+* Take it away
+  Time's up
+* Again
+  Again
+* 1 more minute
+  1 more minute
+  What it's for: eggs, washing, bath
+  What it's for: eggs, washing, bath
+* 1 min
+  1 min
+* 3 min
+  3 min
+* 5 min
+  5 min
+* 10 min
+  10 min
+* 15 min
+  15 min
+* 20 min
+  20 min
+* 30 min
+  30 min
+* 45 min
+  45 min
+* 1 hour
+  1 hour
+  h
+  0
+  0
+  min
+  0
+  0
+  s
+  0
+  0
+  With KueTools closed, a notice rings for half a minute. An iPhone on silent only buzzes.
+  Typing Predictions
+  I
+  The
+  I’m
+* Emoji
+* Dictate
+* Dictate

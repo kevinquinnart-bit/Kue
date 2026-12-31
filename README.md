@@ -66,7 +66,7 @@ Went through its pages. Builds for a real iPhone.
 
 Stopped part way through its pages. Builds for a real iPhone.
 
-<img src="kuetools/light.png" width="24%" alt="KueTools"> <img src="kuetools/tool-codes.png" width="24%" alt="KueTools"> <img src="kuetools/1-4-everyday-sums.png" width="24%" alt="KueTools"> <img src="kuetools/1-9-how-tall-.png" width="24%" alt="KueTools">
+<img src="kuetools/light.png" width="24%" alt="KueTools"> <img src="kuetools/tool-torch.png" width="24%" alt="KueTools"> <img src="kuetools/1-5-converter.png" width="24%" alt="KueTools"> <img src="kuetools/tool-chirp-finder.png" width="24%" alt="KueTools">
 
 ## [KueGo](kuego)
 

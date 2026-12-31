@@ -1,46 +1,38 @@
   KueTools
-* Tools
-  Tools
-* Settings
-  Lately
-  Sums
-* Calculator
-  Calculator
-* Everyday sums
-  Everyday sums
-* Converter
-  Converter
-* Dates
-  Dates
-  Measure
-* Spirit level
-  Spirit level
-* Ruler
-  Ruler
-* How tall?
-  How tall?
-* Speed
-  Speed
-* Compass
-  Compass
-* Shake and spin
-  Shake and spin
-  Listen
-* Sound meter
-  Sound meter
-* Chirp finder
-  Chirp finder
-* What's that noise?
-  What's that noise?
-* Tuner
-  Tuner
-* Metronome
-  Metronome
-  Look
-* Torch
-  Torch
-* Magnifier
-  Magnifier
-* Codes
-  Codes
-  Everyday
+  Phone check
+  For a phone you're buying, selling or worried about.
+  Phone
+  Apple iPhone
+  iOS
+  26.5
+  Battery now
+  -1%
+  Room
+  133 GB free of 349 GB
+  Memory
+  15 GB
+  Feels
+  Try each one, and say if it's right
+  Screen: no spots or lines
+* Show the colours
+  Show the colours
+* Right
+  Right
+* Wrong
+  Wrong
+  Touch, all over the screen
+* Rub it all out
+  Rub it all out
+* Right
+  Right
+* Wrong
+  Wrong
+  Speaker
+* Play
+  Play
+* Right
+  Right
+* Wrong
+  Wrong
+  Buzz
+  How worn the battery is: Settings, Battery, Battery Health. Buying it? Dial *#06# and check the number on a stolen-phone
