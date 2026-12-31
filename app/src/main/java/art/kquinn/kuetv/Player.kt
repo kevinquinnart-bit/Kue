@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -78,6 +78,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -274,6 +276,7 @@ private enum class Icon {
     MULTI,
     PREVIOUS,
     LIVE,
+    SAID,
 }
 
 /** How much one key-repeat of a held wind button adds: faster the longer it is held. Public for the tests. */
@@ -335,6 +338,12 @@ private fun askScreens(where: String) {
 }
 
 private const val MAX_TRIES = 6
+
+/** How far back "What was that?" goes. */
+private const val SAID_BACK_MS = 12_000L
+
+/** The words stay this long after getting back to where it was. */
+private const val SAID_AFTER_MS = 4_000L
 
 /** A picture that stays stopped this long moves down to the next version. */
 private const val LONG_STOP_MS = 12_000L
@@ -491,6 +500,9 @@ fun PlayerScreen(
     // A film or episode left part way through: asked first, with the picture held at the place. The place in minutes,
     // or null.
     var resumeAsk by remember { mutableStateOf<Long?>(null) }
+    // Where a button was last pressed before it played on alone, offered with the rest; and the way back to it.
+    var nod by remember { mutableStateOf<Nod.Spot?>(null) }
+    var nodTo by remember { mutableStateOf<Nod.Spot?>(null) }
     var resumeRow by remember { mutableIntStateOf(0) }
     var upNextIn by remember { mutableIntStateOf(0) }
     // The Options panel: the sound, the picture's shape and the sound sync. Which row the remote is on.
@@ -862,7 +874,17 @@ fun PlayerScreen(
                         if (!live && !started[0] && item != null) {
                             // A film that was left part way through carries on from there, on whichever stream is
                             // playing it.
-                            val place = Positions.of(context, item.key)
+                            val back = nodTo?.takeIf { it.key == item.key }
+                            val last = Nod.last(context)
+                            val place =
+                                back?.ms
+                                    ?: Positions.of(context, item.key).takeIf { it > 0 }
+                                    // Played right to its end with nobody pressing anything: their own last place.
+                                    ?: last?.takeIf {
+                                            Nod.ranOut(it, item.key, player.duration, System.currentTimeMillis())
+                                        }
+                                        ?.ms
+                                    ?: 0L
                             Report.note(
                                 "Player",
                                 item.name +
@@ -875,11 +897,22 @@ fun PlayerScreen(
                                     " minutes long" +
                                     if (place > 0) ", left at " + place / 60_000 + " minutes" else "",
                             )
-                            if (place > 0 && player.duration > 0 && place < player.duration && carriedOn.add(index)) {
+                            if (back != null) {
+                                nodTo = null
+                                carriedOn.add(index)
+                                soughtAt[0] = SystemClock.uptimeMillis()
+                                player.seekTo(place)
+                            } else if (
+                                place > 0 && player.duration > 0 && place < player.duration && carriedOn.add(index)
+                            ) {
                                 soughtAt[0] = SystemClock.uptimeMillis()
                                 player.seekTo(place)
                                 player.pause()
                                 resumeRow = 0
+                                nod =
+                                    last?.takeIf { n ->
+                                        Nod.offer(n, item.key, place, items.map { it.key }, System.currentTimeMillis())
+                                    }
                                 resumeAsk = place
                             } else if (place > 0 && index in carriedOn) {
                                 // Another stream of the same film, after the first gave up: back to the same place.
@@ -1594,6 +1627,12 @@ fun PlayerScreen(
             break
         }
     }
+    // Somebody pressed something: they are awake, and this is where. Only while it plays, as answering a question
+    // before it does is no place in it.
+    val awake: () -> Unit = {
+        if (!live && resumeAsk == null && player.isPlaying)
+            items.getOrNull(index)?.let { Nod.touched(context, it.key, it.name, player.currentPosition) }
+    }
     // Every few seconds, note how far in a film has got.
     LaunchedEffect(index) {
         while (!live) {
@@ -1895,14 +1934,42 @@ fun PlayerScreen(
     // Its own subtitles; or, when it sends none, the cloud recorder's, or made here if that is on in Settings.
     val from = streamsAt(index).getOrNull(stream)?.url ?: items.getOrNull(index)?.url.orEmpty()
     val makesSubs = subtitlesAtWork(subs, player, index, from, paused, say)
+    // "What was that?": back a little with the words showing, and the words away again once it is past.
+    // How much of that is still to play, or 0: nothing lent.
+    var saidLeft by remember { mutableLongStateOf(0L) }
     val subsButton =
         Control(
             if (subs.on) "Subtitles on" else "Subtitles off",
             if (subs.on) Icon.SUBS_ON else Icon.SUBS_OFF,
             status = subs.status(makesSubs),
             id = "Subtitles",
-            act = { subs.press(player, say, reopen) },
+            act = {
+                // Chosen by hand now, whatever was lent for a moment.
+                saidLeft = 0L
+                subs.press(player, say, reopen)
+            },
         )
+    val whatTheySaid: () -> Unit = {
+        // Pressed again before it is past: further back, and the words for longer.
+        if (saidLeft > 0) saidLeft += SAID_BACK_MS
+        else if (!subs.on) {
+            saidLeft = SAID_BACK_MS + SAID_AFTER_MS
+            subs.lend(player, true)
+        }
+        windBy(-SAID_BACK_MS)
+        val back = "Back " + SAID_BACK_MS / 1_000 + " seconds"
+        say(if (subs.none && !makesSubs) "$back. It sends no words to show." else "$back, with the words")
+    }
+    LaunchedEffect(saidLeft > 0) {
+        // Only what is played counts, so the words are still there after a pause.
+        while (saidLeft > 0) {
+            delay(500)
+            if (!player.isPlaying) continue
+            saidLeft -= 500
+            if (saidLeft == 0L) subs.lend(player, false)
+        }
+    }
+    val saidButton = Control("What was that?", Icon.SAID, act = whatTheySaid)
     val pictureButton =
         if (versions.size > 1 && stream in versions.indices) {
             Control(
@@ -2168,6 +2235,7 @@ fun PlayerScreen(
             pictureButton?.let { add(it) }
             add(subsButton)
             add(Control("Options", Icon.OPTIONS, act = openOptions))
+            if (shifting) add(saidButton)
             if (items.size > 1 || onChannels != null) add(Control("Channels", Icon.LIST, act = toChannels))
             // The same channel from the TV's aerial, through Freely: free, and no internet needed.
             if (live && !phone)
@@ -2241,6 +2309,7 @@ fun PlayerScreen(
             pictureButton?.let { add(it) }
             add(subsButton)
             add(Control("Options", Icon.OPTIONS, act = openOptions))
+            add(saidButton)
         }
     }
     // Where the remote is along the buttons: on the same button as before, wherever that is now ("On 30 s" comes and
@@ -2291,14 +2360,35 @@ fun PlayerScreen(
             ?: resumeAsk
                 ?.let { place ->
                     val all = streamsAt(index)
+                    // Whoever answers is awake, at the place they chose.
+                    val from: (Long) -> Unit = { ms ->
+                        items.getOrNull(index)?.let { Nod.touched(context, it.key, it.name, ms) }
+                    }
                     listOfNotNull(
                         "Carry on from " + placeText(place) to
                             {
+                                from(place)
                                 resumeAsk = null
                                 player.play()
                             },
+                        nod?.let { n ->
+                            val at = items.indexOfFirst { it.key == n.key }
+                            ("Nodded off? Back to " + placeText(n.ms) + if (at == index) "" else " of " + n.name) to
+                                {
+                                    resumeAsk = null
+                                    if (at == index || at < 0) {
+                                        player.seekTo(n.ms)
+                                        player.play()
+                                    } else {
+                                        // It carries on from there by itself as that one opens.
+                                        nodTo = n
+                                        go(at)
+                                    }
+                                }
+                        },
                         "Start from the beginning" to
                             {
+                                from(0)
                                 resumeAsk = null
                                 player.seekTo(0)
                                 player.play()
@@ -2413,6 +2503,7 @@ fun PlayerScreen(
                     val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
                     // Sent again by the remote because the button is still down.
                     val again = e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount > 0
+                    if (!again && e.type == KeyEventType.KeyDown) awake()
                     // Carry on, start again or another stream: ▲ ▼ along them, OK picks.
                     if ((resumeAsk != null || appOffer != null) && resumeChoices.isNotEmpty()) {
                         val dpad =
@@ -2699,6 +2790,7 @@ fun PlayerScreen(
                     .pointerInput(Unit) {
                         detectTapGestures(
                             onTap = {
+                                awake()
                                 if (nameVisible) {
                                     nameVisible = false
                                     controls = false
@@ -2999,6 +3091,8 @@ fun PlayerScreen(
                             horizontalArrangement = Arrangement.spacedBy(if (phone) 14.dp else 6.dp),
                             verticalAlignment = Alignment.Bottom,
                         ) {
+                            // Names too wide for their button go on two lines, on all of them alike.
+                            val lines = if (if (phone) buttons.any { it.label.length > 10 } else buttons.size > 8) 2 else 1
                             buttons.forEachIndexed { i, b ->
                                 if (b.icon == Icon.LIVE) return@forEachIndexed
                                 val on = !phone && controls && i == pickNow()
@@ -3080,8 +3174,11 @@ fun PlayerScreen(
                                         color = if (on) Color(0xFFFFD23F) else Color.White,
                                         fontSize = 14.sp,
                                         fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                                        maxLines = 1,
+                                        lineHeight = 1.15.em,
+                                        minLines = lines,
+                                        maxLines = lines,
                                         overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
                                         modifier = Modifier.padding(top = 4.dp),
                                     )
                                 }
@@ -3267,7 +3364,10 @@ fun PlayerScreen(
                         maxLines = 2,
                     )
                     Text(
-                        if (appOffer != null) "Not playing well here." else "You were part way through this.",
+                        if (appOffer != null) "Not playing well here."
+                        else if (nod != null)
+                            "You were part way through this, but nobody had pressed a button for a good while before."
+                        else "You were part way through this.",
                         color = Color(0xFFB9C2D3),
                         fontSize = 16.sp,
                         modifier = Modifier.padding(bottom = 6.dp),
@@ -3279,7 +3379,7 @@ fun PlayerScreen(
                             color = if (lit) Color.Black else Color.White,
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 1,
+                            maxLines = 2,
                             modifier =
                                 Modifier.fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
@@ -4006,6 +4106,29 @@ private fun ButtonIcon(b: Control, color: Color) {
                 }
                 when (b.icon) {
                     Icon.PLAY -> triangle(w * 0.24f, w * 0.86f, true)
+                    Icon.SAID -> {
+                        // What somebody says, as in a comic: a bubble with its tail, and two lines of words in it.
+                        val bubble =
+                            Path().apply {
+                                moveTo(w * 0.2f, h * 0.12f)
+                                lineTo(w * 0.8f, h * 0.12f)
+                                quadraticTo(w * 0.94f, h * 0.12f, w * 0.94f, h * 0.26f)
+                                lineTo(w * 0.94f, h * 0.56f)
+                                quadraticTo(w * 0.94f, h * 0.7f, w * 0.8f, h * 0.7f)
+                                lineTo(w * 0.48f, h * 0.7f)
+                                lineTo(w * 0.24f, h * 0.92f)
+                                lineTo(w * 0.24f, h * 0.7f)
+                                lineTo(w * 0.2f, h * 0.7f)
+                                quadraticTo(w * 0.06f, h * 0.7f, w * 0.06f, h * 0.56f)
+                                lineTo(w * 0.06f, h * 0.26f)
+                                quadraticTo(w * 0.06f, h * 0.12f, w * 0.2f, h * 0.12f)
+                                close()
+                            }
+                        drawPath(bubble, color, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
+                        val thick = 2.dp.toPx()
+                        drawLine(color, Offset(w * 0.26f, h * 0.33f), Offset(w * 0.74f, h * 0.33f), thick, StrokeCap.Round)
+                        drawLine(color, Offset(w * 0.26f, h * 0.5f), Offset(w * 0.58f, h * 0.5f), thick, StrokeCap.Round)
+                    }
                     Icon.PAUSE -> {
                         drawRect(color, Offset(w * 0.22f, h * 0.18f), Size(w * 0.2f, h * 0.64f))
                         drawRect(color, Offset(w * 0.58f, h * 0.18f), Size(w * 0.2f, h * 0.64f))

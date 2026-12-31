@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2026.12.31.2
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -399,7 +399,13 @@ internal fun holdHint() = if (LocalPhone.current) " · press and hold for favour
 
 /** Above the films or series: how they are sorted, and (films) whether those watched are hidden. OK changes each. */
 @Composable
-internal fun ListingChips(watchedToo: Boolean, focus: FocusRequester, onDown: () -> Boolean) {
+internal fun ListingChips(
+    watchedToo: Boolean,
+    focus: FocusRequester,
+    /** One more after them: its name, and what it does. */
+    more: Pair<String, () -> Unit>? = null,
+    onDown: () -> Boolean,
+) {
     val context = LocalContext.current
     val sort = remember(Listing.changes) { Listing.sort(context) }
     val hide = remember(Listing.changes) { Listing.hideWatched(context) }
@@ -417,6 +423,7 @@ internal fun ListingChips(watchedToo: Boolean, focus: FocusRequester, onDown: ()
         GuideChip("Sort: " + Listing.sorts[sort] + "  ▾", false) { choosing = true }
         if (watchedToo)
             GuideChip(if (hide) "Watched: hidden" else "Watched: shown", false) { Listing.hideWatched(context, !hide) }
+        if (more != null) GuideChip(more.first, false, more.second)
     }
     if (choosing) {
         val first = remember { FocusRequester() }

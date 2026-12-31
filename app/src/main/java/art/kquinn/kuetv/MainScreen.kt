@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 package art.kquinn.kuetv
 
 import android.content.Intent
@@ -137,6 +137,10 @@ internal class BrowseState(saved: Map<String, String> = emptyMap()) {
     val filmCategoryList = LazyListState()
     val channelList = LazyListState()
     val filmGrid = LazyGridState()
+
+    /** Films being chosen by everybody in the room ([Together]). */
+    var together by mutableStateOf(false)
+    var round = Together.Round()
 
     val guide = ChannelPick()
     val catchUp = ChannelPick()
@@ -1525,7 +1529,23 @@ internal fun MainScreen(
                                 modifier = fill(),
                             )
                         }
-                    } else
+                    } else if (state.together)
+                        Together.Page(
+                            shown,
+                            state,
+                            library.account,
+                            context,
+                            fill(),
+                            onOpen = {
+                                state.openFilmCat = null
+                                state.openFilm = it
+                            },
+                            onClose = {
+                                state.together = false
+                                state.round = Together.Round()
+                            },
+                        )
+                    else
                         Column(fill()) {
                             LaunchedEffect(Unit) {
                                 if (!state.filmJustClosed) return@LaunchedEffect
@@ -1545,7 +1565,9 @@ internal fun MainScreen(
                             // to the side; ▶ goes to that.
                             val chips = remember { FocusRequester() }
                             val posters = remember { FocusRequester() }
-                            ListingChips(watchedToo = true, chips) { posters.take() }
+                            ListingChips(watchedToo = true, chips, "Choose together" to { state.together = true }) {
+                                posters.take()
+                            }
                             // Until the remote is on a film in this list, the first one is told about, so the box is
                             // never empty.
                             val onFilm = state.onFilm?.takeIf { listed?.has(it.id) == true } ?: shown.firstOrNull()

@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 package art.kquinn.kuetv
 
 import android.os.SystemClock
@@ -1339,12 +1339,14 @@ internal fun HeroButton(
     modifier: Modifier = Modifier,
     main: Boolean = false,
     filled: Boolean = false,
+    /** Its word stays on a phone too. */
+    worded: Boolean = main,
 ) {
     var focused by remember { mutableStateOf(false) }
     val ink = if (focused || main) Color.Black else Ink
     // Phone: a smaller button, and only the main one (Play) keeps its word, so the row fits across the screen.
     val phone = LocalPhone.current
-    val word = if (phone && !main) null else label
+    val word = if (phone && !worded) null else label
     Row(
         modifier
             .height(if (phone) 46.dp else 52.dp)

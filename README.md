@@ -1,4 +1,4 @@
-<!-- v2026.12.29.3 -->
+<!-- v2026.12.31 -->
 # KueTV
 
 An IPTV app for Android TV and Android phones (one app, it lays itself out for each), written from scratch. No code from any other IPTV player.
@@ -17,6 +17,7 @@ An IPTV app for Android TV and Android phones (one app, it lays itself out for e
 - `Share.kt`: sharing a recording, programme or film: the phone's share list, or a code to scan on a TV
 - `Player.kt`: the player; `Engine.kt`: what it opens a stream with
 - `Subtitles.kt`: a stream's own subtitles, or others when it sends none; `AutoSubs.kt`: made on the device from the sound; `RecorderWords.kt`: made by the cloud recorder
+- `Together.kt`: choosing a film between everybody in the room, and the way back to where someone nodded off
 - `Device.kt`: telling a TV from a phone
 - `Updates.kt`: checking for a newer KueTV each time it opens, and putting it on; `Prepared.kt`: on a TV, while it is off, with KueTV's code made ready to run
 - `OneScreen.kt`: opening KueTV, always the one screen of it

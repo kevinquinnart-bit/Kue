@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuetv
 
 import androidx.activity.compose.BackHandler
@@ -363,7 +363,13 @@ internal fun TitlePage(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(end = if (phone && badge.isNotBlank()) 64.dp else 0.dp),
                     )
-                    val line = shown?.line.orEmpty()
+                    val line =
+                        listOf(
+                                shown?.line.orEmpty(),
+                                if (type != "movie") "" else Together.ends(shown?.minutes ?: 0, System.currentTimeMillis()),
+                            )
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · ")
                     if (line.isNotBlank())
                         Text(
                             line,

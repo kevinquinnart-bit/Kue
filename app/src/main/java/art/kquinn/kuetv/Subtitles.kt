@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -362,6 +362,13 @@ internal class PlayerSubtitles(val context: Context, val live: Boolean) {
             say(if (AutoSubs.ready(context)) "Making subtitles" else "Getting subtitles ready. About a minute.")
             if (SoundPath.sentOn) reopen()
         } else on = !on
+        player.trackSelectionParameters =
+            player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !on).build()
+    }
+
+    /** Shown for a moment whatever the choice is ([lend]), and put back as they were. */
+    fun lend(player: Player, show: Boolean) {
+        on = show
         player.trackSelectionParameters =
             player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !on).build()
     }
