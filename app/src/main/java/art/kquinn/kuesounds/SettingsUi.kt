@@ -1,4 +1,4 @@
-// v2026.12.31.3
+// v2026.12.31.4
 package art.kquinn.kuesounds
 
 import android.app.Activity
@@ -1499,7 +1499,7 @@ internal fun UpdateSwitch(look: KueSettings.Look) {
     else
         KueSettings.Toggle(
             "Auto update",
-            "On: new versions go on a few minutes after you leave KueSounds. Off: only when you tap Update.",
+            "On: new versions go on by themselves when KueSounds isn't open. Off: only when you tap Update.",
             on,
             look,
         ) {
