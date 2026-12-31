@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2026.12.31.2
 package art.kquinn.kuego
 
 import android.Manifest
@@ -253,8 +253,9 @@ object Updates {
     }
 
     /**
-     * On opening: when a newer version is out, downloads it quietly and writes it into the installer, ready for when
-     * KueGo is left (or, before updates go on by themselves, for one tap on the offer). Call off the main thread.
+     * On opening, and once a day: when a newer version is out, downloads it quietly and writes it into the installer,
+     * ready for when KueGo is left (or, before updates go on by themselves, for one tap on the offer). Call off the
+     * main thread.
      */
     fun checkAndFetch(context: Context) {
         if (BuildConfig.STORE) return
@@ -294,7 +295,15 @@ object Updates {
     fun opened() = KueUpdate.opened()
 
     /** KueGo has been left: what is waiting goes on in a while, and a download going on is seen through. */
-    fun left(context: Context) = KueUpdate.left(context, UpdateReceiver::class.java, UpdateJob::class.java, fetching)
+    fun left(context: Context) {
+        KueUpdate.left(context, UpdateReceiver::class.java, UpdateJob::class.java, fetching)
+        daily(context)
+    }
+
+    /** Looks for a new version about once a day too, whether or not KueGo is opened. */
+    fun daily(context: Context) {
+        if (!BuildConfig.STORE) KueUpdate.daily(context, UpdateJob::class.java)
+    }
 
     /** For [UpdateJob]: the download KueGo was left in the middle of, to its end; begun again if it was cut off. */
     fun seeThrough(context: Context) {
@@ -417,11 +426,16 @@ class UpdateReceiver : BroadcastReceiver() {
     }
 }
 
-/** Sees through a download that KueGo was left in the middle of. */
+/** Sees through a download that the app was left in the middle of, and looks for a new version once a day. */
 class UpdateJob : KueUpdateJob() {
     override fun fetch() {
         Report.init(this)
         Updates.seeThrough(applicationContext)
+    }
+
+    override fun look() {
+        Report.init(this)
+        Updates.checkAndFetch(applicationContext)
     }
 }
 
@@ -445,6 +459,7 @@ object Reopen {
     }
 
     fun afterUpdate(context: Context) {
+        Updates.daily(context)
         val prefs = context.getSharedPreferences("updates-reopen", Context.MODE_PRIVATE)
         val at = prefs.getLong("at", 0L)
         val name = prefs.getString("name", null) ?: BuildConfig.VERSION_NAME
@@ -506,6 +521,7 @@ object Reopen {
                 Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
+        val isInteractive = context.getSystemService(PowerManager::class.java).isInteractive
         val notice =
             NotificationCompat.Builder(context, "updates")
                 .setSmallIcon(R.drawable.kue_status)
@@ -518,8 +534,8 @@ object Reopen {
                 // After Update pressed it goes after 10 minutes; after an update that went on by itself it stays until
                 // seen.
                 .setTimeoutAfter(if (byHand) WITHIN_MS else 0L)
-                // After one that went on by itself with the screen off it makes no sound.
-                .setSilent(!byHand && !context.getSystemService(PowerManager::class.java).isInteractive)
+                // After one that went on by itself with the screen off, or with the app not in use, it makes no sound.
+                .setSilent(!byHand && (KueUpdate.unseen(context) || !isInteractive))
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .build()
         runCatching { manager.notify(4242, notice) }
