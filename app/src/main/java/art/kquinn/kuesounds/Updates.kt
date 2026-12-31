@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuesounds
 
 import android.app.NotificationChannel
@@ -261,6 +261,11 @@ object Updates {
             return
         }
         if (latest.code == putOff) return
+        // Auto update switched off: nothing comes down until Update is pressed.
+        if (!KueUpdate.byItself(context)) {
+            offer = latest
+            return
+        }
         if (!fetching) {
             fetching = true
             KueUpdate.seeThrough(context, UpdateJob::class.java)
@@ -315,7 +320,6 @@ object Updates {
                 latest.name +
                 " is ready. First allow KueSounds to install updates on the page that opened, then tap Check for updates again."
         }
-        offer = null
         if (inInstaller < latest.code) {
             say("Downloading version " + latest.name + " · 0%")
             val got =
@@ -328,6 +332,8 @@ object Updates {
         Reopen.handed(context, latest)
         val ok = withContext(Dispatchers.IO) { putOn(context) }
         if (!ok) return "The update didn't go on. Try again later."
+        // Not before: the card says how the download is going, and this stops with the card when it goes.
+        offer = null
         return "Putting version " +
             latest.name +
             " on. Android may ask first. KueSounds closes while it goes on, then a notice opens it again."
