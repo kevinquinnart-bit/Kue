@@ -3,20 +3,30 @@ package art.kquinn.kuediary
 
 import java.io.File
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.TimeZone
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 /** Repeats on chosen days, tasks, time zones, notices, what comes round, free times, letters, holidays and the light. */
 class FullTest {
     private val london = ZoneId.of("Europe/London")
+    private val was = TimeZone.getDefault()
+
+    /** The phone is in London, wherever the computer testing it is. */
+    @Before fun inLondon() = TimeZone.setDefault(TimeZone.getTimeZone(london))
+
+    @After fun andBack() = TimeZone.setDefault(was)
 
     private fun ms(d: LocalDateTime, z: ZoneId = london) = d.atZone(z).toInstant().toEpochMilli()
 
@@ -77,7 +87,7 @@ class FullTest {
             Event("a", "Call", ms(at("2027-03-08T09:00"), york), ms(at("2027-03-08T10:00"), york))
                 .copy(freq = Freq.WEEKLY, zone = "America/New_York")
         val hours =
-            Events.starts(e, london).take(4).map { java.time.Instant.ofEpochMilli(it).atZone(london).hour }.toList()
+            Events.starts(e, london).take(4).map { Instant.ofEpochMilli(it).atZone(london).hour }.toList()
         assertEquals(listOf(14, 13, 13, 14), hours)
     }
 
@@ -228,7 +238,7 @@ class FullTest {
                 "2027-01-05T13:20 READY",
                 "2027-01-05T13:35 LEAVE",
             ),
-            got.map { java.time.Instant.ofEpochMilli(it.at).atZone(london).toLocalDateTime().toString() + " " + it.kind },
+            got.map { Instant.ofEpochMilli(it.at).atZone(london).toLocalDateTime().toString() + " " + it.kind },
         )
         val go = Notices.words(got.last(), listOf(e), london)
         assertEquals("Time to go: Dentist", go.first)
@@ -245,7 +255,7 @@ class FullTest {
         val got = Notices.plan(listOf(t), ms(at("2027-01-04T10:00")), ms(at("2027-01-20T00:00")), Notices.Wants(), london)
         assertEquals(
             listOf("2027-01-05T09:00", "2027-01-11T09:00", "2027-01-18T09:00"),
-            got.filter { it.kind == Kind.OVERDUE }.map { java.time.Instant.ofEpochMilli(it.at).atZone(london).toLocalDateTime().toString() },
+            got.filter { it.kind == Kind.OVERDUE }.map { Instant.ofEpochMilli(it.at).atZone(london).toLocalDateTime().toString() },
         )
     }
 
