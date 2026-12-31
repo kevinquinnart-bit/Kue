@@ -801,6 +801,7 @@ internal fun LazyListScope.factsItems(
         .forEach { f ->
             item(key = "people:" + f.label) { PeopleRow(f.label, f.people, onPerson) }
         }
+    item(key = "photocredits") { PhotoCredits.Row(remember(facts) { facts.flatMap { it.people } }) }
 }
 
 /**

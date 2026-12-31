@@ -136,6 +136,8 @@ internal fun Pane.SearchPane(
                     " ms",
             )
         }
+    // Who took their photos, named under each.
+    val peopleCredits = PhotoCredits.shown(remember(people) { people.map { it.photo } })
     val personFound = people.isNotEmpty() && (kind == SEARCH_ALL || kind == "Movies")
     val wantLive = kind == SEARCH_ALL || kind == "Live TV"
     val wantFilms = kind == SEARCH_ALL || kind == "Movies"
@@ -414,12 +416,14 @@ internal fun Pane.SearchPane(
                         val people = remember(FavouritePeople.changes) { FavouritePeople.all(context) }
                         if (people.isNotEmpty()) {
                             Box(Modifier.padding(top = 14.dp)) { Heading("Your people") }
+                            val credits = PhotoCredits.shown(remember(people) { people.map { it.photo } })
                             people.forEach { p ->
                                 FocusRow(
                                     p.name,
                                     { state.personSheet = p },
                                     leading = { PersonPhoto(p.photo) },
                                     below = p.about.replaceFirstChar { it.uppercase() }.ifBlank { null },
+                                    credit = credits[p.photo]?.line,
                                 )
                             }
                         }
@@ -690,6 +694,7 @@ internal fun Pane.SearchPane(
                                         listOf(p.about.replaceFirstChar { it.uppercase() }, "OK for their films")
                                             .filter { it.isNotBlank() }
                                             .joinToString(" · "),
+                                    credit = peopleCredits[p.photo]?.line,
                                 )
                             }
                         }

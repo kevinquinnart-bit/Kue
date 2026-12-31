@@ -2045,8 +2045,10 @@ internal fun MainScreen(
                                                     "With a VPN or your phone's internet, KueTV asks country.is which country you appear to be in. It sees your internet address, as every site does, and says it keeps no record."
                                                 )
                                                 Note("Weather: " + Norway.CREDIT)
-                                                Note("Series and what's new: " + Maze.CREDIT)
-                                                Note("Films and people: Wikidata, and photos from Wikimedia Commons")
+                                                Note("Series, their casts and photos, and what's new: " + Maze.CREDIT)
+                                                Note(
+                                                    "Films and people: Wikidata. Photos of people: Wikimedia Commons, each photographer named with the photo or under Photo credits."
+                                                )
                                                 if (!phone) Note("Towns: GeoNames (geonames.org), CC BY 4.0")
                                                 FocusRow(
                                                     "Permissions",

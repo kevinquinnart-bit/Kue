@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuetv
 
 import androidx.compose.foundation.background
@@ -182,6 +182,10 @@ internal fun CastSheet(title: String, people: AddOns.People, onPerson: (Credits.
         withFrameNanos {}
         runCatching { first.requestFocus() }
     }
+    // Asked for together, once everyone has been looked up.
+    val photos =
+        if (rows.any { it.first !in found }) emptyList() else rows.mapNotNull { found[it.first]?.photo }.distinct()
+    val credits = PhotoCredits.shown(photos)
     Sheet(
         onClose,
         header = {
@@ -218,6 +222,7 @@ internal fun CastSheet(title: String, people: AddOns.People, onPerson: (Credits.
                         (p?.about
                             ?.takeIf { it.isNotBlank() }
                             ?.let { " · " + it.replaceFirstChar { c -> c.uppercase() } } ?: ""),
+                credit = credits[p?.photo]?.line,
             )
         }
     }
@@ -331,6 +336,7 @@ internal fun FactsCastSheet(
         withFrameNanos {}
         runCatching { first.requestFocus() }
     }
+    val credits = PhotoCredits.shown(remember(people) { people.map { it.first.photo } })
     Sheet(
         onClose,
         header = {
@@ -348,6 +354,39 @@ internal fun FactsCastSheet(
                     part.removeSuffix(" by").let {
                         if (it == "Starring") "Actor" else if (it == "Directed") "Director" else "Writer"
                     } + " · OK for their films",
+                credit = credits[p.photo]?.line,
+            )
+        }
+    }
+}
+
+/** Who took each photo on a film's or series' page, and under what licence; OK opens the photo's own page. */
+@Composable
+internal fun PhotoCreditsSheet(people: List<Credits.Person>, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos {}
+        withFrameNanos {}
+        runCatching { first.requestFocus() }
+    }
+    val credits = PhotoCredits.shown(remember(people) { people.map { it.photo } })
+    Sheet(
+        onClose,
+        header = {
+            Text("Photo credits", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text("From Wikimedia Commons, shown smaller and cropped", color = Soft, fontSize = 16.sp)
+        },
+    ) {
+        itemsIndexed(people, key = { _, p -> p.photo }) { i, p ->
+            val c = credits[p.photo]
+            FocusRow(
+                p.name,
+                { if (c != null) PhotoCredits.open(context, c) },
+                if (i == 0) Modifier.focusRequester(first) else Modifier,
+                look = Look.OTHER,
+                leading = { PersonPhoto(p.photo) },
+                credit = c?.line,
             )
         }
     }
@@ -449,6 +488,7 @@ internal fun PersonSheet(person: Credits.Person, films: List<Film>, state: Brows
                         )
                         HeroButton(KueSettings.Icons.CROSS, "Close", onClose)
                     }
+                    PhotoCredits.Line(person.photo)
                 }
             }
         },

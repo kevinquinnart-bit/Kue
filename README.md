@@ -45,3 +45,6 @@ Towns (`app/src/main/assets/towns.txt`): from GeoNames (geonames.org), CC BY 4.0
 What's new on the services, series, their scores and pictures: TVmaze (tvmaze.com), CC BY-SA 4.0, which allows any use with
 that credit. Films, people, review scores and links to titles on the streaming services: Wikidata (CC0). The country a
 connection comes out in: country.is (free for commercial use; it says it keeps no logs).
+
+Photos of people: Wikimedia Commons, each under its own licence. The photographer and licence are shown with every photo, or
+under Photo credits on a film's or series' page, with the photo's own page a tap away on a phone.

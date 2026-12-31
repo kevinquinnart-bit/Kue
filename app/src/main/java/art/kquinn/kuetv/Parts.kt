@@ -148,6 +148,8 @@ internal fun FocusRow(
     bar: Float? = null,
     /** Whose version of a channel it is ("IRE"), after its name. Never cut, however long the name. */
     tag: String = "",
+    /** Who took the photo in front of the words, on a small line of its own that is always there in full. */
+    credit: String? = null,
 ) {
     if (LocalSettingLines.current && look == Look.OTHER && leading == null) {
         SettingLine(text, onClick, modifier, onFocus, onHold, below, drawn, logo, icon, switch, value, arrow, bold)
@@ -254,6 +256,12 @@ internal fun FocusRow(
                     modifier = along,
                 )
             }
+            if (credit != null)
+                androidx.compose.material3.Text(
+                    credit,
+                    color = if (focused || button == Look.MAIN) SoftOnYellow else Soft,
+                    fontSize = Sizes.here(12.sp),
+                )
             if (bar != null)
                 Box(
                     Modifier.padding(top = 6.dp)
