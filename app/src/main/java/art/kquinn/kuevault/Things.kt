@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuevault
 
 import android.content.Context
@@ -50,6 +50,10 @@ data class Thing(
     val barcode: String = "",
     val notes: String = "",
     val papers: List<Paperwork> = emptyList(),
+    /** Where it is kept, who has it if it was lent, and the day it went, as days since 1 Jan 1970. */
+    val kept: String = "",
+    val lent: String = "",
+    val lentDay: Long? = null,
     val addedMs: Long = System.currentTimeMillis(),
 ) {
     val bought: LocalDate?
@@ -109,6 +113,8 @@ object Things {
             price = t.price ?: "",
             barcode = t.barcode ?: "",
             notes = t.notes ?: "",
+            kept = t.kept ?: "",
+            lent = t.lent ?: "",
             papers = (t.papers ?: emptyList()).filter { it.kind != null && it.id != null },
         )
 

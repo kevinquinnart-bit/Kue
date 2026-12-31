@@ -7,4 +7,5 @@
     <include domain="sharedpref" path="kue-look.xml" />
     <include domain="file" path="library.json" />
     <include domain="file" path="things.json" />
+    <include domain="file" path="keeps.json" />
 </full-backup-content>

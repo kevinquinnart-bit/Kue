@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuevault
 
 import android.content.Context
@@ -38,6 +38,15 @@ object Scan {
         }
     }
         .getOrDefault("")
+
+    /** What a square code in a picture says, or empty. */
+    suspend fun code(context: Context, uri: Uri): String = runCatching {
+        BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()).use { s ->
+            s.process(InputImage.fromFilePath(context, uri)).await().firstNotNullOfOrNull { it.rawValue }
+        }
+    }
+        .getOrNull()
+        .orEmpty()
 
     /** The product barcode in a picture (the long one on the box), or empty. */
     suspend fun barcode(context: Context, uri: Uri): String = runCatching {

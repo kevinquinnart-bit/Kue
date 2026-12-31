@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.31.4
 package art.kquinn.kuevault
 
 import android.Manifest
@@ -68,8 +68,16 @@ object Incoming {
     /** Goes up by one with each share, so the screen moves to it even when the same thing is shared twice. */
     var count by mutableStateOf(0)
 
+    /** The box whose label brought the person here, until it is shown. */
+    var box by mutableStateOf("")
+
     fun take(intent: Intent?) {
         intent ?: return
+        if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "kuevault") {
+            intent.data?.lastPathSegment?.let { box = it }
+            count++
+            return
+        }
         val got: List<Uri> =
             when (intent.action) {
                 Intent.ACTION_SEND -> listOfNotNull(stream(intent))
@@ -307,6 +315,13 @@ object ThingsUi {
                     if (Things.all.any { it.papersOf(Paper.MANUAL).isNotEmpty() })
                         Button("Ask your manuals", modifier = Modifier.weight(1f)) { go(Screen.Ask(null)) }
                 }
+                KeepPages.Ways(go)
+                if (Things.all.any { Keeps.pence(it.price) != null })
+                    Words(
+                        "They cost " + Keeps.total(Things.all) + " together" + Things.all.count { Keeps.pence(it.price) == null }.let { if (it == 0) "." else ", not counting $it with no price." },
+                        13,
+                        K.Soft,
+                    )
                 if (Things.all.size > 3) Ui.Field("", query, "Search: \"kettle\", \"Bosch\", \"Currys\"") { query = it }
                 if (soon.isNotEmpty() && query.isBlank())
                     Words(
@@ -353,6 +368,7 @@ object ThingsUi {
                                     .filter { it.isNotBlank() && !t.title.startsWith(it) }
                             if (sub.isNotEmpty()) Words(sub.joinToString(" · "), 12, K.Soft)
                             CoverLine(t)
+                            if (t.lent.isNotBlank()) Words("Lent to " + t.lent, 12, K.Warn, bold = true)
                             val kinds = Paper.entries.filter { t.papersOf(it).isNotEmpty() }
                             Words(
                                 if (kinds.isEmpty()) "No papers yet" else kinds.joinToString(" · ") { it.one },
@@ -602,6 +618,7 @@ object ThingsUi {
         var months by remember { mutableStateOf(d.warrantyMonths) }
         var monthsText by remember { mutableStateOf(d.warrantyMonths?.takeIf { it % 12 != 0 }?.toString().orEmpty()) }
         var notes by remember { mutableStateOf(d.notes) }
+        var kept by remember { mutableStateOf(d.kept) }
         var saying by remember { mutableStateOf("") }
         val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
         Column(Modifier.fillMaxSize()) {
@@ -655,6 +672,7 @@ object ThingsUi {
                         monthsText = t.filter { it.isDigit() }.take(3)
                         if (monthsText.isNotEmpty()) months = monthsText.toIntOrNull()?.takeIf { it in 1..240 }
                     }
+                    Ui.Field("Where it's kept", kept, "Garage, top shelf") { kept = it }
                     Ui.Field("Notes", notes, "Extended cover, who to call…") { notes = it }
                     if (saying.isNotEmpty()) Words(saying, 15, K.Warn)
                     Button("Keep", main = true, modifier = Modifier.fillMaxWidth()) {
@@ -678,6 +696,7 @@ object ThingsUi {
                                 price = price.trim(),
                                 warrantyMonths = months,
                                 notes = notes.trim(),
+                                kept = kept.trim(),
                             )
                         if (t.title == "Unnamed thing") {
                             saying = "Give it a name, or a make and model."
@@ -761,8 +780,10 @@ object ThingsUi {
                                 .filter { it.isNotBlank() }
                                 .joinToString(" "),
                         )
+                        Detail("Kept", t.kept)
                         Detail("Notes", t.notes)
                         CoverLine(t)
+                        KeepPages.Lent(t)
                         Words(
                             "Change details",
                             13,

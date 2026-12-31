@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuevault
 
 import android.Manifest
@@ -61,6 +61,7 @@ object Reminders {
         override suspend fun doWork(): Result {
             val c = applicationContext
             if (Things.all.isEmpty()) Things.init(c)
+            if (Keeps.renewals.isEmpty()) Keeps.init(c)
             if (!allowed(c)) return Result.success()
             val prefs = c.getSharedPreferences("reminders", Context.MODE_PRIVATE)
             val said = prefs.getStringSet("said", emptySet())!!.toMutableSet()
@@ -76,6 +77,27 @@ object Reminders {
                     PendingIntent.FLAG_IMMUTABLE,
                 )
             val day = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK)
+            fun tell(id: Int, title: String, text: String) {
+                val n =
+                    NotificationCompat.Builder(c, CHANNEL)
+                        .setSmallIcon(R.drawable.kue_status)
+                        .kueLook(c)
+                        .setContentTitle(title)
+                        .setContentText(text)
+                        .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+                        .setContentIntent(open)
+                        .setAutoCancel(true)
+                        .build()
+                runCatching { nm.notify(id, n) }
+            }
+            for ((r, left) in Keeps.due(Keeps.renewals, said, Things.today())) {
+                tell(r.id.hashCode(), r.name + " runs out " + Keeps.inWords(left), "On " + Keeps.date(r.day) + "." + (if (r.notes.isBlank()) "" else " " + r.notes))
+                said += r.id + ":" + Keeps.mark(left) + ":" + r.day
+            }
+            for ((t, months) in Keeps.out(Things.all.toList(), said, Things.today())) {
+                tell((t.id + "lent").hashCode(), t.title + " is still lent out", "To " + t.lent + ", " + (if (months == 1) "a month" else "$months months") + " now. If it's back, say so on its page.")
+                said += Keeps.lentMark(t, months)
+            }
             for ((t, left) in due(Things.all.toList(), said, Things.today())) {
                 val text =
                     t.title +

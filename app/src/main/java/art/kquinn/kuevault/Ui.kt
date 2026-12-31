@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuevault
 
 import android.content.ClipData
@@ -204,6 +204,23 @@ sealed class Screen {
     /** Asking the manuals: one thing's ([thingId]) or everything's (null). */
     data class Ask(val thingId: String?) : Screen()
 
+    /** Files locked before they leave the phone. */
+    data object Sealed : Screen()
+
+    /** Boxes and what is in them; one of them. */
+    data object Boxes : Screen()
+
+    data class BoxView(val id: String) : Screen()
+
+    /** Passports, licences and the like, by when they run out. */
+    data object RunsOut : Screen()
+
+    /** Where everything is, for someone trusted. */
+    data object Trusted : Screen()
+
+    /** A cloud's address, name and app password. */
+    data class CloudForm(val forSection: Section?, val again: Place? = null) : Screen()
+
     /** Something shared into KueVault from another app. */
     data object Shared : Screen()
 
@@ -367,6 +384,7 @@ internal fun iconOf(s: Section): String =
         Section.FILMS -> KueSettings.Icons.FILM
         Section.DOCUMENTS -> KueSettings.Icons.DOCUMENT
         Section.THINGS -> KueSettings.Icons.THINGS
+        Section.SEALED -> KueSettings.Icons.LOCK
         Section.BACKUPS -> KueSettings.Icons.BACKUP
         Section.MAIL -> MailIcons.MAIL
     }
@@ -397,10 +415,20 @@ object Ui {
                     is Screen.AddPlace -> s.forSection?.let { Screen.ChooseHome(it) } ?: Screen.Places
                     is Screen.MailOpen -> Screen.Mail
                     is Screen.ChooseHome -> if (s.section == Section.MAIL) Screen.Mail else Screen.Hub
+                    is Screen.BoxView -> Screen.Boxes
+                    Screen.Boxes,
+                    Screen.RunsOut,
+                    Screen.Trusted -> Screen.Things
+                    is Screen.CloudForm -> if (s.again != null) Screen.Places else Screen.AddPlace(s.forSection)
                     else -> Screen.Hub
                 }
         }
-        LaunchedEffect(Incoming.count) { if (Incoming.waiting()) screen = Screen.Shared }
+        LaunchedEffect(Incoming.count) {
+            if (Incoming.box.isNotEmpty()) {
+                screen = Screen.BoxView(Incoming.box)
+                Incoming.box = ""
+            } else if (Incoming.waiting()) screen = Screen.Shared
+        }
         LaunchedEffect(Vault.places.size) {
             if (Vault.places.isNotEmpty()) {
                 Work.readSpace(context)
@@ -423,6 +451,7 @@ object Ui {
                                             when {
                                                 section == Section.THINGS -> Screen.Things
                                                 section == Section.MAIL -> Screen.Mail
+                                                section == Section.SEALED -> Screen.Sealed
                                                 Vault.homeOf(section) == null && Library.of(section).isEmpty() ->
                                                     Screen.ChooseHome(section)
                                                 else -> Screen.Files(section)
@@ -437,7 +466,11 @@ object Ui {
                                     asks,
                                     onAdd = { screen = Screen.AddPlace(null) },
                                     onChoose = { screen = Screen.ChooseHome(it) },
-                                    onPassword = { screen = Screen.HomeForm(null, it) },
+                                    onPassword = {
+                                        screen =
+                                            if (it.kind == PlaceKind.CLOUD) Screen.CloudForm(null, it)
+                                            else Screen.HomeForm(null, it)
+                                    },
                                 )
                             Screen.Settings ->
                                 Settings(
@@ -454,6 +487,12 @@ object Ui {
                             is Screen.Amazon,
                             is Screen.Ask,
                             Screen.Shared -> ThingsUi.Show(s) { screen = it }
+                            Screen.Sealed,
+                            Screen.Boxes,
+                            is Screen.BoxView,
+                            Screen.RunsOut,
+                            Screen.Trusted,
+                            is Screen.CloudForm -> KeepPages.Show(s, asks) { screen = it }
                             Screen.Mail ->
                                 MailUi.Show(
                                     onBack = { screen = Screen.Hub },
@@ -470,7 +509,7 @@ object Ui {
                                     onKeep = { archive -> screen = Screen.ChooseKeep(s.section, archive) },
                                 )
                             is Screen.ChooseKeep ->
-                                ChooseKeep(s.section, s.archive, onDone = { screen = Screen.Files(s.section) })
+                                ChooseKeep(s.section, s.archive, onDone = { screen = if (s.section == Section.SEALED) Screen.Sealed else Screen.Files(s.section) })
                             is Screen.ChooseHome ->
                                 ChooseHome(
                                     s.section,
@@ -492,6 +531,7 @@ object Ui {
                                                 }
                                             screen =
                                                 if (s.section == Section.THINGS) Screen.Things
+                                                else if (s.section == Section.SEALED) Screen.Sealed
                                                 else Screen.Files(s.section)
                                         },
                                     onAdd = { screen = Screen.AddPlace(s.section) },
@@ -504,6 +544,7 @@ object Ui {
                                         asks.addGoogle(s.forSection)
                                     },
                                     onHome = { screen = Screen.HomeForm(s.forSection) },
+                                    onCloud = { screen = Screen.CloudForm(s.forSection) },
                                     onBack = { screen = s.forSection?.let { Screen.ChooseHome(it) } ?: Screen.Places },
                                 )
                             is Screen.HomeForm ->
@@ -771,7 +812,9 @@ object Ui {
         var section by remember { mutableStateOf<Section?>(null) }
         var order by remember { mutableStateOf(Library.Order.NEWEST) }
         val labels = Vault.places.associate { it.id to it.label }
-        val found = Library.search(Library.items.toList(), query, section, labels, order)
+        // Sealed files are searched on their own page: here they would only be a jumble.
+        val found =
+            Library.search(Library.items.filter { it.section != Section.SEALED }, query, section, labels, order)
         Column(Modifier.fillMaxSize()) {
             Title("Search everything")
             Column(Modifier.padding(horizontal = 16.dp)) {
@@ -783,7 +826,7 @@ object Ui {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Chip("All", section == null) { section = null }
-                    for (s in Section.entries) Chip(s.title, section == s) { section = if (section == s) null else s }
+                    for (s in Section.entries) if (s != Section.SEALED) Chip(s.title, section == s) { section = if (section == s) null else s }
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -817,7 +860,9 @@ object Ui {
                 Words("Connect a place first, in Places.", 15, K.Soft, modifier = Modifier.padding(horizontal = 16.dp))
             else if (found.isEmpty() && !Work.reading)
                 Words(
-                    if (query.isBlank()) "Nothing in your places yet." else "Nothing matches.",
+                    if (order == Library.Order.TWICE) "Nothing is there twice."
+                    else if (query.isBlank()) "Nothing in your places yet."
+                    else "Nothing matches.",
                     15,
                     K.Soft,
                     modifier = Modifier.padding(horizontal = 16.dp),
@@ -956,7 +1001,7 @@ object Ui {
                         if (q?.limit != null) Meter(q.fraction, if (q.fraction >= Vault.NEARLY) K.Warn else K.KueBlue)
                         if (p.id in Work.signInAgain) Button("Sign in again", main = true) { asks.signInAgain(p.email) }
                         Work.unreachable[p.id]?.let { Words(it, 12, K.Warn) }
-                        if (p.kind == PlaceKind.HOME && Secrets.read(LocalContext.current, p.id) == null)
+                        if (p.kind != PlaceKind.GOOGLE && Secrets.read(LocalContext.current, p.id) == null)
                             Button("Type the password again", main = true) { onPassword(p) }
                         if (confirm == p.id) {
                             Words(
@@ -1104,7 +1149,7 @@ object Ui {
                     val choices = Vault.places.filter { it.id !in taken && it.kind != PlaceKind.GOOGLE }
                     if (choices.isEmpty())
                         Words(
-                            "Connect your own drive first: Places › Connect a place › Home computer or network drive. Backup copies and archives go to your own drives (and later OneDrive or Dropbox), not to Google accounts.",
+                            "Connect your own drive first: Places › Connect a place › Home computer or network drive, or Another cloud. Backup copies and archives go to your own drives and clouds, not to Google accounts.",
                             13,
                             K.Soft,
                         )
@@ -1138,7 +1183,7 @@ object Ui {
 
     /** What kind of place to connect. */
     @Composable
-    private fun AddPlace(onGoogle: () -> Unit, onHome: () -> Unit, onBack: () -> Unit) {
+    private fun AddPlace(onGoogle: () -> Unit, onHome: () -> Unit, onCloud: () -> Unit, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             Title("Connect a place", onBack)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -1157,7 +1202,13 @@ object Ui {
                                 .clip(RoundedCornerShape(12.dp))
                                 .then(
                                     if (kind.ready)
-                                        Modifier.clickable { if (kind == PlaceKind.GOOGLE) onGoogle() else onHome() }
+                                        Modifier.clickable {
+                                            when (kind) {
+                                                PlaceKind.GOOGLE -> onGoogle()
+                                                PlaceKind.CLOUD -> onCloud()
+                                                else -> onHome()
+                                            }
+                                        }
                                     else Modifier
                                 )
                                 .padding(vertical = 12.dp)
@@ -1168,6 +1219,8 @@ object Ui {
                                     PlaceKind.GOOGLE -> "The phone asks which Google account"
                                     PlaceKind.HOME ->
                                         "A shared folder on your computer or network drive, over the home Wi-Fi"
+                                    PlaceKind.CLOUD ->
+                                        "Nextcloud, ownCloud, Koofr, pCloud, or any with a WebDAV address"
                                     else -> kind.coming
                                 },
                                 12,
@@ -1423,7 +1476,7 @@ object Ui {
                 ) {
                     KueSettings.Toggle(
                         "Warranty reminders",
-                        "30 days and 7 days before a warranty in My things ends.",
+                        "30 days and 7 days before a warranty in My things ends. Also what runs out, and what was lent and isn't back.",
                         allowed,
                         look,
                     ) {
@@ -1470,7 +1523,7 @@ object Ui {
                         { flip("privacy|What leaves this phone") },
                     ) {
                         Words(
-                            "In each place, KueVault can only see the files it puts in its own KueVault folder. Your files go straight between this phone and your own places. There is no KueVault server. Receipts, labels and manuals are read on this phone; the only thing sent anywhere else is a product's barcode number, to Open Products Facts, when you scan one. Home computer passwords stay on this phone, locked.",
+                            "In each place, KueVault can only see the files it puts in its own KueVault folder. Your files go straight between this phone and your own places. There is no KueVault server. Receipts, labels and manuals are read on this phone; the only thing sent anywhere else is a product's barcode number, to Open Products Facts, when you scan one. Sealed files are locked on this phone before they go: their place never sees what is in them or what they are called. Passwords for home computers and clouds, and the seal's key, stay on this phone, locked.",
                             13,
                             K.Soft,
                         )
@@ -1488,6 +1541,8 @@ object Ui {
                                 Vault.forgetAll()
                                 Library.forgetAll()
                                 Things.forgetAll()
+                                Keeps.forgetAll()
+                                Sealer.forget(context)
                                 Work.told = "Forgotten. Your files are still in your places."
                             }
                         }

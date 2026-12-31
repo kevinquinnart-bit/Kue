@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuevault
 
 import android.content.Context
@@ -22,6 +22,8 @@ enum class Section(val title: String, val colour: Long, val ready: Boolean, val 
     DOCUMENTS("Documents", 0xFFC9A3FF, true, ""),
     /** Everything the person owns, each with its receipt, warranty, manual and photos. */
     THINGS("My things", 0xFF4FD1C5, true, ""),
+    /** Files locked on the phone before they go anywhere: their place sees only a jumble. */
+    SEALED("Sealed", 0xFFFF8FA3, true, ""),
     BACKUPS("Backups", 0xFFB9C2D3, false, "Backups arrive with the new-phone move"),
     /**
      * Old mail brought out of Gmail. Its place is where each year's copy goes: one Google account or a home computer.
@@ -33,6 +35,8 @@ enum class Section(val title: String, val colour: Long, val ready: Boolean, val 
 enum class PlaceKind(val title: String, val ready: Boolean, val coming: String) {
     GOOGLE("Google Drive", true, ""),
     HOME("Home computer or network drive", true, ""),
+    /** Any cloud with a WebDAV address: Nextcloud, ownCloud, Koofr, pCloud, a network drive's own. */
+    CLOUD("Another cloud", true, ""),
     ONEDRIVE("OneDrive", false, "OneDrive comes once KueVault is registered with Microsoft"),
     DROPBOX("Dropbox", false, "Dropbox comes once KueVault is registered with Dropbox"),
 }
@@ -249,7 +253,7 @@ object Vault {
         archives.entries.removeAll { it.value == id }
         quotas.remove(id)
         prefs().edit().remove("used.$id").remove("limit.$id").apply()
-        if (place.kind == PlaceKind.HOME) Secrets.forget(app, id)
+        if (place.kind == PlaceKind.HOME || place.kind == PlaceKind.CLOUD) Secrets.forget(app, id)
         save()
         Library.tidy()
         Report.note("place taken out: " + describe(place))
@@ -309,7 +313,7 @@ object Vault {
 
     /** Forgets everything KueVault keeps on this phone. The files in the places are left as they are. */
     fun forgetAll() {
-        for (p in places) if (p.kind == PlaceKind.HOME) Secrets.forget(app, p.id)
+        for (p in places) if (p.kind == PlaceKind.HOME || p.kind == PlaceKind.CLOUD) Secrets.forget(app, p.id)
         places.clear()
         homes.clear()
         copies.clear()
@@ -359,7 +363,7 @@ object Vault {
     fun describe(place: Place): String =
         place.kind.title +
             " " +
-            if (place.kind == PlaceKind.GOOGLE) hidden(place.email) else place.share + " on " + place.host
+            if (place.kind == PlaceKind.GOOGLE) hidden(place.email) else if (place.kind == PlaceKind.CLOUD) "a cloud" else place.share + " on " + place.host
 
     /** An address shortened for the report: "kq…@gmail.com". */
     fun hidden(email: String): String {

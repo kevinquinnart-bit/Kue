@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuevault
 
 import android.content.Context
@@ -83,6 +83,8 @@ object Library {
         NEWEST("Newest"),
         NAME("Name"),
         BIGGEST("Biggest"),
+        /** Only what is there more than once. */
+        TWICE("Twice"),
     }
 
     /**
@@ -118,8 +120,21 @@ object Library {
             Order.NEWEST -> found.sortedByDescending { it.modifiedMs }
             Order.NAME -> found.sortedBy { plain(it.name) }
             Order.BIGGEST -> found.sortedByDescending { it.size }
+            Order.TWICE -> twice(found)
         }
     }
+
+    /**
+     * Files that look like the same one kept twice in the same place: the same size, and the same name but for a "(2)".
+     * A backup copy in another place is meant to be there, so it doesn't count. The most room to be had back first.
+     */
+    fun twice(all: List<Store.Item>): List<Store.Item> =
+        all.filter { it.size > 0 && it.section != Section.SEALED }
+            .groupBy { Triple(it.placeId, it.size, plain(it.name.replace(Regex(" ?\\([0-9]{1,3}\\)(?=\\.|$)"), "").replace(Regex("(?i)^copy of | - copy"), ""))) }
+            .values
+            .filter { it.size > 1 }
+            .sortedByDescending { it[0].size * (it.size - 1) }
+            .flatten()
 
     /** Lower case, accents taken off, anything but letters and numbers turned to spaces. */
     fun plain(text: String): String =

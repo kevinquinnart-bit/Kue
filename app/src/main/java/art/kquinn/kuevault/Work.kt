@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuevault
 
 import android.content.Context
@@ -58,6 +58,13 @@ object Work {
                     null
                 } else HomeStore(place, password)
             }
+            PlaceKind.CLOUD -> {
+                val password = Secrets.read(context, place.id)
+                if (password == null) {
+                    unreachable[place.id] = "Its password needs typing in again."
+                    null
+                } else DavStore(place, password)
+            }
             else -> null
         }
 
@@ -80,7 +87,7 @@ object Work {
                 withContext(Dispatchers.IO) {
                     runCatching { store.space() }.onFailure { failed(place, it, "reading space") }.getOrNull()
                 } ?: continue
-            if (place.kind == PlaceKind.HOME) unreachable.remove(place.id)
+            if (place.kind != PlaceKind.GOOGLE) unreachable.remove(place.id)
             Vault.keepQuota(place.id, quota)
         }
     }
@@ -105,7 +112,7 @@ object Work {
                             .onFailure { failed(place, it, "reading the library") }
                             .getOrNull()
                     } ?: continue
-                if (place.kind == PlaceKind.HOME) unreachable.remove(place.id)
+                if (place.kind != PlaceKind.GOOGLE) unreachable.remove(place.id)
                 read[place.id] = list
             }
             Library.replace(read)
@@ -141,7 +148,7 @@ object Work {
     }
 
     /** Puts files from the phone into [section]'s own place. When that place is full, it says so and stops. */
-    suspend fun upload(context: Context, section: Section, uris: List<Uri>) {
+    suspend fun upload(context: Context, section: Section, uris: List<Uri>, called: String? = null) {
         val place =
             Vault.homeOf(section)
                 ?: run {
@@ -156,7 +163,7 @@ object Work {
                 }
         var done = 0
         for (uri in uris) {
-            val (name, size, mime) = withContext(Dispatchers.IO) { describe(context, uri) }
+            val (name, size, mime) = withContext(Dispatchers.IO) { describe(context, uri) }.let { if (called == null) it else it.copy(first = called) }
             if (Vault.room(section, size.coerceAtLeast(0)) == Room.FULL) {
                 problem =
                     place.label +
@@ -165,13 +172,15 @@ object Work {
                         " in Places."
                 break
             }
-            doing = "Uploading $name · 0%"
+            doing = if (section == Section.SEALED) "Sealing $name" else "Uploading $name · 0%"
             val item =
                 withContext(Dispatchers.IO) {
                     runCatching {
-                        store.upload(context, section, uri, name, mime, size) { p ->
-                            doing = "Uploading $name · $p%"
-                        }
+                        if (section == Section.SEALED) Sealer.putIn(context, store, uri, name) { p -> doing = "Sealed. Uploading $name · $p%" }
+                        else
+                            store.upload(context, section, uri, name, mime, size) { p ->
+                                doing = "Uploading $name · $p%"
+                            }
                     }
                         .onFailure { failed(place, it, "uploading") }
                         .getOrNull()
@@ -223,17 +232,18 @@ object Work {
                 item.id.hashCode().toUInt().toString(16) + "-" + item.name.replace(Regex("[\\\\/:*?\"<>|]"), "_"),
             )
         if (!file.exists() || (item.size > 0 && file.length() != item.size)) {
-            doing = "Opening " + item.name + " · 0%"
+            val called = Sealer.shown(item)
+            doing = "Opening $called · 0%"
             val ok =
                 withContext(Dispatchers.IO) {
-                    runCatching { store.download(item, file) { p -> doing = "Opening " + item.name + " · $p%" } }
+                    runCatching { store.download(item, file) { p -> doing = "Opening $called · $p%" } }
                         .onFailure { failed(place, it, "downloading") }
                         .isSuccess
                 }
             doing = ""
             if (!ok) {
                 file.delete()
-                problem = unreachable[place.id] ?: (item.name + " didn't download. Check the internet and try again.")
+                problem = unreachable[place.id] ?: (called + " didn't download. Check the internet and try again.")
                 return null
             }
         }
@@ -242,14 +252,26 @@ object Work {
 
     /** Downloads a file and hands it to the app on the phone that opens that kind of file. */
     suspend fun open(context: Context, item: Store.Item) {
-        val file = fetch(context, item) ?: return
+        var file = fetch(context, item) ?: return
+        var mime = item.mime
+        val called = Sealer.shown(item)
+        if (item.section == Section.SEALED) {
+            val jumble = file
+            file =
+                withContext(Dispatchers.IO) { runCatching { Sealer.open(context, jumble, called) } }
+                    .getOrElse {
+                        problem = "$called didn't open: " + (it.message ?: "try again") + "."
+                        return
+                    }
+            mime = HomeStore.mimeOf(called)
+        }
         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
         val view =
             Intent(Intent.ACTION_VIEW)
-                .setDataAndType(uri, item.mime.ifBlank { "*/*" })
+                .setDataAndType(uri, mime.ifBlank { "*/*" })
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching {
-            context.startActivity(Intent.createChooser(view, item.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            context.startActivity(Intent.createChooser(view, called).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
             .onFailure { problem = "No app on this phone opens this kind of file." }
     }
@@ -273,7 +295,7 @@ object Work {
                 runCatching { store.bin(item) }.onFailure { failed(place, it, "binning") }.isSuccess
             }
         if (ok) Library.remove(item)
-        else problem = unreachable[place.id] ?: (item.name + " couldn't be moved to the bin. Try again.")
+        else problem = unreachable[place.id] ?: (Sealer.shown(item) + " couldn't be moved to the bin. Try again.")
     }
 
     /**
@@ -298,6 +320,39 @@ object Work {
         unreachable.remove(place.id)
         result.getOrNull()?.let { Vault.keepQuota(place.id, it) }
         return "Connected"
+    }
+
+    /**
+     * Connects a cloud by its WebDAV address, trying each place its files are likely to be. The place, or null and why
+     * not.
+     */
+    suspend fun connectCloud(context: Context, at: String, user: String, password: String): Pair<Place?, String> {
+        val name = user.trim()
+        val tries = DavStore.tries(at, name)
+        if (tries.isEmpty()) return null to "Type its address, such as cloud.example.org."
+        if (name.isEmpty() || password.isEmpty()) return null to "Type your name there and the app password."
+        doing = "Trying " + DavStore.placeAt(tries.last(), name).label
+        var why = ""
+        try {
+            for (url in tries) {
+                val place = DavStore.placeAt(url, name)
+                val got = withContext(Dispatchers.IO) { runCatching { DavStore(place, password).check() } }
+                val e = got.exceptionOrNull()
+                if (e == null) {
+                    Secrets.keep(context, place.id, password)
+                    Vault.connect(place)
+                    unreachable.remove(place.id)
+                    got.getOrNull()?.let { Vault.keepQuota(place.id, it) }
+                    return place to ""
+                }
+                Report.note("cloud not connected: " + e.javaClass.simpleName)
+                // A name and password turned down says more than an address with nothing at it.
+                if (why.isEmpty() || "turned the name" in e.message.orEmpty()) why = e.message ?: "That didn't work."
+            }
+        } finally {
+            doing = ""
+        }
+        return null to why
     }
 
     // Moving, backup copies and the archive
@@ -363,7 +418,7 @@ object Work {
                 ?: return to.label + " couldn't be read."
         var moved = 0
         for ((i, item) in files.withIndex()) {
-            doing = "Moving " + section.title + " · " + (i + 1) + " of " + files.size + " · " + item.name
+            doing = "Moving " + section.title + " · " + (i + 1) + " of " + files.size + " · " + Sealer.shown(item)
             copy(context, item, a, b, to, there) ?: break
             withContext(Dispatchers.IO) {
                 runCatching { a.bin(item) }.onFailure { failed(from, it, "binning a moved file") }
@@ -408,7 +463,7 @@ object Work {
         val missing = files.filter { sameIn(there, it) == null }
         var done = 0
         for ((i, item) in missing.withIndex()) {
-            doing = "Backup copy of " + section.title + " · " + (i + 1) + " of " + missing.size + " · " + item.name
+            doing = "Backup copy of " + section.title + " · " + (i + 1) + " of " + missing.size + " · " + Sealer.shown(item)
             copy(context, item, a, b, copyPlace, there) ?: break
             done++
         }
@@ -446,7 +501,7 @@ object Work {
         var done = 0
         var freed = 0L
         for ((i, item) in plan.withIndex()) {
-            doing = "Archiving " + section.title + " · " + (i + 1) + " of " + plan.size + " · " + item.name
+            doing = "Archiving " + section.title + " · " + (i + 1) + " of " + plan.size + " · " + Sealer.shown(item)
             copy(context, item, a, b, copyPlace, inCopy) ?: break
             copy(context, item, a, c, archivePlace, inArchive) ?: break
             // Both copies are in and the right size: only now does the original go, for good, freeing its space.

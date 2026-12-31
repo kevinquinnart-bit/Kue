@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuevault
 
 import android.Manifest
@@ -98,6 +98,8 @@ class MainActivity : ComponentActivity() {
         Vault.init(this)
         Library.init(this)
         Things.init(this)
+        Keeps.init(this)
+        Sealer.init(this)
         Mail.init(this)
         // Android 13 and later: allow notices once, so the "KueVault is on" notice after an update can show, as in
         // KueSounds. Asked once only; warranty reminders still ask for themselves.
