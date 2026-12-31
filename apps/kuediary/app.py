@@ -15,6 +15,7 @@ plist = {
     'CFBundleDocumentTypes': [{'CFBundleTypeName': 'Calendar', 'LSHandlerRank': 'Alternate', 'LSItemContentTypes': ['com.apple.ical.ics']}],
     'LSSupportsOpeningDocumentsInPlace': True,
 }
+# The iPhone's question comes with the first notice there is to plan.
 background = [
     'Host.leaving += { art.kquinn.kuediary.Notices.schedule() }',
     # Once KueDiary may tell of things itself, the copy among the iPhone's calendars tells of none.
@@ -59,18 +60,6 @@ edits = {
     ],
     'WaysPage.kt': [
         (re.compile(r'        if \(!Notices\.exact\(context\)\) \{\n.*?\n        \}\n', re.S), ''),
-    ],
-    # An iPhone asks for notices once, so it is the first time there is something in the diary to remind of.
-    'Ui.kt': [
-        ('''        LaunchedEffect(Unit) {
-            if (Reopen.mayAsk(noticeContext)) askNotices.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-''', '''        val reminds = Diary.events.values.any { !it.deleted && (it.task || it.reminders.isNotEmpty()) }
-        LaunchedEffect(reminds) {
-            if (reminds && !Notices.allowed(noticeContext)) askNotices.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-'''),
-        ('                if (ok) Reopen.catchUp(noticeContext)\n', ''),
     ],
     'Edit.kt': [
         (re.compile(r'        val pick =\n            rememberLauncherForActivityResult\(ActivityResultContracts\.StartActivityForResult\(\)\) \{ got ->\n                val uri = got\.data.*?\n            \}\n', re.S),

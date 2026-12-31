@@ -182,12 +182,15 @@ def gone(*starts):
     return go
 
 
-def quiet(text):
-    """An app whose only notice is that a new one of it is on has none here: the App Store sees to that."""
+def quiet(text, notices):
+    """An app whose only notice is that a new one of it is on has none here: the App Store sees to that. NOTICES are the
+    words for what an app's own are for, where it names only that one."""
     text = re.sub(r', and when a new Kue\w+ is on\."', '."', text)
     m = re.search(r'KueSettings\.Toggle\("Notices", "When a new (Kue\w+) is on\."', text)
     if not m:
         return text
+    if notices:
+        return text.replace(f'"When a new {m.group(1)} is on."', json.dumps(notices, ensure_ascii=False))
     end = closing(text, text.index('{', closing(text, text.index('(', m.start())))) + 1
     text = text[:m.start()] + f'KueSettings.Note("{m.group(1)} sends no notices.", look)' + text[end:]
     return text.replace('"Notices: " + if (allowed) "on" else "off"', '"None sent"')
@@ -195,7 +198,7 @@ def quiet(text):
 
 def settings(app):
     """What apps/APP/app.py says about the app."""
-    said = dict(name=app, page=0xFF0E1626, light=False, skip=[], edits={}, saved=[], unkept=[], parts=[], plist={}, colour='#0E1626',
+    said = dict(name=app, page=0xFF0E1626, light=False, skip=[], edits={}, saved=[], unkept=[], notices='', parts=[], plist={}, colour='#0E1626',
                 activity='MainActivity', application=None, everywhere=[], keep=[], background=[], schemes=[], queries=[],
                 frameworks=[], libraries=[], entitlements={}, files=[], swift=[], packages=[], fetched={}, given=[],
                 cut=cut, drop=drop, without=without, instead=instead, gone=gone, re=re)
@@ -412,7 +415,7 @@ def patterns(text):
 
 
 def ported(text, app, said, name):
-    for one in said['edits'].get(name, []) + said['everywhere'] + WORDS + [quiet]:
+    for one in said['edits'].get(name, []) + said['everywhere'] + WORDS + [lambda t: quiet(t, said['notices'])]:
         if callable(one):
             text = one(text)
             continue

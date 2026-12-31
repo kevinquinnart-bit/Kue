@@ -1,4 +1,4 @@
-# v2026.12.30
+# v2026.12.31
 name = 'KueTV'
 page = 0xFF0B1020
 parts = ['google', 'media', 'films', 'pictures', 'speech', 'microphone', 'photos']
@@ -146,6 +146,37 @@ edits = {
     ] + drop('android.media.tv.TvContract', 'android.media.tv.TvInputManager'),
     'Provider.kt': [
         (re.compile(r'\n *\.dns\(KueDns\)'), ''),
+    ],
+    # An iPhone tells of a programme by itself, KueTV open or closed: each one to come is planned with it.
+    'Reminders.kt': [
+        (re.compile(r'    private fun alarm\(context: Context, id: Int\): PendingIntent =.*?(?=    /\*\* Sets every alarm again)', re.S), ''),
+        ('        for (reminder in all(context)) arm(context, reminder)\n', '''        kue.base.Notices.keep(NotificationChannel("reminders", "Programme reminders", NotificationManager.IMPORTANCE_HIGH))
+        // With KueTV in front the reminder pops up there instead.
+        kue.base.Notices.hushed += "programme|"
+        kue.base.Notices.unplan("programme|") {
+            for (r in all(context).filter { it.startMs - 60_000 > System.currentTimeMillis() }.take(60))
+                kue.base.Notices.plan("programme|" + r.id, r.startMs - 60_000, notice(context, r))
+        }
+'''),
+        ('        arm(context, reminder)\n', '        arm(context)\n'),
+        ("        val alarms = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager\n        for (old in all(context)) runCatching { alarms.cancel(alarm(context, old.id)) }\n", ''),
+        ("        runCatching {\n            (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(alarm(context, reminder.id))\n        }\n", '        arm(context)\n'),
+        instead('notify', '''    private fun notice(context: Context, reminder: Reminder): Notification =
+        Notification.Builder(context, "reminders")
+            .setContentTitle("Starting soon on " + reminder.channel)
+            .setContentText(reminder.title)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    context,
+                    reminder.id,
+                    OneScreen.intent(context),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+            )
+            .build()
+'''),
+        without('ReminderReceiver'),
+        *drop('android.app.AlarmManager', 'android.content.BroadcastReceiver', 'android.content.Intent'),
     ],
     # Subtitles made from the sound aren't made on an iPhone yet: only the recorder's own are.
     'RecorderWords.kt': [

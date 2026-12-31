@@ -12,6 +12,7 @@ plist = {
     # A journey being followed goes on being followed with KueGo closed.
     'UIBackgroundModes': ['fetch', 'location'],
 }
+notices = 'Before your regular journeys, your stop and the last train home.'
 saved = ['Regular', 'Place', 'Pt', 'Journey', 'Leg', 'Last', 'Kept', 'Stop']
 queries = ['uber', 'bolt', 'freenow', 'gett', 'flixbus', 'waze']
 background = ['''android.content.pm.PackageManager.known += mapOf(
@@ -64,6 +65,8 @@ edits = {
     /** The most notices an iPhone keeps for one app is 64. */
     private const val MOST = 60'''),
         without('Bells.intent', 'ring', 'BellReceiver'),
+        # Asked while KueGo is in front: the notice for the stop comes with it out of sight, when it can't be.
+        ('        if (Where.allowed(app)) runCatching { app.startForegroundService', '        kue.base.Notices.wish()\n        if (Where.allowed(app)) runCatching { app.startForegroundService'),
         ('LocalDateTime.parse(k.began)', 'LocalDateTime.parse(k.began!!)'),
         # The notice itself sounds and shakes: an iPhone lets an app out of sight do neither.
         instead('FollowService.wake', '''    private fun wake() =

@@ -44,7 +44,8 @@ Worth knowing:
 - Send the apps that fit while the rest are being fitted: the Macs are the longest wait, and a later push doesn't stop
   them. One `port/follow.py` at a time: two at once write over each other's `apps/at.json`.
 - An iPhone wakes no app at a set time. Reminders are planned ahead, afresh each time: `kue.base.Notices.unplan("kind") {
-  Notices.plan("kind|...", at, notice) }`, 60 at most.
+  Notices.plan("kind|...", at, notice) }`, 60 at most. The iPhone's question comes with the first of them. `notices` in
+  `app.py` is what an app's notices are for, where its own words name only new versions.
 - In `plist` in `app.py`, `None` takes away a key a part adds. An iPhone takes no notice of `NSAllowsArbitraryLoads` where
   `NSAllowsLocalNetworking` is there too. What is `internal` in `base/` can't be reached from `parts/` and `apps/`.
 - In `steps.json`: `{"notice": "words"}` closes the app, waits for the notice with those words and taps it; `{+4}` in

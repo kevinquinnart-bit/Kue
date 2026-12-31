@@ -10,6 +10,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import java.util.concurrent.CopyOnWriteArrayList
+import platform.UIKit.UIApplication
+import platform.UIKit.UIApplicationState
 import platform.UserNotifications.UNAuthorizationOptionAlert
 import platform.UserNotifications.UNAuthorizationOptionBadge
 import platform.UserNotifications.UNAuthorizationOptionSound
@@ -213,10 +215,38 @@ object Notices {
         )
     }
 
+    /** What was planned before the phone's owner had said yes or no, waiting for the answer. */
+    private val waiting = LinkedHashMap<String, Pair<Long, Notification>>()
+    private var asking = false
+
+    /**
+     * Has the iPhone ask, once, whether the app may send notices, when it never has. It is done as there is first
+     * something to tell, with the app in front, so the question comes when it is plain what it is for.
+     */
+    fun wish(then: () -> Unit = {}) = Phone.onMain {
+        val front = UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateActive
+        if (allowed || refused || asking || !front) return@onMain
+        asking = true
+        ask { yes ->
+            asking = false
+            if (yes) then()
+        }
+    }
+
+    private fun later(name: String, at: Long, n: Notification) = Phone.onMain {
+        waiting[name] = at to n
+        wish {
+            val held = waiting.toList()
+            waiting.clear()
+            for ((called, what) in held) plan(called, what.first, what.second)
+        }
+    }
+
     /**
      * A notice for later, shown by the phone itself at [at] (thousandths of a second since 1970), the app open or not.
      */
     fun plan(name: String, at: Long, n: Notification) {
+        if (!allowed && !refused) return later(name, at, n)
         val wait = (at - nowMillis()) / 1000.0
         if (wait <= 0) return
         val when_ = UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(wait, false)
@@ -235,6 +265,7 @@ object Notices {
      */
     fun unplan(start: String, then: () -> Unit = {}) {
         val turn = synchronized(turns) { ((turns[start] ?: 0) + 1).also { turns[start] = it } }
+        Phone.onMain { for (name in waiting.keys.filter { it.startsWith(start) }) waiting.remove(name) }
         centre.getPendingNotificationRequestsWithCompletionHandler { all ->
             val gone =
                 all.orEmpty()

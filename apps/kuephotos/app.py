@@ -34,9 +34,16 @@ edits = {
         ('File(app.filesDir, "locked")', 'File(app.noBackupFilesDir, "locked")'),
         ('Set a PIN, pattern or fingerprint for the phone first: the locked place opens with it.', 'Set a passcode on the iPhone first: the locked place opens with it.'),
         ('Opens with your fingerprint, face or PIN.', 'Opens with your face, finger or passcode.'),
+        ('They are not backed up, and deleting KuePhotos deletes them.',
+         'They are not backed up, and deleting KuePhotos deletes them. The ones they were copied from wait for 30 days in Photos, under Recently Deleted: clear that too.'),
         ("Your camera's own settings have a switch for it, usually called location tags.",
          "The camera's switch for it is in Settings, under Privacy and Security, Location Services."),
         ("The word reader isn't on this phone yet. It comes from Google Play by itself: try again in a minute.", "The words couldn't be read. Try again."),
+    ],
+    # The iPhone keeps what is deleted for a month, a photo that was locked away among it, so that is said.
+    'Grid.kt': [
+        ('after = got.size.toString() + " locked away"',
+         'after = got.size.toString() + " locked away. Now clear Recently Deleted in Photos: they wait there for 30 days."'),
     ],
     'Viewer.kt': [
         ('"Edit in another app"', '"Mark it up"'),
@@ -53,7 +60,7 @@ edits = {
         ('import android.provider.MediaStore\n', ''),
     ],
     'SettingsPage.kt': [
-        ('The looking is done on this phone. Off, what it found is forgotten.', 'The looking is done on this phone, while KuePhotos is open. Off, what it found is forgotten.'),
+        ('The looking is done on this phone. Off, what it found is forgotten.', 'The looking is done on this phone, while KuePhotos is open. Only the names of places come from Apple Maps. Off, what it found is forgotten.'),
         ('            KueSettings.Place("notices", "Notifications", null, "Update notice"),\n', ''),
         ('"Update notice: " + if (allowed) "on" else "off"', '"None sent"'),
         (re.compile(r'                    KueSettings\.Toggle\("Update notice", "Says when a new KuePhotos is on\.".*?\n                    \}\n', re.S),

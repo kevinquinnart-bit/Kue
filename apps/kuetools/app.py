@@ -13,6 +13,7 @@ plist = {
     'NSCalendarsFullAccessUsageDescription': 'To put something from a code in your calendar when you ask.',
 }
 # The tuner plays a note while it listens.
+notices = 'When a timer is up.'
 background = ['android.media.AudioRecord.sounds = true']
 edits = {
     # An iPhone gives no app how light it is, nor how strong the Wi-Fi is.
