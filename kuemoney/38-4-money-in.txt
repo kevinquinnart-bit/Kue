@@ -8,28 +8,14 @@
   $0.00
   Money out
   $0.00
+* Safe to spend today, $27.16, Until Sun 31 Jan, with everything due paid
+  Safe to spend today
+  $27.16
+  Until Sun 31 Jan, with everything due paid
   KEEP IT UP TO DATE
   Start below: tap the usual items in each section to add what you have, and add anything else of your own.
 * Money in
   Money in
-* + Wages
-  + Wages
-* + Self-employed income
-  + Self-employed income
-* + Pension
-  + Pension
-* + Benefits
-  + Benefits
-* + Child Benefit
-  + Child Benefit
-* + Rental income
-  + Rental income
-* + Maintenance received
-  + Maintenance received
-* + Other income
-  + Other income
-* + Something else
-  + Something else
 * Housing and debts
   Housing and debts
 * + Mortgage
@@ -48,6 +34,8 @@
   + Credit card or loan
 * + Something else
   + Something else
+* Utilities
+  Utilities
   WAYS TO SAVE
   Fill in your budget, or bring in your spending, and ideas to save will show here.
 * Budget
