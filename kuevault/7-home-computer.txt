@@ -1,16 +1,13 @@
   KueVault
-  Connect a place
-  Storage you own. More than one Google account is fine: each is its own place.
-* Google Drive, The phone asks which Google account
-  Google Drive
-  The phone asks which Google account
-* Home computer or network drive, A shared folder on your computer or network drive, over the home Wi-Fi
   Home computer or network drive
-  A shared folder on your computer or network drive, over the home Wi-Fi
-* Another cloud, Nextcloud, ownCloud, Koofr, pCloud, or any with a WebDAV address
-  Another cloud
-  Nextcloud, ownCloud, Koofr, pCloud, or any with a WebDAV address
-  OneDrive
-  OneDrive comes once KueVault is registered with Microsoft
-  Dropbox
-  Dropbox comes once KueVault is registered with Dropbox
+  DESKTOP-KQ or 192.168.1.20
+  Vault
+  anna
+  Share a folder first. On Windows: right-click the folder › Properties › Sharing › Share. On a network drive: its own set
+  Computer's name or address
+  Shared folder's name
+  The computer's sign-in name
+  The computer's password
+  The password stays on this phone, locked by the phone itself.
+* Connect
+  Connect

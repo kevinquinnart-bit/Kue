@@ -28,7 +28,7 @@ Stopped part way through its pages. Builds for a real iPhone.
 
 ## [KueVault](kuevault)
 
-Stopped part way through its pages. Builds for a real iPhone.
+Went through its pages. Builds for a real iPhone.
 
 <img src="kuevault/light.png" width="24%" alt="KueVault"> <img src="kuevault/runs-1.png" width="24%" alt="KueVault"> <img src="kuevault/trust-2-paper.png" width="24%" alt="KueVault"> <img src="kuevault/box-4-label.png" width="24%" alt="KueVault">
 

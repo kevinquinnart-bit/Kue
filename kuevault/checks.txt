@@ -1,4 +1,3 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 33: no "Keep" on the page
-Test Case '-[Checks.Checks testPages]' failed (520.587 seconds).
-** TEST EXECUTE FAILED **
+Test Case '-[Checks.Checks testPages]' passed (559.399 seconds).
+** TEST EXECUTE SUCCEEDED **

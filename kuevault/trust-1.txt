@@ -8,5 +8,7 @@
   Where the files are
   No storage is connected yet.
   In each, look in the folder called KueVault. Passwords are not written here on purpose.
+  What runs out
+  Passport, 14 March 2027
   Boxes
   Christmas 1, LoftTree lights
