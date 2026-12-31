@@ -42,6 +42,9 @@ object Norway {
 
     const val HOUR = 3_600_000L
 
+    /** Which app is asking, and where to write to about it: they stop answering an app whose maker they can't reach. */
+    internal val WHO = "KueDiary/" + BuildConfig.VERSION_NAME + " github.com/kevinquinnart-bit/Kue bendlebury@gmail.com"
+
     /** What their licence asks to be said. */
     const val CREDIT = "Based on data from MET Norway (api.met.no), CC BY 4.0"
 
@@ -81,7 +84,7 @@ object Norway {
         val ask =
             Request.Builder()
                 .url(base)
-                .header("User-Agent", "KueDiary/" + BuildConfig.VERSION_NAME + " github.com/kevinquinnart-bit/Kue")
+                .header("User-Agent", WHO)
         kept?.optString("modified")?.ifEmpty { null }?.let { if (body != null) ask.header("If-Modified-Since", it) }
         return runCatching {
             http.newCall(ask.build()).execute().use { r ->
