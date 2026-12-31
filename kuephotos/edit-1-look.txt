@@ -1,0 +1,36 @@
+  KuePhotos
+* Leave it as it was
+* Photos
+  Photos
+* Settings
+  Tue 12 May
+  Fri 30 Mar 2018
+  Yesterday
+  Wed 8 Aug 2012
+  Sun 13 Mar 2011
+  IMG_0111.HEIC
+* As it is
+  As it is
+* Bright
+  Bright
+* Film
+  Film
+* Cool
+  Cool
+* Faded
+  Faded
+  Hold the photo to see it as it was.
+* Look
+  Look
+* Light
+  Light
+* Albums
+  Albums
+* Shape
+  Shape
+* Favourites
+  Favourites
+* Hide
+  Hide
+* Draw
+  Draw

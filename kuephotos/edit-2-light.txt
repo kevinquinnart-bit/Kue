@@ -1,0 +1,45 @@
+  KuePhotos
+* Leave it as it was
+* Photos
+  Photos
+* Settings
+  Tue 12 May
+  Fri 30 Mar 2018
+  Yesterday
+  Wed 8 Aug 2012
+  Sun 13 Mar 2011
+  IMG_0111.HEIC
+* Better by itself
+  Better by itself
+  Light
+  0
+  Light, 0
+  Contrast
+  0
+  Contrast, 0
+  Colour
+  0
+  Colour, 0
+  Warmth
+  0
+  Warmth, 0
+  Fade
+  0
+  Fade, 0
+  Dark corners
+  0
+  Dark corners, 0
+* Look
+  Look
+* Light
+  Light
+* Albums
+  Albums
+* Shape
+  Shape
+* Favourites
+  Favourites
+* Hide
+  Hide
+* Draw
+  Draw

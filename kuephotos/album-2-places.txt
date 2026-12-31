@@ -1,0 +1,20 @@
+  KuePhotos
+  Places
+* Guildhall, York, United Kingdom · 1
+  Guildhall
+  York, United Kingdom · 1
+* Ocean Beach, San Francisco County, United States · 1
+  Ocean Beach
+  San Francisco County, United States · 1
+* Hvolsvöllur, Southern Region, Iceland · 1
+  Hvolsvöllur
+  Southern Region, Iceland · 1
+* Djúpivogur, Eastern Region, Iceland · 1
+  Djúpivogur
+  Eastern Region, Iceland · 1
+* Fosshóll, Northeastern Region, Iceland · 1
+  Fosshóll
+  Northeastern Region, Iceland · 1
+* Inverness, Marin County, United States · 1
+  Inverness
+  Marin County, United States · 1

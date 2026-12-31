@@ -1,0 +1,42 @@
+  KuePhotos
+* Leave it as it was
+* Photos
+  Photos
+* Settings
+  Tue 12 May
+  Fri 30 Mar 2018
+  Yesterday
+  Wed 8 Aug 2012
+  Sun 13 Mar 2011
+  IMG_0111.HEIC
+* As it is
+  As it is
+* Square
+  Square
+* 4 by 5
+  4 by 5
+* 3 by 2
+  3 by 2
+* Wide
+  Wide
+  Straighten
+  0.0°
+  Straighten, 0.0°
+* Turn
+  Turn
+* Mirror
+  Mirror
+* Look
+  Look
+* Light
+  Light
+* Albums
+  Albums
+* Shape
+  Shape
+* Favourites
+  Favourites
+* Hide
+  Hide
+* Draw
+  Draw

@@ -1,0 +1,6 @@
+  KuePhotos
+  Locked
+  Not opened.
+* Open
+  Open
+  Kept only inside KuePhotos on this phone. They are not backed up, and deleting KuePhotos deletes them. The ones they wer
