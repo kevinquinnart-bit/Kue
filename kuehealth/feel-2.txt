@@ -1,0 +1,31 @@
+  KueHealth
+  How you feel
+  Sore knee
+* Headache
+  Headache
+* Back pain
+  Back pain
+* Joint pain
+  Joint pain
+* Stomach
+  Stomach
+* Tired
+  Tired
+* Dizzy
+  Dizzy
+* Anxious
+  Anxious
+* Cough
+  Cough
+* Rash
+  Rash
+  Or something else
+  Or something else
+  WHAT GOES WITH WHAT
+  KueHealth looks through your last month for things that go together: sleep, walking and water with how you felt and what
+  THE LAST MONTH
+  Headache: on 1 day, 5 out of 10 on average, worst 5 on 31 Dec 2026
+  WRITTEN DOWN
+  Headache, 5 of 10
+* Take it out
+  Today, 5:23 am

@@ -1,0 +1,33 @@
+  KueHealth
+* Health
+  Health
+* Settings
+* How you feel, Headache, 5 of 10 · tap to add
+  How you feel
+  Headache, 5 of 10 · tap to add
+* Emergency card, What someone helping you should know
+  Emergency card
+  What someone helping you should know
+  APPOINTMENTS
+* Add an appointment
+  Add an appointment
+  MEDICINES
+* Add a medicine
+  Add a medicine
+  YOUR CARE
+* GP, prescriptions, private cover, Contacts and official pages
+  GP, prescriptions, private cover
+  Contacts and official pages
+  TEST RESULTS
+* Add a test result
+  Add a test result
+  FOR THE DOCTOR
+* Summary to share, Your last 30 days, medicines and results on one page
+  Summary to share
+  Your last 30 days, medicines and results on one page
+* Today
+  Today
+* Readings
+  Readings
+* Record
+  Record

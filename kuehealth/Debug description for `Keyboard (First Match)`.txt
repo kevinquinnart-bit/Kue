@@ -1,0 +1,4 @@
+Query chain:
+ →Find: Target Application 'art.kquinn.kuehealth'
+  ↪︎Find: Descendants matching type Keyboard
+    ↪︎Find: First Match

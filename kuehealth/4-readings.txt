@@ -8,6 +8,9 @@
 * Body age, Add your birthday to see it
   Body age
   Add your birthday to see it
+* Check yourself, Your pulse by the camera, standing from a chair, one leg, and reactions
+  Check yourself
+  Your pulse by the camera, standing from a chair, one leg, and reactions
 * Calories, No app shares this yet
   Calories
   No app shares this yet
@@ -32,11 +35,6 @@
 * Blood sugar, Nothing yet · tap to add
   Blood sugar
   Nothing yet · tap to add
-* Water, Nothing yet · tap to add
-  Water
-  Nothing yet · tap to add
-* Weight
-  Weight
   PLANS
 * Today
   Today

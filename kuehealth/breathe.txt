@@ -1,0 +1,47 @@
+  KueHealth
+* Health
+  Health
+* Settings
+  KueHealth can read more from your watch now.
+* Your pulse by the camera, standing from a chair, one leg, and reactions
+  Your pulse by the camera, standing from a chair, one leg, and reactions
+* Calories, No app shares this yet
+  Calories
+  No app shares this yet
+* Exercise, No app shares this yet
+  Exercise
+  No app shares this yet
+* Active hours, No app shares this yet
+  Active hours
+  No app shares this yet
+* Resting heart rate, No app shares this yet
+  Resting heart rate
+  No app shares this yet
+* Blood oxygen, Nothing yet · tap to add
+  Blood oxygen
+  Nothing yet · tap to add
+* Mood and stress, Nothing yet · tap to add
+  Mood and stress
+  Nothing yet · tap to add
+* Blood pressure, Nothing yet · tap to add
+  Blood pressure
+  Nothing yet · tap to add
+* Blood sugar, Nothing yet · tap to add
+  Blood sugar
+  Nothing yet · tap to add
+* Water, Nothing yet · tap to add
+  Water
+  Nothing yet · tap to add
+* Weight, Nothing yet · tap to add
+  Weight
+  Nothing yet · tap to add
+* Heart rate variability, No app shares this yet
+  Heart rate variability
+  No app shares this yet
+  PLANS
+* Today
+  Today
+* Readings
+  Readings
+* Record
+  Record
