@@ -34,6 +34,11 @@ class WeatherTest {
     }
 
     @Test
+    fun norwayIsToldWhoIsAskingAndWhereToWrite() {
+        assertTrue(Norway.WHO, Regex("KueTV/\\S+ github\\.com/\\S+ \\S+@\\S+\\.com").matches(Norway.WHO))
+    }
+
+    @Test
     fun aPlaceIsSentToAboutAKilometre() {
         assertTrue(Norway.url(54.597285, -5.93012).endsWith("complete?lat=54.60&lon=-5.93"))
     }
