@@ -1,60 +1,68 @@
-Application, 0x1090b9150, pid: 33295, label: 'KueHome' <App element pid: 33295>
-  Window (Main), 0x1090b8dd0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 33295, elementOrHash.elementID: 4318227824.3>
-    Other, 0x1090b0140, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 33295, elementOrHash.elementID: 4315088080.4>
-      Other, 0x1090ad540, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 33295, elementOrHash.elementID: 4319249264.5>
-        Other, 0x1090c8f20, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 33295, elementOrHash.elementID: 4318156368.6>
-          Other, 0x1090b0560, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 33295, elementOrHash.elementID: 4319235248.7>
-            Other, 0x1090a1d20, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 33295, elementOrHash.elementID: 4314949824.8>
-            Other, 0x10909e800, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 33295, elementOrHash.elementID: 4318147024.9>
-            ScrollView, 0x1090cc820, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 33295, elementOrHash.elementID: 4328788992.10>
-              Other, 0x1090cc940, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 33295, elementOrHash.elementID: 105553140542976.11>
-                Other, 0x1090cca60, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 33295, elementOrHash.elementID: 105553140719168.65>
-                  Other, 0x1090ccb80, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 33295, elementOrHash.elementID: 105553140384064.66>
-                  Other, 0x1090ccca0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 33295, elementOrHash.elementID: 105553140399168.67>
-                  Other, 0x1090ccdc0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 33295, elementOrHash.elementID: 105553140717696.68>
-                  Other, 0x1090ccee0, {{0.0, 62.0}, {402.0, 778.0}} <AX element pid: 33295, elementOrHash.elementID: 105553140718144.69>
-                  Other, 0x1090cd000, {{0.0, 62.0}, {402.0, 778.0}} <AX element pid: 33295, elementOrHash.elementID: 105553140722816.70>
-                  Button, 0x1090cd120, {{16.0, 70.0}, {322.0, 48.0}}, label: 'Home' <AX element pid: 33295, elementOrHash.elementID: 105553140721088.71>
-                    Other, 0x1090cd240, {{10.0, 70.0}, {48.0, 48.0}} <AX element pid: 33295, elementOrHash.elementID: 105553140721408.76>
-                    Image, 0x1090cd360, {{60.0, 76.0}, {80.0, 36.0}}, label: 'Home' <AX element pid: 33295, elementOrHash.elementID: 105553140722368.77>
-                  Button, 0x1090cd480, {{338.0, 70.0}, {48.0, 48.0}}, label: 'Settings' <AX element pid: 33295, elementOrHash.elementID: 105553140716608.72>
-                  StaticText, 0x1090cd5a0, {{64.0, 141.7}, {257.3, 21.0}}, label: 'Bluetooth is off' <AX element pid: 33295, elementOrHash.elementID: 105553140721152.73>
-                  Button, 0x1090cd6c0, {{321.3, 128.0}, {70.7, 48.0}}, label: 'Turn on' <AX element pid: 33295, elementOrHash.elementID: 105553140722112.74>
-                    StaticText, 0x1090cd7e0, {{327.3, 141.7}, {58.7, 21.0}}, label: 'Turn on' <AX element pid: 33295, elementOrHash.elementID: 105553140722304.78>
-                  Other, 0x1090cd900, {{16.0, 180.0}, {370.0, 660.0}} <AX element pid: 33295, elementOrHash.elementID: 105553140719616.75>
-                    Other, 0x1090cda20, {{16.0, 180.0}, {370.0, 660.0}} <AX element pid: 33295, elementOrHash.elementID: 105553140718720.79>
-                    Button, 0x1090cdb40, {{16.0, 180.0}, {370.0, 68.0}}, label: 'All lights, 2 of 3 on' <AX element pid: 33295, elementOrHash.elementID: 105553140860736.80>
-                      StaticText, 0x1090cdc60, {{64.0, 194.3}, {67.0, 21.0}}, label: 'All lights' <AX element pid: 33295, elementOrHash.elementID: 105553140860480.100>
-                      StaticText, 0x1090cdd80, {{64.0, 215.3}, {55.0, 18.3}}, label: '2 of 3 on' <AX element pid: 33295, elementOrHash.elementID: 105553140860608.101>
-                    Button, 0x1090cdea0, {{338.0, 190.0}, {48.0, 48.0}}, label: 'Turn all off' <AX element pid: 33295, elementOrHash.elementID: 105553140860864.81>
-                    Button, 0x1090cdfc0, {{16.0, 248.0}, {370.0, 68.0}}, label: 'Govee H6159, On · 100% · Warm white' <AX element pid: 33295, elementOrHash.elementID: 105553140861504.82>
-                      Other, 0x1090ce0e0, {{10.0, 258.0}, {48.0, 48.0}} <AX element pid: 33295, elementOrHash.elementID: 105553140860992.102>
-                      StaticText, 0x1090ce200, {{64.0, 262.3}, {97.3, 21.0}}, label: 'Govee H6159' <AX element pid: 33295, elementOrHash.elementID: 105553140861120.103>
-                      StaticText, 0x1090ce320, {{64.0, 283.3}, {146.7, 18.3}}, label: 'On · 100% · Warm white' <AX element pid: 33295, elementOrHash.elementID: 105553140861376.104>
-                    Button, 0x1090ce440, {{290.0, 258.0}, {48.0, 48.0}}, label: 'Turn Govee H6159 off' <AX element pid: 33295, elementOrHash.elementID: 105553140861632.83>
-                    Button, 0x1090ce560, {{338.0, 258.0}, {48.0, 48.0}}, label: 'More for Govee H6159' <AX element pid: 33295, elementOrHash.elementID: 105553140722240.84>
-                    Button, 0x1090ce680, {{16.0, 316.0}, {370.0, 68.0}}, label: 'Kettle, Off' <AX element pid: 33295, elementOrHash.elementID: 105553140862272.85>
-                      StaticText, 0x1090ce7a0, {{64.0, 330.3}, {45.7, 21.0}}, label: 'Kettle' <AX element pid: 33295, elementOrHash.elementID: 105553140722496.105>
-                      StaticText, 0x1090ce8c0, {{64.0, 351.3}, {19.0, 18.3}}, label: 'Off' <AX element pid: 33295, elementOrHash.elementID: 105553140858880.106>
-                    Button, 0x1090ce9e0, {{290.0, 326.0}, {48.0, 48.0}}, label: 'Turn Kettle on' <AX element pid: 33295, elementOrHash.elementID: 105553140862464.86>
-                    Button, 0x1090ceb00, {{338.0, 326.0}, {48.0, 48.0}}, label: 'More for Kettle' <AX element pid: 33295, elementOrHash.elementID: 105553140862592.87>
-                    Button, 0x1090cec20, {{16.0, 384.0}, {370.0, 68.0}}, label: 'WiZ light 2233, On · 100% · Warm white' <AX element pid: 33295, elementOrHash.elementID: 105553140863104.88>
-                      Other, 0x1090ced40, {{10.0, 394.0}, {48.0, 48.0}} <AX element pid: 33295, elementOrHash.elementID: 105553140862720.107>
-                      StaticText, 0x1090cee60, {{64.0, 398.3}, {106.3, 21.0}}, label: 'WiZ light 2233' <AX element pid: 33295, elementOrHash.elementID: 105553140862848.108>
-                      StaticText, 0x1090cef80, {{64.0, 419.3}, {146.7, 18.3}}, label: 'On · 100% · Warm white' <AX element pid: 33295, elementOrHash.elementID: 105553140862976.109>
-                    Button, 0x1090cf0a0, {{290.0, 394.0}, {48.0, 48.0}}, label: 'Turn WiZ light 2233 off' <AX element pid: 33295, elementOrHash.elementID: 105553140863232.89>
-                    Button, 0x1090cf1c0, {{338.0, 394.0}, {48.0, 48.0}}, label: 'More for WiZ light 2233' <AX element pid: 33295, elementOrHash.elementID: 105553140723456.90>
-                    Button, 0x1090cf2e0, {{16.0, 452.0}, {370.0, 68.0}}, label: 'Reading lamp, Off' <AX element pid: 33295, elementOrHash.elementID: 105553140863296.91>
-                      StaticText, 0x1090cf400, {{64.0, 466.3}, {108.0, 21.0}}, label: 'Reading lamp' <AX element pid: 33295, elementOrHash.elementID: 105553140860160.110>
-                      StaticText, 0x1090cf520, {{64.0, 487.3}, {19.0, 18.3}}, label: 'Off' <AX element pid: 33295, elementOrHash.elementID: 105553140719744.111>
-                    Button, 0x1090cf640, {{290.0, 462.0}, {48.0, 48.0}}, label: 'Turn Reading lamp on' <AX element pid: 33295, elementOrHash.elementID: 105553140863424.92>
-                    Button, 0x1090cf760, {{338.0, 462.0}, {48.0, 48.0}}, label: 'More for Reading lamp' <AX element pid: 33295, elementOrHash.elementID: 105553140863552.93>
-                    Button, 0x1090cf880, {{10.0, 518.0}, {330.7, 48.0}}, label: 'Moods: sunrise, sleep, music and more' <AX element pid: 33295, elementOrHash.elementID: 105553140384384.94>
-                      StaticText, 0x1090cf9a0, {{46.0, 531.7}, {288.7, 21.0}}, label: 'Moods: sunrise, sleep, music and more' <AX element pid: 33295, elementOrHash.elementID: 105553140863680.112>
-                    Button, 0x1090cfac0, {{10.0, 562.0}, {197.0, 44.0}}, label: 'Find lights and plugs' <AX element pid: 33295, elementOrHash.elementID: 105553140395328.95>
-                      StaticText, 0x1090cfbe0, {{46.0, 575.7}, {155.0, 21.0}}, label: 'Find lights and plugs' <AX element pid: 33295, elementOrHash.elementID: 105553140386752.113>
-                    Button, 0x1090cfd00, {{10.0, 606.0}, {255.3, 48.0}}, label: 'Add one by its Wi-Fi address' <AX element pid: 33295, elementOrHash.elementID: 105553140399296.96>
-                      StaticText, 0x1090cfe20, {{46.0, 619.7}, {213.3, 21.0}}, label: 'Add one by its Wi-Fi address' <AX element pid: 33295, elementOrHash.elementID: 105553140387328.114>
-                    Other, 0x1090cff40, {{0.0, 653.3}, {42.0, 48.0}} <AX element pid: 33295, elementOrHash.elementID: 105553140385728.97>
-                    StaticText, 0x1090d0060, {{28.0, 668.0}, {54.3, 18.3}}, label: 'PRESETS' <AX element pid: 33295, elementOrHash.elementID: 105553140388544.98>
-                    StaticText, 0x1090d0180, {{16.0, 696.3}, {321.7, 18.3}}, label: 'Set a light how you like it, then tap Save as preset.' <AX element pid: 33295, elementOrHash.elementID: 105553140718912.99>
+Application, 0x10d4b04a0, pid: 43614, label: 'KueHome' <App element pid: 43614>
+  Window (Main), 0x10d4c4990, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 43614, elementOrHash.elementID: 4562602208.3>
+    Other, 0x10d43a3d0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 43614, elementOrHash.elementID: 4562831328.4>
+      Other, 0x10d4b6d50, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 43614, elementOrHash.elementID: 4564473232.5>
+        Other, 0x10d4b2860, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 43614, elementOrHash.elementID: 4562562592.6>
+          Other, 0x10d4a3310, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 43614, elementOrHash.elementID: 4562795136.7>
+            Other, 0x10d40f2a0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 43614, elementOrHash.elementID: 4566580560.8>
+            Other, 0x10d43add0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 43614, elementOrHash.elementID: 4565609696.9>
+            ScrollView, 0x10d437ac0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 43614, elementOrHash.elementID: 4588727808.10>
+              Other, 0x10d4a15d0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 43614, elementOrHash.elementID: 105553140518272.11>
+                Other, 0x10d4bd0b0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 43614, elementOrHash.elementID: 105553140800512.12>
+                  Other, 0x10d4af540, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 43614, elementOrHash.elementID: 105553140784384.13>
+                  Other, 0x10d497010, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 43614, elementOrHash.elementID: 105553140784064.14>
+                  Other, 0x10d4c05f0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 43614, elementOrHash.elementID: 105553140784448.15>
+                  Other, 0x10d4bd910, {{0.0, 62.0}, {402.0, 778.0}} <AX element pid: 43614, elementOrHash.elementID: 105553140785408.16>
+                  Other, 0x10d4b1700, {{0.0, 62.0}, {402.0, 778.0}} <AX element pid: 43614, elementOrHash.elementID: 105553140467328.63>
+                  Button, 0x10d4bf570, {{24.0, 52.0}, {354.0, 48.0}} <AX element pid: 43614, elementOrHash.elementID: 105553140453504.65>
+                    Other, 0x10d4bfdb0, {{177.0, 52.3}, {48.0, 33.7}} <AX element pid: 43614, elementOrHash.elementID: 105553140471040.68>
+                  Other, 0x10d4c01d0, {{24.0, 68.0}, {354.0, 56.0}} <AX element pid: 43614, elementOrHash.elementID: 105553140464128.64>
+                  Button, 0x10d4777b0, {{330.0, 72.0}, {48.0, 48.0}}, label: 'Turn off' <AX element pid: 43614, elementOrHash.elementID: 105553140614848.66>
+                  StaticText, 0x10d4cacc0, {{130.3, 86.0}, {141.7, 30.0}}, label: 'WiZ light 2233' <AX element pid: 43614, elementOrHash.elementID: 105553140620352.67>
+                  Other, 0x10d4cade0, {{0.0, 134.0}, {402.0, 706.0}} <AX element pid: 43614, elementOrHash.elementID: 105553140727104.69>
+                    Other, 0x10d4caf00, {{0.0, 134.0}, {402.0, 706.0}} <AX element pid: 43614, elementOrHash.elementID: 105553140722752.70>
+                    Button, 0x10d4cb020, {{16.0, 130.0}, {181.0, 48.0}}, label: 'Colour' <AX element pid: 43614, elementOrHash.elementID: 105553140742400.71>
+                      StaticText, 0x10d4cb140, {{81.7, 143.7}, {49.7, 21.0}}, label: 'Colour' <AX element pid: 43614, elementOrHash.elementID: 105553140732096.101>
+                    Button, 0x10d4cb260, {{205.0, 130.0}, {181.0, 48.0}}, label: 'White' <AX element pid: 43614, elementOrHash.elementID: 105553140731840.72>
+                      StaticText, 0x10d4cb380, {{272.7, 143.7}, {45.7, 21.0}}, label: 'White' <AX element pid: 43614, elementOrHash.elementID: 105553140743424.102>
+                    StaticText, 0x10d4cb4a0, {{16.0, 188.0}, {344.3, 21.0}}, label: 'Warm to cool' <AX element pid: 43614, elementOrHash.elementID: 105553140740736.73>
+                    StaticText, 0x10d4cb5c0, {{360.3, 189.3}, {25.7, 18.3}}, label: '20%' <AX element pid: 43614, elementOrHash.elementID: 105553140742784.74>
+                    Button, 0x10d4cb6e0, {{10.0, 261.0}, {60.3, 48.0}}, label: 'Warm' <AX element pid: 43614, elementOrHash.elementID: 105553140728064.75>
+                      StaticText, 0x10d4cb800, {{16.0, 274.7}, {48.3, 21.0}}, label: 'Warm' <AX element pid: 43614, elementOrHash.elementID: 105553140742976.103>
+                    Button, 0x10d4cb920, {{174.3, 261.0}, {67.3, 48.0}}, label: 'Natural' <AX element pid: 43614, elementOrHash.elementID: 105553140728960.76>
+                      StaticText, 0x10d4cba40, {{180.3, 274.7}, {55.3, 21.0}}, label: 'Natural' <AX element pid: 43614, elementOrHash.elementID: 105553140730624.104>
+                    Button, 0x10d4cbb60, {{344.7, 261.0}, {48.0, 48.0}}, label: 'Cool' <AX element pid: 43614, elementOrHash.elementID: 105553140738816.77>
+                      StaticText, 0x10d4cbc80, {{351.3, 274.7}, {34.7, 21.0}}, label: 'Cool' <AX element pid: 43614, elementOrHash.elementID: 105553140732736.105>
+                    StaticText, 0x10d4cbda0, {{16.0, 321.0}, {339.3, 21.0}}, label: 'Brightness' <AX element pid: 43614, elementOrHash.elementID: 105553140729536.78>
+                    StaticText, 0x10d4cbec0, {{355.3, 322.3}, {30.7, 18.3}}, label: '100%' <AX element pid: 43614, elementOrHash.elementID: 105553140740480.79>
+                    Button, 0x10d4cbfe0, {{10.0, 394.0}, {154.7, 48.0}}, label: 'Save as preset' <AX element pid: 43614, elementOrHash.elementID: 105553140731584.80>
+                      StaticText, 0x10d4cc100, {{46.0, 407.7}, {112.7, 21.0}}, label: 'Save as preset' <AX element pid: 43614, elementOrHash.elementID: 105553140743808.106>
+                    Other, 0x10d4cc220, {{0.0, 449.3}, {42.0, 48.0}} <AX element pid: 43614, elementOrHash.elementID: 105553140737344.81>
+                    StaticText, 0x10d4cc340, {{28.0, 464.0}, {39.0, 18.3}}, label: 'TIMER' <AX element pid: 43614, elementOrHash.elementID: 105553140738112.82>
+                    Button, 0x10d4cc480, {{16.0, 488.3}, {86.3, 48.0}}, label: '15 min' <AX element pid: 43614, elementOrHash.elementID: 105553140740288.83>
+                      StaticText, 0x10d4cc5a0, {{38.7, 503.3}, {41.0, 18.3}}, label: '15 min' <AX element pid: 43614, elementOrHash.elementID: 105553140736576.107>
+                    Button, 0x10d4cc6c0, {{110.3, 488.3}, {86.3, 48.0}}, label: '30 min' <AX element pid: 43614, elementOrHash.elementID: 105553140741056.84>
+                      StaticText, 0x10d4cc7e0, {{131.3, 503.3}, {44.3, 18.3}}, label: '30 min' <AX element pid: 43614, elementOrHash.elementID: 105553140739328.108>
+                    Button, 0x10d4cc900, {{204.7, 488.3}, {86.7, 48.0}}, label: '1 hr' <AX element pid: 43614, elementOrHash.elementID: 105553140739648.85>
+                      StaticText, 0x10d4cca20, {{237.7, 503.3}, {21.0, 18.3}}, label: '1 hr' <AX element pid: 43614, elementOrHash.elementID: 105553140729344.109>
+                    Button, 0x10d4ccb40, {{299.3, 488.3}, {86.7, 48.0}}, label: '2 hrs' <AX element pid: 43614, elementOrHash.elementID: 105553140735360.86>
+                      StaticText, 0x10d4ccc60, {{327.3, 503.3}, {31.0, 18.3}}, label: '2 hrs' <AX element pid: 43614, elementOrHash.elementID: 105553140737920.110>
+                    Other, 0x10d4ccd80, {{0.0, 537.7}, {42.0, 48.0}} <AX element pid: 43614, elementOrHash.elementID: 105553140743296.87>
+                    StaticText, 0x10d4ccea0, {{28.0, 552.3}, {71.3, 18.3}}, label: 'EVERY DAY' <AX element pid: 43614, elementOrHash.elementID: 105553140741440.88>
+                    Button, 0x10d4ccfc0, {{16.0, 584.7}, {370.0, 52.0}}, label: 'On at, On at, Not set' <AX element pid: 43614, elementOrHash.elementID: 105553140731264.89>
+                      StaticText, 0x10d4cd0e0, {{48.0, 600.3}, {285.7, 21.0}}, label: 'On at' <AX element pid: 43614, elementOrHash.elementID: 105553140739584.111>
+                      StaticText, 0x10d4cd200, {{333.7, 600.3}, {52.3, 21.0}}, label: 'Not set' <AX element pid: 43614, elementOrHash.elementID: 105553140731904.112>
+                    Button, 0x10d4cd320, {{16.0, 650.7}, {370.0, 52.0}}, label: 'Off at, Off at, Not set' <AX element pid: 43614, elementOrHash.elementID: 105553140659328.90>
+                      StaticText, 0x10d4cd440, {{48.0, 666.3}, {285.7, 21.0}}, label: 'Off at' <AX element pid: 43614, elementOrHash.elementID: 105553140731712.113>
+                      StaticText, 0x10d4cd560, {{333.7, 666.3}, {52.3, 21.0}}, label: 'Not set' <AX element pid: 43614, elementOrHash.elementID: 105553140729408.114>
+                    Other, 0x10d4cd680, {{0.0, 712.0}, {42.0, 48.0}} <AX element pid: 43614, elementOrHash.elementID: 105553140660672.91>
+                    StaticText, 0x10d4cd7a0, {{28.0, 726.7}, {69.0, 18.3}}, label: 'THIS LIGHT' <AX element pid: 43614, elementOrHash.elementID: 105553140659520.92>
+                    StaticText, 0x10d4cd8c0, {{16.0, 759.0}, {39.7, 18.3}}, label: 'Name' <AX element pid: 43614, elementOrHash.elementID: 105553140656640.93>
+                    TextView, 0x10d4cd9e0, {{30.0, 783.3}, {342.0, 48.0}}, value: WiZ light 2233 <AX element pid: 43614, elementOrHash.elementID: 105553140742720.94>
+                      Other, 0x10d4cdb00, {{30.0, 783.3}, {342.0, 48.0}} <AX element pid: 43614, elementOrHash.elementID: 105553140727872.115>
+                    StaticText, 0x10d4cdc20, {{16.0, 847.3}, {38.0, 18.3}}, label: 'Room' <AX element pid: 43614, elementOrHash.elementID: 105553140393792.95>
+                    StaticText, 0x10d4cdd40, {{30.0, 893.7}, {56.0, 21.0}}, label: 'Kitchen' <AX element pid: 43614, elementOrHash.elementID: 105553140399552.96>
+                    TextView, 0x10d4cdfb0, {{30.0, 893.7}, {342.0, 22.7}} <AX element pid: 43614, elementOrHash.elementID: 105553140392256.97>
+                    StaticText, 0x10d4ce0d0, {{16.0, 958.3}, {181.0, 21.0}}, label: 'Made by' <AX element pid: 43614, elementOrHash.elementID: 105553140397760.98>
+                    StaticText, 0x10d4ce1f0, {{205.0, 959.7}, {181.0, 18.3}}, label: 'WiZ' <AX element pid: 43614, elementOrHash.elementID: 105553140398208.99>
+                    Button, 0x10d4ce310, {{10.0, 1005.7}, {157.0, 44.0}} <AX element pid: 43614, elementOrHash.elementID: 105553140713472.100>

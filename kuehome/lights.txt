@@ -1,13 +1,17 @@
-06:18:44 the lights are on the network
-06:27:42 WiZ told {'method': 'setPilot', 'params': {'dimming': 93}}
-06:27:42 Govee told {"msg":{"cmd":"brightness","data":{"value":93}}}
-06:28:02 WiZ told {'method': 'setPilot', 'params': {'dimming': 87}}
-06:28:02 Govee told {"msg":{"cmd":"brightness","data":{"value":87}}}
-06:28:05 Govee told {"msg":{"cmd":"colorwc","data":{"color":{"r":0,"g":0,"b":0},"colorTemInKelvin":3460}}}
-06:28:05 WiZ told {'method': 'setPilot', 'params': {'temp': 3060, 'dimming': 87}}
-06:28:05 Yeelight told {"id":1,"method":"set_power","params":["on","smooth",300]}
-06:28:05 Govee told {"msg":{"cmd":"brightness","data":{"value":100}}}
-06:28:05 WiZ told {'method': 'setPilot', 'params': {'dimming': 100}}
-06:28:05 Yeelight told {"id":1,"method":"set_ct_abx","params":[3460,"smooth",200]}
-06:28:05 Yeelight told {"id":1,"method":"set_bright","params":[100,"smooth",200]}
-06:28:05 Yeelight told {"id":1,"method":"set_power","params":["off","smooth",300]}
+07:54:24 the lights are on the network
+08:09:41 WiZ told {'method': 'setPilot', 'params': {'dimming': 93}}
+08:09:41 Govee told {"msg":{"cmd":"brightness","data":{"value":93}}}
+08:10:02 Govee told {"msg":{"cmd":"brightness","data":{"value":87}}}
+08:10:02 WiZ told {'method': 'setPilot', 'params': {'dimming': 87}}
+08:10:04 WiZ told {'method': 'setPilot', 'params': {'dimming': 87}}
+08:10:04 WiZ told {'method': 'setPilot', 'params': {'dimming': 87}}
+08:10:06 WLED asked /shelly
+08:10:06 WLED asked /json/info
+08:10:12 WiZ told {'method': 'setPilot', 'params': {'temp': 3060, 'dimming': 87}}
+08:10:12 Govee told {"msg":{"cmd":"colorwc","data":{"color":{"r":0,"g":0,"b":0},"colorTemInKelvin":3460}}}
+08:10:12 Yeelight told {"id":1,"method":"set_power","params":["on","smooth",300]}
+08:10:12 Govee told {"msg":{"cmd":"brightness","data":{"value":100}}}
+08:10:12 WiZ told {'method': 'setPilot', 'params': {'dimming': 100}}
+08:10:12 Yeelight told {"id":1,"method":"set_ct_abx","params":[3460,"smooth",200]}
+08:10:12 Yeelight told {"id":1,"method":"set_bright","params":[100,"smooth",200]}
+08:10:12 Yeelight told {"id":1,"method":"set_power","params":["off","smooth",300]}

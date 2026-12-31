@@ -36,7 +36,7 @@ Went through its pages. Builds for a real iPhone.
 
 Stopped part way through its pages. Builds for a real iPhone.
 
-<img src="kuehome/light.png" width="24%" alt="KueHome"> <img src="kuehome/1-start.png" width="24%" alt="KueHome"> <img src="kuehome/moods-3.png" width="24%" alt="KueHome"> <img src="kuehome/5-a-plug.png" width="24%" alt="KueHome">
+<img src="kuehome/light.png" width="24%" alt="KueHome"> <img src="kuehome/moods-2-sunrise.png" width="24%" alt="KueHome"> <img src="kuehome/4-by-room.png" width="24%" alt="KueHome"> <img src="kuehome/6-lights-more.png" width="24%" alt="KueHome">
 
 ## [KueCar](kuecar)
 

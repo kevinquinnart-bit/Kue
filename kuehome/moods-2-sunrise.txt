@@ -30,12 +30,12 @@
 * Over 45 min
   Over 45 min
   With every light, or choose some
-* Govee H6159
-  Govee H6159
 * WiZ light 2233
   WiZ light 2233
 * Reading lamp
   Reading lamp
+* Govee H6159
+  Govee H6159
   FADE TO SLEEP
   Every light that is on goes down so slowly you don't see it, and then off.
 * 10 min

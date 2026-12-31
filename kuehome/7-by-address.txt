@@ -10,26 +10,26 @@
   All lights
   2 of 3 on
 * Turn all off
-* Govee H6159, On · 100% · Warm white
-  Govee H6159
-  On · 100% · Warm white
-* Turn Govee H6159 off
-* More for Govee H6159
-* Kettle, Off
-  Kettle
-  Off
-* Turn Kettle on
-* More for Kettle
 * WiZ light 2233, On · 100% · Warm white
   WiZ light 2233
   On · 100% · Warm white
 * Turn WiZ light 2233 off
 * More for WiZ light 2233
+* Kettle, Off
+  Kettle
+  Off
+* Turn Kettle on
+* More for Kettle
 * Reading lamp, Off
   Reading lamp
   Off
 * Turn Reading lamp on
 * More for Reading lamp
+* Govee H6159, On · 100% · Warm white
+  Govee H6159
+  On · 100% · Warm white
+* Turn Govee H6159 off
+* More for Govee H6159
 * Moods: sunrise, sleep, music and more
   Moods: sunrise, sleep, music and more
 * Find lights and plugs

@@ -1,39 +1,41 @@
   KueHome
-* Home
-  Home
-* Settings
-  Bluetooth is off
-* Turn on
-  Turn on
-* All lights, 2 of 3 on
-  All lights
-  2 of 3 on
-* Turn all off
-* Govee H6159, On · 100% · Warm white
-  Govee H6159
-  On · 100% · Warm white
-* Turn Govee H6159 off
-* More for Govee H6159
-* Kettle, Off
-  Kettle
-  Off
-* Turn Kettle on
-* More for Kettle
-* WiZ light 2233, On · 100% · Warm white
+* Turn off
   WiZ light 2233
-  On · 100% · Warm white
-* Turn WiZ light 2233 off
-* More for WiZ light 2233
-* Reading lamp, Off
-  Reading lamp
-  Off
-* Turn Reading lamp on
-* More for Reading lamp
-* Moods: sunrise, sleep, music and more
-  Moods: sunrise, sleep, music and more
-* Find lights and plugs
-  Find lights and plugs
-* Add one by its Wi-Fi address
-  Add one by its Wi-Fi address
-  PRESETS
-  Set a light how you like it, then tap Save as preset.
+* Colour
+  Colour
+* White
+  White
+  Warm to cool
+  20%
+* Warm
+  Warm
+* Natural
+  Natural
+* Cool
+  Cool
+  Brightness
+  100%
+* Save as preset
+  Save as preset
+  TIMER
+* 15 min
+  15 min
+* 30 min
+  30 min
+* 1 hr
+  1 hr
+* 2 hrs
+  2 hrs
+  EVERY DAY
+* On at, On at, Not set
+  On at
+  Not set
+* Off at, Off at, Not set
+  Off at
+  Not set
+  THIS LIGHT
+  Name
+  Room
+  Kitchen
+  Made by
+  WiZ
