@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package kue.parts.media
 
 import android.os.Handler
@@ -21,6 +21,10 @@ interface Engine {
     var told: Told?
     var volume: Float
     var speed: Float
+    /** How high it sounds, whatever its speed: 1 as it is, 2 an octave up. */
+    var pitch: Float
+        get() = 1f
+        set(to) {}
     /** Where the thing playing has got to, how long it is, and how much of it is here, in milliseconds. */
     val position: Long
     val duration: Long
@@ -419,6 +423,7 @@ open class LinedPlayer(protected val engine: Engine) : Player, Told {
             if (field == to) return
             field = to
             engine.speed = to.speed
+            engine.pitch = to.pitch
             tell(Player.EVENT_PLAYBACK_PARAMETERS_CHANGED) { it.onPlaybackParametersChanged(to) }
         }
 

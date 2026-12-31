@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package com.google.common.util.concurrent
 
 import java.lang.Runnable

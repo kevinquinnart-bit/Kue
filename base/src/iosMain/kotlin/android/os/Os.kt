@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 package android.os
 
 import java.io.Closeable
@@ -15,6 +15,8 @@ import java.util.Locale
 import java.util.UUID
 import kue.base.Phone
 import kue.base.synchronized
+import platform.AudioToolbox.AudioServicesPlaySystemSound
+import platform.AudioToolbox.kSystemSoundID_Vibrate
 import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSThread
 import platform.Foundation.lowPowerModeEnabled
@@ -415,20 +417,40 @@ class ParcelFileDescriptor private constructor(internal val file: File, private 
     }
 }
 
-/** The phone's buzz. */
+/** The phone's buzz: a tap for a short one, and the iPhone's own buzz, felt in a pocket, for one of a tenth of a second or more. */
 open class Vibrator internal constructor() {
+    private var turn = 0
+
     fun hasVibrator(): Boolean = true
 
-    fun vibrate(millis: Long) = tap()
+    fun vibrate(millis: Long) = vibrate(VibrationEffect.createOneShot(millis, VibrationEffect.DEFAULT_AMPLITUDE))
 
-    fun vibrate(how: VibrationEffect) = tap()
+    fun vibrate(pattern: LongArray, again: Int) = vibrate(VibrationEffect.createWaveform(pattern, again))
 
-    fun vibrate(pattern: LongArray, again: Int) = tap()
+    fun vibrate(how: VibrationEffect) = Phone.onMain {
+        val mine = ++turn
+        for ((at, long) in how.parts) {
+            if (long < LONG) later(at, mine) { tap() }
+            else for (n in 0..(long - 1) / BUZZ) later(at + n * BUZZ, mine) { AudioServicesPlaySystemSound(kSystemSoundID_Vibrate) }
+        }
+    }
 
-    fun cancel() {}
+    fun cancel() {
+        turn++
+    }
 
-    private fun tap() = Phone.onMain {
+    private fun later(wait: Long, mine: Int, does: () -> Unit) {
+        if (wait <= 0) does() else Handler().postDelayed({ if (mine == turn) does() }, wait)
+    }
+
+    private fun tap() =
         UIImpactFeedbackGenerator(UIImpactFeedbackStyle.UIImpactFeedbackStyleMedium).impactOccurred()
+
+    private companion object {
+        const val LONG = 100L
+
+        /** How long the iPhone's own buzz and the quiet after it take, in thousandths of a second. */
+        const val BUZZ = 500L
     }
 }
 
@@ -436,20 +458,31 @@ class VibratorManager internal constructor() {
     val defaultVibrator: Vibrator = Vibrator()
 }
 
-class VibrationEffect private constructor() {
+/** When each buzz begins and how long it lasts, in thousandths of a second. */
+class VibrationEffect private constructor(internal val parts: List<Pair<Long, Long>>) {
     companion object {
         const val DEFAULT_AMPLITUDE = -1
         const val EFFECT_CLICK = 0
         const val EFFECT_TICK = 2
         const val EFFECT_HEAVY_CLICK = 5
 
-        fun createOneShot(millis: Long, strength: Int): VibrationEffect = VibrationEffect()
+        fun createOneShot(millis: Long, strength: Int): VibrationEffect = VibrationEffect(listOf(0L to millis))
 
-        fun createWaveform(times: LongArray, again: Int): VibrationEffect = VibrationEffect()
+        /** Still, buzzing, still, buzzing, and so on. */
+        fun createWaveform(times: LongArray, again: Int): VibrationEffect =
+            createWaveform(times, IntArray(times.size) { if (it % 2 == 0) 0 else 255 }, again)
 
-        fun createWaveform(times: LongArray, strengths: IntArray, again: Int): VibrationEffect = VibrationEffect()
+        fun createWaveform(times: LongArray, strengths: IntArray, again: Int): VibrationEffect {
+            var at = 0L
+            val parts = ArrayList<Pair<Long, Long>>()
+            for ((i, long) in times.withIndex()) {
+                if (strengths[i] != 0 && long > 0) parts += at to long
+                at += long
+            }
+            return VibrationEffect(parts)
+        }
 
-        fun createPredefined(which: Int): VibrationEffect = VibrationEffect()
+        fun createPredefined(which: Int): VibrationEffect = VibrationEffect(listOf(0L to 20L))
     }
 }
 

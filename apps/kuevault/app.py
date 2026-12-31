@@ -1,9 +1,9 @@
-# v2026.12.25
+# v2026.12.31
 import re
 
 name = 'KueVault'
-saved = ['MailYear', 'Kept', 'Item', 'Paperwork', 'Thing']
-parts = ['google', 'homeshare', 'mail', 'photos', 'reading', 'camera', 'speech', 'sqlite']
+saved = ['MailYear', 'Kept', 'Item', 'Paperwork', 'Thing', 'Box', 'Renewal']
+parts = ['google', 'homeshare', 'mail', 'photos', 'reading', 'camera', 'speech', 'sqlite', 'lock']
 plist = {
     'NSCameraUsageDescription': 'To scan receipts and take photos of your things.',
     'NSPhotoLibraryUsageDescription': 'To back up your photos and videos to your own drive when you ask, and to bring them back.',
@@ -13,6 +13,9 @@ plist = {
     ],
     'LSSupportsOpeningDocumentsInPlace': True,
 }
+
+
+background = ['Host.leaving += { art.kquinn.kuevault.Reminders.start(kue.base.Phone.app) }']
 
 
 def headed(text):
@@ -40,7 +43,68 @@ edits = {
         ('get() = BuildConfig.STORE && Build.VERSION.SDK_INT >= 33', 'get() = false'),
         ("They're in Pictures and Movies, in KueVault folders.", "They're in Photos, in an album called KueVault."),
     ],
+    # An iPhone looks at nothing by itself while KueVault is closed: what is to be told is planned ahead.
     'Reminders.kt': [
+        without('Check'),
+        instead('start', '''    fun start(context: Context) {
+        val c = context.applicationContext
+        if (Things.all.isEmpty()) Things.init(c)
+        if (Keeps.renewals.isEmpty()) Keeps.init(c)
+        if (!allowed(c)) return
+        kue.base.Notices.keep(NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_DEFAULT))
+        kue.base.Notices.unplan("due") { plan(c) }
+    }
+
+    /**
+     * Notices at nine in the morning, with KueVault open or closed: planned afresh as it opens, as it is left and when
+     * something is added. Each is told once.
+     */
+    private fun plan(c: Context) {
+        val prefs = c.getSharedPreferences("reminders", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        // What was planned for a time gone by has been told.
+        val said =
+            prefs.getStringSet("said", emptySet()).orEmpty() +
+                prefs.getStringSet("planned", emptySet()).orEmpty().filter { it.substringBefore(' ').toLong() <= now }.map { it.substringAfter(' ') }
+        fun nine(on: LocalDate) = on.atTime(java.time.LocalTime.of(9, 0)).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val first = Things.today().let { if (nine(it) > now) it else it.plusDays(1) }
+        class One(val on: LocalDate, val mark: String, val title: String, val text: String)
+        val all = ArrayList<One>()
+        fun add(on: LocalDate, mark: String, title: String, text: String) {
+            if (mark !in said) all += One(on, mark, title, text)
+        }
+        for (r in Keeps.renewals) for (m in listOf(90, 30, 7)) {
+            val end = LocalDate.ofEpochDay(r.day)
+            val on = maxOf(end.minusDays(m.toLong()), first)
+            val left = ChronoUnit.DAYS.between(on, end).toInt()
+            if (Keeps.mark(left) == m)
+                add(on, r.id + ":" + m + ":" + r.day, r.name + " runs out " + Keeps.inWords(left), "On " + Keeps.date(r.day) + "." + (if (r.notes.isBlank()) "" else " " + r.notes))
+        }
+        for (t in Things.all.toList()) {
+            val since = t.lentDay?.let { LocalDate.ofEpochDay(it) }
+            if (since != null && t.lent.isNotBlank()) {
+                val gone = ChronoUnit.MONTHS.between(since, first).toInt()
+                for (m in maxOf(gone, 1)..gone + 6)
+                    add(maxOf(since.plusMonths(m.toLong()), first), Keeps.lentMark(t, m), t.title + " is still lent out", "To " + t.lent + ", " + (if (m == 1) "a month" else "$m months") + " now. If it's back, say so on its page.")
+            }
+            val end = t.warrantyEnds ?: continue
+            for (m in listOf(30, 7)) {
+                val on = maxOf(end.minusDays(m.toLong()), first)
+                val left = ChronoUnit.DAYS.between(on, end).toInt()
+                if (left < 0 || (left > 7) != (m == 30)) continue
+                val text = t.title + "'s warranty ends " + (if (left == 0) "today" else "in $left day" + (if (left == 1) "" else "s")) + ", on " + Keeps.date(end.toEpochDay()) + "."
+                add(on, mark(t, left), "Warranty ending", "$text If anything is wrong with it, claim before then.")
+            }
+        }
+        // An iPhone keeps 64 at most.
+        val next = all.sortedBy { it.on }.take(60)
+        for (n in next) {
+            val notice = NotificationCompat.Builder(c, CHANNEL).setContentTitle(n.title).setContentText(n.text).build()
+            kue.base.Notices.plan("due|" + n.mark, nine(n.on), notice)
+        }
+        prefs.edit().putStringSet("said", said).putStringSet("planned", next.map { nine(it.on).toString() + " " + it.mark }.toSet()).apply()
+    }
+'''),
         ("This phone has no voice to read with. It can be added in the phone's Settings, under Text-to-speech.",
          "This iPhone has no voice to read with. One can be added in Settings, under Accessibility, Read and Speak."),
     ],

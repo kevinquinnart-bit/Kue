@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package kue.parts
 
 import android.content.ContentResolver
@@ -11,6 +11,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import android.util.Size
 import android.webkit.MimeTypeMap
@@ -20,6 +21,7 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import kotlinx.cinterop.useContents
 import kue.base.Doors
 import kue.base.Films
 import kue.base.Permissions
@@ -62,9 +64,12 @@ import platform.Photos.PHAuthorizationStatusLimited
 import platform.Photos.PHAuthorizationStatusRestricted
 import platform.Photos.PHFetchOptions
 import platform.Photos.PHImageContentModeAspectFill
+import platform.Photos.PHImageContentModeAspectFit
 import platform.Photos.PHImageManager
 import platform.Photos.PHImageRequestOptions
 import platform.Photos.PHImageRequestOptionsDeliveryModeHighQualityFormat
+import platform.Photos.PHImageRequestOptionsDeliveryModeFastFormat
+import platform.Photos.PHImageRequestOptionsResizeModeExact
 import platform.Photos.PHImageRequestOptionsResizeModeFast
 import platform.Photos.PHPhotoLibrary
 import platform.Photos.PHVideoRequestOptions
@@ -282,6 +287,33 @@ object PhotoShelf {
         return got
     }
 
+    /**
+     * A photo no larger than [most] on its longer side, the right way up. [far]: one kept only in iCloud may be fetched;
+     * otherwise what the phone has of it will do.
+     */
+    fun fit(uri: Uri, most: Int, far: Boolean): Bitmap? {
+        val of = id(uri)?.let(::asset) ?: return null
+        val long = maxOf(of.pixelWidth, of.pixelHeight).toInt().coerceAtLeast(1)
+        val side = minOf(most, long).toDouble()
+        fun ask(how: PHImageRequestOptions): Bitmap? {
+            var got: Bitmap? = null
+            how.synchronous = true
+            PHImageManager.defaultManager().requestImageForAsset(of, CGSizeMake(side, side), PHImageContentModeAspectFit, how) { image, _ ->
+                got = image?.let { upright(it) }
+            }
+            return got
+        }
+        val whole = PHImageRequestOptions()
+        whole.networkAccessAllowed = far
+        whole.deliveryMode = PHImageRequestOptionsDeliveryModeHighQualityFormat
+        whole.resizeMode = PHImageRequestOptionsResizeModeExact
+        return ask(whole) ?: ask(PHImageRequestOptions().apply { deliveryMode = PHImageRequestOptionsDeliveryModeFastFormat })
+    }
+
+    /** Where a photo was taken: how far north, and how far east. */
+    fun place(uri: Uri): Pair<Double, Double>? =
+        id(uri)?.let(::asset)?.location?.coordinate?.useContents { latitude to longitude }
+
     /** A picture the right way up: the iPhone keeps some on their side with a note to turn them. */
     private fun upright(image: platform.UIKit.UIImage): Bitmap? {
         val cg = image.CGImage ?: return null
@@ -397,6 +429,11 @@ class PhotoResolver : ContentResolver() {
 
     override fun openOutputStream(uri: Uri, mode: String): OutputStream? =
         synchronized(new) { new[uri.toString()] }?.file?.outputStream() ?: super.openOutputStream(uri, mode)
+
+    /** The file of one being made, for what is still to be written into it. */
+    override fun openFileDescriptor(uri: Uri, mode: String): ParcelFileDescriptor? =
+        synchronized(new) { new[uri.toString()] }?.let { ParcelFileDescriptor.open(it.file, ParcelFileDescriptor.MODE_READ_WRITE) }
+            ?: super.openFileDescriptor(uri, mode)
 
     override fun loadThumbnail(uri: Uri, side: Size, stop: CancellationSignal?): Bitmap =
         if (mine(uri)) PhotoShelf.small(asset(uri), side) ?: throw IOException("no picture")

@@ -103,8 +103,11 @@ jobs:
         timeout-minutes: 30
         run: |
           set -o pipefail
-          ./gradlew ":entry:linkDebugFramework$KIND" "-Papp=$APP" --console=plain > code.log 2>&1 && tail -5 code.log || {
+          build() { ./gradlew ":entry:linkDebugFramework$KIND" "-Papp=$APP" --console=plain > code.log 2>&1; }
+          # Once more when what it is built from couldn't be fetched: that is the Mac's line, and no fault in the code.
+          build || { grep -qE "could not resolve|Could not (resolve|GET|HEAD|download)|timed out|Connection reset" code.log && sleep 45 && build; } || {
             grep -vE "^[[:space:]]+at |^w: |^$" code.log | cut -c1-600 | tail -160; exit 1; }
+          tail -5 code.log
 
       # What was fetched and made ready is kept even when the code itself has a fault in it, as that is most of the wait.
       - uses: actions/cache/save@v4
@@ -171,6 +174,12 @@ jobs:
         timeout-minutes: 45
         run: |
           # What the app is doing every few seconds, to see afterwards where one that stopped answering was stuck.
+          # A pretend house of Wi-Fi lights for KueHome to find and to talk to.
+          if [ "$APP" = kuehome ]; then
+            (sudo python3 tests/lights/lights.py > "report/$APP/lights.txt" 2>&1 &)
+            (dns-sd -R Shelf _wled._tcp local 80 > /dev/null 2>&1 &)
+            sleep 2
+          fi
           (while sleep 20; do
              p=$(pgrep -f "$NAME.app/$NAME" | head -1)
              [ -n "$p" ] && sample "$p" 1 -file "stuck-$(date +%H%M%S).txt" > /dev/null 2>&1

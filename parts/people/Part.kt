@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package kue.parts
 
 import kue.base.Permissions
@@ -24,6 +24,7 @@ import platform.ContactsUI.CNContactPickerDelegateProtocol
 import platform.ContactsUI.CNContactPickerViewController
 import platform.ContactsUI.CNContactViewController
 import platform.ContactsUI.CNContactViewControllerDelegateProtocol
+import platform.Foundation.NSString
 import platform.UIKit.UIAction
 import platform.UIKit.UIBarButtonItem
 import platform.UIKit.UIBarButtonSystemItem
@@ -117,12 +118,18 @@ object PhoneBook {
         put(page)
     }
 
-    /** The page for somebody new, with [number] in it. */
-    fun add(number: String) {
+    /** The page for somebody new, with [number] in it, and what else is known of them. */
+    fun add(number: String, name: String = "", email: String = "") {
         val c = CNMutableContact()
-        c.setPhoneNumbers(
-            listOf(CNLabeledValue.labeledValueWithLabel(null, CNPhoneNumber.phoneNumberWithStringValue(number)))
-        )
+        if (number.isNotEmpty())
+            c.setPhoneNumbers(
+                listOf(CNLabeledValue.labeledValueWithLabel(null, CNPhoneNumber.phoneNumberWithStringValue(number)))
+            )
+        if (name.isNotEmpty()) {
+            c.setGivenName(name.substringBeforeLast(' '))
+            if (' ' in name) c.setFamilyName(name.substringAfterLast(' '))
+        }
+        if (email.isNotEmpty()) c.setEmailAddresses(listOf(CNLabeledValue.labeledValueWithLabel(null, email as NSString)))
         val page = CNContactViewController.viewControllerForNewContact(c)
         page.contactStore = store
         page.delegate = closes

@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package art.kquinn.kuephone
 
 import android.content.ComponentName
@@ -267,7 +267,11 @@ object Apps {
                         }
                 }
         }
-        if (key in Phone.locked) Guard.ask("Open $name") { go() } else go()
+        val open: () -> Unit = {
+            if (key in Phone.locked) Guard.ask("Open $name") { go() } else go()
+        }
+        // A breath first, for the apps it was asked for.
+        if (key in Between.waits(context)) Nav.sheet = Sheet.Breath(key, open) else open()
     }
 
     /** An app comes with the phone as far as this can tell, so taking one off is left to the iPhone. */

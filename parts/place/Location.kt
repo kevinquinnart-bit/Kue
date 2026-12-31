@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package android.location
 
 import android.content.Context
@@ -37,10 +37,34 @@ class Location(val provider: String?) {
     var time = 0L
     var accuracy = 0f
     var altitude = 0.0
+        set(to) {
+            field = to
+            high = true
+        }
+
     var bearing = 0f
+        set(to) {
+            field = to
+            pointed = true
+        }
+
     var speed = 0f
+        set(to) {
+            field = to
+            moved = true
+        }
+
+    private var high = false
+    private var pointed = false
+    private var moved = false
 
     fun hasAccuracy(): Boolean = accuracy > 0f
+
+    fun hasAltitude(): Boolean = high
+
+    fun hasBearing(): Boolean = pointed
+
+    fun hasSpeed(): Boolean = moved
 
     fun distanceTo(to: Location): Float =
         FloatArray(1).also { distanceBetween(latitude, longitude, to.latitude, to.longitude, it) }[0]
@@ -63,9 +87,10 @@ class Location(val provider: String?) {
                 }
                 time = (at.timestamp.timeIntervalSince1970 * 1000).toLong()
                 accuracy = at.horizontalAccuracy.toFloat()
-                altitude = at.altitude
-                bearing = at.course.toFloat()
-                speed = at.speed.toFloat()
+                // Below nought is an iPhone's way of not knowing.
+                if (at.verticalAccuracy >= 0) altitude = at.altitude
+                if (at.course >= 0) bearing = at.course.toFloat()
+                if (at.speed >= 0) speed = at.speed.toFloat()
             }
     }
 }

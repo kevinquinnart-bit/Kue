@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package java.net
 
 import java.io.Closeable
@@ -149,12 +149,12 @@ class InetSocketAddress(val hostName: String, val port: Int) : SocketAddress() {
     override fun toString(): String = "$hostName:$port"
 }
 
-private fun why(): String = strerror(errno)?.toKString() ?: "error $errno"
+internal fun why(): String = strerror(errno)?.toKString() ?: "error $errno"
 
 /** The two bytes of a port the other way round, as the network has them. */
-private fun turned(port: Int): Int = ((port and 0xFF) shl 8) or ((port shr 8) and 0xFF)
+internal fun turned(port: Int): Int = ((port and 0xFF) shl 8) or ((port shr 8) and 0xFF)
 
-private fun tell(fd: Int, level: Int, what: Int, value: Int) = memScoped {
+internal fun tell(fd: Int, level: Int, what: Int, value: Int) = memScoped {
     val v = alloc<int32_tVar>()
     v.value = value
     setsockopt(fd, level, what, v.ptr, sizeOf<int32_tVar>().convert())
@@ -168,7 +168,7 @@ private fun ready(fd: Int, what: Int, wait: Int): Boolean = memScoped {
     poll(p.ptr, 1u, wait) > 0
 }
 
-private fun portOf(fd: Int): Int = memScoped {
+internal fun portOf(fd: Int): Int = memScoped {
     val a = alloc<sockaddr_in>()
     val size = alloc<socklen_tVar>()
     size.value = sizeOf<sockaddr_in>().convert()
@@ -424,9 +424,13 @@ class ServerSocket(port: Int, most: Int = 50, only: InetAddress? = null) : Close
 
 class BindException(message: String? = null) : SocketException(message)
 
+/** An address the phone has on a network: the one that reaches everything there, and how much of it all of them share. */
+class InterfaceAddress
+internal constructor(val address: InetAddress, val broadcast: InetAddress?, val networkPrefixLength: Short)
+
 /** One of the phone's ways to a network: the Wi-Fi, the mobile line. */
 class NetworkInterface
-private constructor(val name: String, private val flags: Int, private val at: List<InetAddress>) {
+private constructor(val name: String, private val flags: Int, val interfaceAddresses: List<InterfaceAddress>) {
     val displayName: String
         get() = name
 
@@ -440,11 +444,11 @@ private constructor(val name: String, private val flags: Int, private val at: Li
         get() = false
 
     val inetAddresses: Enumeration<InetAddress>
-        get() = Collections.enumeration(at)
+        get() = Collections.enumeration(interfaceAddresses.map { it.address })
 
     companion object {
         fun getNetworkInterfaces(): Enumeration<NetworkInterface> {
-            val found = LinkedHashMap<String, Pair<Int, ArrayList<InetAddress>>>()
+            val found = LinkedHashMap<String, Pair<Int, ArrayList<InterfaceAddress>>>()
             memScoped {
                 val all = allocPointerTo<ifaddrs>()
                 if (getifaddrs(all.ptr) != 0) return@memScoped
@@ -454,8 +458,12 @@ private constructor(val name: String, private val flags: Int, private val at: Li
                     val name = i.ifa_name?.toKString().orEmpty()
                     val mine = found.getOrPut(name) { i.ifa_flags.toInt() to ArrayList() }
                     val a = i.ifa_addr
-                    if (a != null && a.pointed.sa_family.toInt() == AF_INET)
-                        mine.second += InetAddress.of(null, a.reinterpret<sockaddr_in>().pointed.sin_addr.s_addr)
+                    if (a != null && a.pointed.sa_family.toInt() == AF_INET) {
+                        val at = a.reinterpret<sockaddr_in>().pointed.sin_addr.s_addr
+                        val mask = i.ifa_netmask?.reinterpret<sockaddr_in>()?.pointed?.sin_addr?.s_addr ?: UInt.MAX_VALUE
+                        val all = if (mine.first and 2 != 0) InetAddress.of(null, at or mask.inv()) else null
+                        mine.second += InterfaceAddress(InetAddress.of(null, at), all, mask.countOneBits().toShort())
+                    }
                     one = i.ifa_next
                 }
                 freeifaddrs(all.value)

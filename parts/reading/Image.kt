@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package com.google.mlkit.vision.common
 
 import android.content.Context
@@ -12,8 +12,8 @@ import platform.Foundation.NSData
 import platform.Vision.VNImageRequestHandler
 import platform.Vision.VNRequest
 
-/** A picture to be looked at. */
-class InputImage private constructor(private val data: NSData) {
+/** A picture to be looked at. How large it is is known of one that was in memory already. */
+class InputImage private constructor(private val data: NSData, val width: Int = 0, val height: Int = 0) {
     /** Has the iPhone look for what [what] asks, on this phone and nowhere else. */
     internal fun look(what: VNRequest) {
         val by = VNImageRequestHandler(data, emptyMap<Any?, Any>())
@@ -29,7 +29,7 @@ class InputImage private constructor(private val data: NSData) {
         fun fromBitmap(bitmap: Bitmap, turned: Int): InputImage {
             val out = ByteArrayOutputStream()
             bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
-            return InputImage(out.toByteArray().toNSData())
+            return InputImage(out.toByteArray().toNSData(), bitmap.width, bitmap.height)
         }
     }
 }

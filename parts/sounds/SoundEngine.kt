@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package kue.parts.sounds
 
 import android.media.audiofx.SoundEffects
@@ -17,6 +17,7 @@ import java.lang.Thread
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.concurrent.Volatile
+import kotlin.math.log2
 import kotlinx.cinterop.get
 import kotlinx.cinterop.set
 import kue.base.Phone
@@ -95,8 +96,16 @@ internal class SoundEngine(private val way: DataSource.Way, given: List<AudioPro
         set(to) {
             field = to
             pace.rate = to
-            pace.bypass = to == 1f
+            pace.bypass = to == 1f && pitch == 1f
             station?.speed = to
+        }
+
+    override var pitch = 1f
+        set(to) {
+            field = to
+            // An iPhone counts it in hundredths of a semitone.
+            pace.pitch = 1200 * log2(to.coerceIn(0.25f, 4f))
+            pace.bypass = to == 1f && speed == 1f
         }
 
     init {

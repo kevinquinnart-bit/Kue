@@ -1,4 +1,4 @@
-# v2026.12.30
+# v2026.12.31
 name = 'KuePhone'
 page = 0xFF0B1020
 parts = ['health', 'calendar', 'place', 'speech', 'microphone', 'senses', 'photos', 'lock', 'people', 'phone']
@@ -79,6 +79,17 @@ edits = {
         ("                            '1' -> voicemail(context)\n", ''),
         ("                        '1' -> \"voicemail\"\n", ''),
     ] + drop('android.provider.CallLog', 'android.telecom.TelecomManager', 'android.app.role.RoleManager', 'androidx.activity.SystemBarStyle'),
+    # An iPhone shows no app its calls, and sends no text by itself: when they last spoke, ringing back and texts for
+    # later are left out. The time where a number is, and the breath before an app, are here.
+    'Between.kt': [
+        without('next', 'remember', 'done', 'keep', 'lines', 'lastSpoke', 'ago', 'Away', 'away', 'quiet', 'hush', 'awayWords', 'Later', 'all',
+                'save', 'put', 'drop', 'intent', 'set', 'again', 'due', 'tell', 'times', 'read', 'whenIs', 'ms', 'tail', 'DAY', 'LaterReceiver'),
+        ('runCatching { android.icu.util.TimeZone.getAvailableIDs(at).toList() }.getOrDefault(emptyList())', 'Zones.of(at)'),
+    ],
+    'BetweenUi.kt': [
+        without('CLOCK', 'PIN', 'OnCall', 'Written', 'When', 'Top', 'InDetails', 'UnderText', 'usedToday'),
+        (re.compile(r'        val used by produceState\(0L\) \{.*\n'), '        val used = 0L\n'),
+    ],
     'Pins.kt': [
         without('PinActivity', 'remember'),
         (re.compile(r'        val um = context\.getSystemService\(UserManager::class\.java\)\n        val user = .*?(?=    \}\n\})', re.S), ''),

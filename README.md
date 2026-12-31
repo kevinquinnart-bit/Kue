@@ -1,6 +1,6 @@
 # The Kue apps on iPhone
 
-v2026.12.30
+v2026.12.31
 
 The Kue apps' own code, built for the iPhone as well. Each app keeps one set of code: this branch takes it from the app's
 own branch as it is built. `apps/at.json` says which version of each, so that an app that has moved on still builds here;
@@ -15,9 +15,19 @@ a newer one is named there once it has been tried.
 - `port/follow.py`: brings the iPhone versions up to the apps' newest code; `CATCHUP.md` says how that is done.
 - `port/patterns.py`: tries each of an app's text patterns, as an iPhone's Kotlin reads some otherwise than Android.
 - `.github/workflows/check.yml` builds the code; `iphone.yml` builds the apps on a Mac and runs them.
-- `tests/`: a channel list, a book of our own (ebook, PDF, FB2) and a comic, for those checks.
+- `tests/`: a channel list, a book of our own (ebook, PDF, FB2), a comic and a pretend house of Wi-Fi lights, for those
+  checks.
 
 Left out on an iPhone, as Apple lets no app do it: reading other apps' notices and messages, recording calls, other apps'
 widgets, working Audible or Spotify from KueSounds, KueSounds' audiobooks on KueBooks' shelf, turning
-KueBooks' pages with the volume buttons, and KueTV's tools for a TV.
+KueBooks' pages with the volume buttons, KueTV's tools for a TV, KueCar's question when the car's Bluetooth goes,
+KueTools' light meter and Wi-Fi walk, KueHealth's emergency card on the lock screen (Apple's Medical ID is there),
+KuePhone's list of calls and all that comes of it (when you last spoke, who to ring back) and its texts sent later, and
+KueHome's following the sun and somebody home, which have to run by themselves for hours.
+
+Done otherwise, as an iPhone lets an app run only while it is open: KueHome's sunrise and fading want it left open; timers,
+reminders and KueGo's bell are notices planned ahead; KuePhotos looks inside photos only while it is open.
+
+Not made for the iPhone yet: the apps' own widgets for the home screen.
+
 New versions come by the App Store, so the apps have no updater there.

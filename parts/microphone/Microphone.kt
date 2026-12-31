@@ -1,9 +1,13 @@
-// v2026.12.25
+// v2026.12.31
 package android.media
 
 import kotlinx.cinterop.get
 import platform.AVFAudio.AVAudioEngine
 import platform.AVFAudio.AVAudioSession
+import platform.AVFAudio.AVAudioSessionCategoryOptionAllowBluetoothA2DP
+import platform.AVFAudio.AVAudioSessionCategoryOptionDefaultToSpeaker
+import platform.AVFAudio.AVAudioSessionCategoryPlayAndRecord
+import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFAudio.AVAudioSessionCategoryRecord
 import platform.AVFAudio.AVAudioSessionModeMeasurement
 import platform.AVFAudio.setActive
@@ -11,11 +15,28 @@ import platform.Foundation.NSCondition
 import platform.Foundation.NSDate
 import platform.Foundation.dateWithTimeIntervalSinceNow
 
-object AudioFormat {
-    const val CHANNEL_IN_MONO = 16
-    const val CHANNEL_OUT_MONO = 4
-    const val CHANNEL_OUT_STEREO = 12
-    const val ENCODING_PCM_16BIT = 2
+class AudioFormat private constructor(val sampleRate: Int, val channelMask: Int, val encoding: Int) {
+    class Builder {
+        private var rate = 44_100
+        private var channels = CHANNEL_OUT_MONO
+        private var kind = ENCODING_PCM_16BIT
+
+        fun setSampleRate(to: Int): Builder = apply { rate = to }
+
+        fun setChannelMask(to: Int): Builder = apply { channels = to }
+
+        fun setEncoding(to: Int): Builder = apply { kind = to }
+
+        fun build(): AudioFormat = AudioFormat(rate, channels, kind)
+    }
+
+    companion object {
+        const val CHANNEL_IN_MONO = 16
+        const val CHANNEL_IN_STEREO = 12
+        const val CHANNEL_OUT_MONO = 4
+        const val CHANNEL_OUT_STEREO = 12
+        const val ENCODING_PCM_16BIT = 2
+    }
 }
 
 object MediaRecorder {
@@ -33,6 +54,7 @@ class AudioRecord(source: Int, private val rate: Int, channels: Int, kind: Int, 
     private val gate = NSCondition()
     private val heard = ArrayDeque<Short>()
     private var on = false
+    private var was: String? = null
     private val from = engine.inputNode.outputFormatForBus(0u).sampleRate
 
     val state: Int
@@ -43,7 +65,15 @@ class AudioRecord(source: Int, private val rate: Int, channels: Int, kind: Int, 
 
     fun startRecording() {
         val s = AVAudioSession.sharedInstance()
-        s.setCategory(AVAudioSessionCategoryRecord, AVAudioSessionModeMeasurement, 0u, null)
+        was = s.category?.takeIf { it != AVAudioSessionCategoryRecord && it != AVAudioSessionCategoryPlayAndRecord }
+        if (sounds)
+            s.setCategory(
+                AVAudioSessionCategoryPlayAndRecord,
+                AVAudioSessionModeMeasurement,
+                AVAudioSessionCategoryOptionDefaultToSpeaker or AVAudioSessionCategoryOptionAllowBluetoothA2DP,
+                null,
+            )
+        else s.setCategory(AVAudioSessionCategoryRecord, AVAudioSessionModeMeasurement, 0u, null)
         s.setActive(true, null)
         val node = engine.inputNode
         var at = 0.0
@@ -53,7 +83,11 @@ class AudioRecord(source: Int, private val rate: Int, channels: Int, kind: Int, 
             val step = buffer.format.sampleRate / rate
             gate.lock()
             while (at < count) {
-                heard.addLast((floats[at.toInt()].coerceIn(-1f, 1f) * 32767).toInt().toShort())
+                // Between two of the iPhone's own readings, as far along as the rate asked for falls.
+                val i = at.toInt()
+                val a = floats[i]
+                val v = a + (floats[minOf(i + 1, count - 1)] - a) * (at - i).toFloat()
+                heard.addLast((v.coerceIn(-1f, 1f) * 32767).toInt().toShort())
                 at += step
             }
             at -= count
@@ -82,7 +116,10 @@ class AudioRecord(source: Int, private val rate: Int, channels: Int, kind: Int, 
         on = false
         engine.inputNode.removeTapOnBus(0u)
         engine.stop()
-        AVAudioSession.sharedInstance().setActive(false, null)
+        // What the app plays is heard again: an iPhone set only to listen makes no sound.
+        val s = AVAudioSession.sharedInstance()
+        s.setActive(false, null)
+        s.setCategory(was ?: AVAudioSessionCategoryPlayback, null)
     }
 
     fun release() = stop()
@@ -90,6 +127,9 @@ class AudioRecord(source: Int, private val rate: Int, channels: Int, kind: Int, 
     companion object {
         const val STATE_INITIALIZED = 1
         const val RECORDSTATE_RECORDING = 3
+
+        /** Set by an app that makes sounds of its own while it listens, as a tuner does. */
+        var sounds = false
 
         fun getMinBufferSize(rate: Int, channels: Int, kind: Int): Int = rate / 10
     }

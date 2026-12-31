@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 package android.speech
 
 import android.content.Context
@@ -16,6 +16,7 @@ import platform.AVFAudio.AVAudioEngine
 import platform.AVFAudio.AVAudioPCMBuffer
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryOptionDuckOthers
+import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFAudio.AVAudioSessionCategoryRecord
 import platform.AVFAudio.AVAudioSessionModeMeasurement
 import platform.AVFAudio.AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
@@ -104,6 +105,7 @@ class SpeechRecognizer private constructor(private val own: Boolean) {
         if (own) ask.requiresOnDeviceRecognition = true
         if (names.isNotEmpty()) ask.contextualStrings = names.take(100)
         val s = AVAudioSession.sharedInstance()
+        was = s.category?.takeIf { it != AVAudioSessionCategoryRecord }
         s.setCategory(
             AVAudioSessionCategoryRecord,
             AVAudioSessionModeMeasurement,
@@ -114,7 +116,10 @@ class SpeechRecognizer private constructor(private val own: Boolean) {
         val e = AVAudioEngine()
         val node = e.inputNode
         val kind = node.outputFormatForBus(0u)
-        if (kind.sampleRate <= 0.0) return told?.onError(ERROR_AUDIO) ?: Unit
+        if (kind.sampleRate <= 0.0) {
+            back()
+            return told?.onError(ERROR_AUDIO) ?: Unit
+        }
         node.installTapOnBus(0u, 2048u, kind) { buffer, _ ->
             buffer ?: return@installTapOnBus
             ask.appendAudioPCMBuffer(buffer)
@@ -122,7 +127,10 @@ class SpeechRecognizer private constructor(private val own: Boolean) {
             Phone.onMain { if (mine == go) told?.onRmsChanged(loud) }
         }
         e.prepare()
-        if (!e.startAndReturnError(null)) return told?.onError(ERROR_AUDIO) ?: Unit
+        if (!e.startAndReturnError(null)) {
+            back()
+            return told?.onError(ERROR_AUDIO) ?: Unit
+        }
         engine = e
         asked = ask
         heard = ""
@@ -182,7 +190,16 @@ class SpeechRecognizer private constructor(private val own: Boolean) {
         engine = null
         e.inputNode.removeTapOnBus(0u)
         e.stop()
-        AVAudioSession.sharedInstance().setActive(false, AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation, null)
+        back()
+    }
+
+    private var was: String? = null
+
+    /** What the app plays is heard again: an iPhone set only to listen makes no sound. */
+    private fun back() {
+        val s = AVAudioSession.sharedInstance()
+        s.setActive(false, AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation, null)
+        s.setCategory(was ?: AVAudioSessionCategoryPlayback, null)
     }
 
     fun stopListening() {

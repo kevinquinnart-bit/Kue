@@ -350,8 +350,16 @@ class AlarmManager internal constructor() {
 
 class KeyguardManager internal constructor() {
     val isDeviceSecure: Boolean
-        get() = true
+        get() = Doors.passcode?.invoke() ?: true
 
     val isKeyguardLocked: Boolean
         get() = false
+
+    /** Asks for the iPhone's own face, finger or passcode. Null when it has no passcode, or the app has no part that asks. */
+    fun createConfirmDeviceCredentialIntent(title: CharSequence?, description: CharSequence?): Intent? =
+        if (Doors.passcode?.invoke() == true) Intent(CONFIRM).putExtra(Intent.EXTRA_TITLE, title?.toString()) else null
+
+    companion object {
+        const val CONFIRM = "android.app.action.CONFIRM_DEVICE_CREDENTIAL"
+    }
 }

@@ -11,6 +11,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.media.AudioManager
 import android.net.ConnectivityManager
+import android.net.nsd.NsdManager
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.PowerManager
@@ -40,6 +41,7 @@ object Services {
             ActivityManager::class to { ActivityManager() },
             AudioManager::class to { AudioManager() },
             WifiManager::class to { WifiManager() },
+            NsdManager::class to { NsdManager() },
         )
     val names =
         hashMapOf<String, KClass<*>>(

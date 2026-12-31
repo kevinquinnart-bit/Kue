@@ -33,6 +33,9 @@ object Doors {
     /** Questions answered by a page of the phone: the action, and how it is asked. */
     val asking = HashMap<String?, (Intent, (ActivityResult) -> Unit) -> Unit>()
 
+    /** Whether the iPhone has a passcode, as the part that asks for it knows. */
+    var passcode: (() -> Boolean)? = null
+
     fun open(context: Context, intent: Intent) {
         if (more.any { it(intent) }) return
         val inner = (intent.getParcelableExtra(Intent.EXTRA_INTENT) as? Intent)

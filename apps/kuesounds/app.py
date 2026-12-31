@@ -1,11 +1,11 @@
-# v2026.12.30
+# v2026.12.31
 import re
 
 name = 'KueSounds'
 parts = ['google', 'media', 'sounds', 'convert', 'tags', 'speech', 'microphone', 'homeshare', 'dropbox', 'spotify', 'airplay',
-         'pictures']
+         'pictures', 'senses']
 saved = ['Saved', 'Mark', 'Book', 'Account', 'Where', 'Clip', 'List', 'LibraryData', 'Named', 'Found', 'Station', 'Seen',
-         'Stored', 'Show', 'Episode', 'Result', 'Entry', 'Track', 'Folder', 'AlbumFacts', 'BetterHome', 'Part', 'Rule']
+         'Stored', 'Show', 'Episode', 'Result', 'Entry', 'Track', 'Folder', 'AlbumFacts', 'BetterHome', 'Part', 'Rule', 'Bit']
 skip = ['KueSoundsApp', 'KueWidget', 'KueWidgets', 'CastServer', 'BookShelfProvider', 'AudibleUi', 'AudiblePlayer', 'AudibleSleep']
 plist = {
     # Radio stations that still send their sound the old, open way.
@@ -128,6 +128,9 @@ edits = {
         ('"Find in Spotify, no connecting"', '"Find in Spotify"'),
         (cut('            // The Client ID is set in Settings', '            item { Spacer(Modifier.height(20.dp)) }\n        }\n    }\n\n    /** The song Spotify is playing'), ''),
     ],
+    'Phones.kt': [
+        ('Array<out AudioDeviceInfo>?) = look(am)', 'Array<out AudioDeviceInfo>) = look(am)'),
+    ],
     'PlaybackService.kt': [
         ('import androidx.media3.cast.CastPlayer\nimport androidx.media3.cast.RemoteCastPlayer\n', ''),
         (cut('        val both: Player = runCatching {', '        session =\n'), '        val both: Player = player\n'),
@@ -145,11 +148,13 @@ edits = {
         (cut('                    var spotifyId by remember', '                    var aiKey by remember'), ''),
         ('"Progress in the pull-down"', '"Notices"'),
         without('UpdateSwitch'),
+        ("KueSounds checks GitHub for new versions, and fetches the list of headphones from there when you open it.",
+         "The list of headphones is fetched from GitHub when you open it."),
     ],
     'SoundMatch.kt': [
         ('import android.media.MediaCodec\nimport android.media.MediaExtractor\nimport android.media.MediaFormat\n', ''),
         ('import java.nio.ByteOrder\n', ''),
-        (cut('        val ex = MediaExtractor()\n', '    /** Asks AcoustID, at most'),
+        (cut('        val ex = MediaExtractor()\n', '    /** [seconds] of [t] from [fromSec] in, handed to'),
          '        val local = Offline.fileFor(t) ?: Fixer.openCopy?.takeIf { it.first == t.id }?.second?.takeIf { it.exists() }\n'
          '        val far =\n'
          '            if (local != null) null\n'

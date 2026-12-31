@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 package javax.xml.parsers
 
 import java.io.InputStream
@@ -33,19 +33,29 @@ class DocumentBuilder internal constructor() {
         val x = XmlPullParser()
         x.setInput(from, null)
         val open = ArrayList<Element>()
+        // What each short name before a colon stands for, as it is inside each element that is open.
+        val spaces = ArrayList<Map<String, String>>()
         var root: Element? = null
         while (true) {
             when (x.next()) {
                 XmlPullParser.START_TAG -> {
                     val pairs = (0 until x.attributeCount).associate { x.getAttributeName(it) to x.getAttributeValue(it) }
-                    val e = Element(x.name, pairs)
+                    val said =
+                        spaces.lastOrNull().orEmpty() +
+                            pairs.filterKeys { it == "xmlns" || it.startsWith("xmlns:") }.mapKeys { it.key.substringAfter(':', "") }
+                    val e = Element(x.name, pairs, said[x.name.substringBefore(':', "")])
                     if (open.isEmpty() && root != null) throw SAXException("more than one outermost element")
                     open.lastOrNull()?.inside?.add(e)
                     root = root ?: e
                     open += e
+                    spaces += said
                 }
                 XmlPullParser.TEXT -> open.lastOrNull()?.inside?.add(Words(x.text))
-                XmlPullParser.END_TAG -> while (open.isNotEmpty() && open.removeAt(open.lastIndex).tagName != x.name) {}
+                XmlPullParser.END_TAG ->
+                    while (open.isNotEmpty()) {
+                        spaces.removeAt(spaces.lastIndex)
+                        if (open.removeAt(open.lastIndex).tagName == x.name) break
+                    }
                 XmlPullParser.END_DOCUMENT -> break
             }
         }
