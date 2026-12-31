@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuesounds
 
 import androidx.compose.animation.core.Animatable
@@ -56,6 +56,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -63,6 +65,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -88,6 +91,7 @@ import kotlin.math.floor
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Drawn icons for KueSounds' newer parts, in the same 24-square line style as KueSettings.Icons. */
@@ -195,6 +199,8 @@ object Front {
     @Composable
     fun Page(pills: List<Spot>, recent: List<Recent>, mixes: List<Smart.Mix>, relax: List<Spot>, go: (Screen) -> Unit) {
         val since = remember { System.currentTimeMillis() }
+        // The part of KueSounds the card at the top is from: its button is the yellow one. "" until the card is up.
+        var part by remember { mutableStateOf("") }
         // Relax and unwind stays in view at the foot of the page while the rest scrolls above it.
         Column(Modifier.fillMaxSize()) {
             Column(
@@ -208,8 +214,8 @@ object Front {
             ) {
                 // Not signed in to anything: where to bring music in from, first thing.
                 if (!Ui.signedIn) Box(Modifier.padding(horizontal = 16.dp)) { Ui.AddMusic() }
-                Box(with(Motion) { Modifier.arriving(0, since) }) { CarryOn(go) }
-                Pills(pills, since)
+                Box(with(Motion) { Modifier.arriving(0, since) }) { CarryOn(go) { part = it } }
+                Pills(pills, part, since)
                 if (recent.isNotEmpty()) {
                     Box(with(Motion) { Modifier.arriving(2, since) }.padding(horizontal = 16.dp)) {
                         Heading("Recently played", "Pick up where you left off", "See all") { go(Screen.Recent) }
@@ -256,7 +262,9 @@ object Front {
                             Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            relax.forEachIndexed { i, sp -> Box(Modifier.weight(1f)) { Stone(sp, i, size) } }
+                            relax.forEachIndexed { i, sp ->
+                                Box(Modifier.weight(1f)) { Stone(sp, i, size, lit = sp.name == part) }
+                            }
                         }
                     }
                 }
@@ -386,13 +394,13 @@ object Front {
      * set to Remove animations.
      */
     @Composable
-    private fun Stone(sp: Spot, index: Int, size: TextUnit) =
-        RoundSign(sp.name, sp.icon, index, fit = size, onClick = sp.go)
+    private fun Stone(sp: Spot, index: Int, size: TextUnit, lit: Boolean) =
+        RoundSign(sp.name, sp.icon, index, fit = size, lit = lit, onClick = sp.go)
 
     /**
      * A round raised sign with its name under it. [circle] is its size and [words] the name's, or [fit], the one for
      * its row (see [oneSize]); [wait] how long before the first pops in; [art] a picture to fill it instead of the
-     * sign.
+     * sign; [lit] turns the sign yellow.
      */
     @Composable
     internal fun RoundSign(
@@ -404,6 +412,7 @@ object Front {
         fit: TextUnit = words.sp,
         wait: Long = 380L,
         art: Any? = null,
+        lit: Boolean = false,
         onClick: () -> Unit,
     ) {
         val still = Motion.still()
@@ -476,7 +485,13 @@ object Front {
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().padding(2.dp).clip(CircleShape),
                     )
-                else KueSettings.Icon(icon, circle * 0.5f, K.KueBlue, SongIcons.lineFor(icon, 1.8f))
+                else
+                    KueSettings.Icon(
+                        icon,
+                        circle * 0.5f,
+                        if (lit) K.Accent else K.KueBlue,
+                        SongIcons.lineFor(icon, 1.8f),
+                    )
             }
             // One line, shrinking to fit.
             BasicText(
@@ -526,36 +541,62 @@ object Front {
 
     /**
      * The parts of KueSounds as small pills, all the same size and all in view, no scrolling and no counts: the sign
-     * over its name.
+     * over its name. The one the card above is from ([part]) is yellow, and the yellow slides along to the next as the
+     * cards turn.
      */
     @Composable
-    private fun Pills(pills: List<Spot>, since: Long) {
+    private fun Pills(pills: List<Spot>, part: String, since: Long) {
         val size = oneSize(pills.map { it.name }, share(pills.size) - 10.dp)
+        val at = pills.indexOfFirst { it.name == part }
+        val still = Motion.still()
+        // Where the yellow is, in buttons along, and how strong: gone when the card is from none of them.
+        val place = remember { Animatable(0f) }
+        val strength = remember { Animatable(0f) }
+        LaunchedEffect(at) {
+            if (at < 0) {
+                if (still) strength.snapTo(0f) else strength.animateTo(0f, tween(KueMotion.SLIDE))
+                return@LaunchedEffect
+            }
+            // From nowhere it comes up in its place; from another button it slides.
+            if (still || strength.value == 0f) place.snapTo(at.toFloat())
+            launch { if (still) strength.snapTo(1f) else strength.animateTo(1f, tween(KueMotion.SLIDE)) }
+            if (!still) place.animateTo(at.toFloat(), tween(KueMotion.SLIDE, easing = FastOutSlowInEasing))
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             pills.forEachIndexed { i, sp ->
-                // The first, Music, filled yellow.
-                val first = i == 0
+                // How much of the yellow is on this one.
+                val lit = (1f - abs(place.value - i)).coerceIn(0f, 1f) * strength.value
+                val sign = lerp(K.KueBlue, K.Page, lit)
                 val shape = RoundedCornerShape(16.dp)
                 Column(
                     with(Motion) { Modifier.arriving(1 + i, since) }
                         .weight(1f)
                         .height(44.dp)
                         .clip(shape)
-                        .background(if (first) K.Accent else K.Raised)
-                        .border(1.dp, if (first) K.Accent else K.Edge, shape)
+                        .background(K.Raised)
+                        .drawBehind {
+                            if (lit > 0f)
+                                drawRoundRect(
+                                    K.Accent.copy(alpha = strength.value),
+                                    Offset((place.value - i) * (this.size.width + 8.dp.toPx()), 0f),
+                                    this.size,
+                                    CornerRadius(16.dp.toPx()),
+                                )
+                        }
+                        .border(1.dp, lerp(K.Edge, K.Accent, lit), shape)
                         .clickable(onClickLabel = sp.name, onClick = sp.go)
                         .padding(horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    KueSettings.Icon(sp.icon, 17.dp, if (first) K.Page else K.KueBlue, SongIcons.lineFor(sp.icon, 2f))
+                    KueSettings.Icon(sp.icon, 17.dp, sign, SongIcons.lineFor(sp.icon, 2f))
                     BasicText(
                         sp.name,
                         maxLines = 1,
                         softWrap = false,
                         style =
                             TextStyle(
-                                color = if (first) K.Page else K.Ink,
+                                color = lerp(K.Ink, K.Page, lit),
                                 fontSize = size,
                                 fontFamily = K.Poppins,
                                 fontWeight = FontWeight.SemiBold,
@@ -820,6 +861,8 @@ object Front {
         val art: Any?,
         val progress: () -> Float,
         val icon: String,
+        /** The part of KueSounds it is from, by the name on its button on the front page. */
+        val part: String,
         /**
          * The yellow button on the card, where it does something other than a tap on the card: play or pause, play the
          * album.
@@ -831,13 +874,23 @@ object Front {
         val go: () -> Unit,
     )
 
+    /** The part of KueSounds that what is playing now belongs to, by the name on its button on the front page. */
+    private fun partPlaying(): String =
+        when {
+            Playing.isPodcast -> "Podcasts"
+            Playing.isBook -> "Books"
+            Playing.isRadio -> "Radio"
+            Playing.isRelax -> "Relax"
+            else -> "Music"
+        }
+
     /**
      * The card at the top, turning by itself every 7 seconds: what is playing now, books and podcasts part-heard, the
      * last song played, a new episode, the newest album, a mix, and late at night something to sleep to. With nothing
-     * at all, a welcome.
+     * at all, a welcome. [onPart] is told the part of KueSounds the card in front is from, each time it changes.
      */
     @Composable
-    fun CarryOn(go: (Screen) -> Unit) {
+    fun CarryOn(go: (Screen) -> Unit, onPart: (String) -> Unit) {
         val cards = ArrayList<Card>()
         if (Playing.active) {
             cards +=
@@ -848,6 +901,7 @@ object Front {
                     Playing.cover,
                     { 0f },
                     KueSettings.Icons.MUSIC,
+                    partPlaying(),
                     play = { Playing.toggle() },
                     playGlyph = if (Playing.isPlaying) Glyph.PAUSE else Glyph.PLAY,
                     now = true,
@@ -865,6 +919,7 @@ object Front {
                     Books.coverOf(b),
                     { Books.progress(b) },
                     MoreIcons.BOOK,
+                    "Books",
                 ) {
                     go(Screen.BookPage(b.id))
                 }
@@ -884,6 +939,7 @@ object Front {
                         else 0f
                     },
                     KueSettings.Icons.PODCAST,
+                    "Podcasts",
                 ) {
                     Playing.playEpisode(e)
                 }
@@ -899,6 +955,7 @@ object Front {
                         Scanner.coverOf(last),
                         { 0f },
                         KueSettings.Icons.MUSIC,
+                        "Music",
                     ) {
                         Playing.play(listOf(last), 0)
                         go(Screen.NowPlaying)
@@ -925,6 +982,7 @@ object Front {
                     fresh.art.ifEmpty { show?.art.orEmpty() }.ifEmpty { null },
                     { 0f },
                     KueSettings.Icons.PODCAST,
+                    "Podcasts",
                 ) {
                     Playing.playEpisode(fresh)
                     go(Screen.NowPlaying)
@@ -944,6 +1002,7 @@ object Front {
                     Scanner.artFor(newest),
                     { 0f },
                     SongIcons.ALBUM,
+                    "Music",
                     play = {
                         Playing.play(newest.tracks, 0)
                         go(Screen.NowPlaying)
@@ -975,6 +1034,7 @@ object Front {
                     m.songs.firstNotNullOfOrNull { Scanner.coverOf(it) },
                     { 0f },
                     KueSettings.Icons.PLAYLIST,
+                    "Playlists",
                 ) {
                     Playing.play(m.songs, 0, shuffled = true)
                     go(Screen.NowPlaying)
@@ -991,14 +1051,18 @@ object Front {
                     null,
                     { 0f },
                     MoreIcons.MOON,
+                    "Sleep",
                 ) {
                     go(Screen.Relax("sleep"))
                 }
         if (cards.isEmpty()) {
+            LaunchedEffect(Unit) { onPart("Music") }
             Welcome()
             return
         }
         val pager = rememberPagerState { cards.size }
+        val part = cards.getOrNull(pager.currentPage)?.part ?: cards.last().part
+        LaunchedEffect(part) { onPart(part) }
         // Turns to the next card every 7 seconds; a swipe or a touch starts the wait again.
         val held by pager.interactionSource.collectIsDraggedAsState()
         // Waits on the page it has come to rest on, not the one it is passing: that one changes mid-turn, which would

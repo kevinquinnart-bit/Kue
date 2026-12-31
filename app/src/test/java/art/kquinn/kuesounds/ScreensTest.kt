@@ -1,6 +1,8 @@
 // v2026.12.30
 package art.kquinn.kuesounds
 
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.hasScrollToIndexAction
 import org.robolectric.Shadows.shadowOf
 import android.os.SystemClock
 import android.media.session.PlaybackState
@@ -626,6 +628,19 @@ class ScreensTest : Pictures() {
     @Config(qualifiers = "w360dp-h806dp-xhdpi")
     @Test
     fun homeOnHisPhone() = tapped("88-home", listOf(Screen.Home), settleMs = 900)
+
+    /** The button of the part the card on top is from is the yellow one, card after card. */
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun homeButtonsFollowTheCards() {
+        tapped("139-home-card-1", listOf(Screen.Home), settleMs = 900)
+        for (i in 2..5) {
+            compose.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(i - 1)
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(1_000)
+            captureScreenRoboImage("build/outputs/roborazzi/139-home-card-$i.png")
+        }
+    }
 
     @Config(qualifiers = "w360dp-h806dp-xhdpi")
     @Test
