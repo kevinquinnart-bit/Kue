@@ -15,9 +15,9 @@
 * Channels and guide, Favourites · Categories
   Channels and guide
   Favourites · Categories
-* Provider, Signed in
+* Provider, Not set up
   Provider
-  Signed in
+  Not set up
 * Recording, Records on the TV
   Recording
   Records on the TV

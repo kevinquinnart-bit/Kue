@@ -1,33 +1,17 @@
   KueTV
-* TV Guide
-  TV Guide
-* Catch-up
-  Catch-up
-* Movies
-  Movies
-* Series
-  Series
-* Search
-  Search
-* All
-  All
-* Favourites
-  Favourites
-* Test films
-  Test films
-  6 movies · press and hold for more
-* Sort: Newest added  ▾
-* Watched: shown
-* Choose together
-* Test film one
-  Test film one
-* Test film two
-  Test film two
-* Test film three
-  Test film three
-* Test film four
-  Test film four
-* Test film five
-  Test film five
-* Test film six
-  Test film six
+  Set up KueTV
+  Type your provider details in the boxes below.
+  Fill in the server, username and password, or a playlist link.
+  Server address
+  Server address
+  Username (or MAC address, for a portal)
+  Username (or MAC address, for a portal)
+  Password
+  Password
+  Or one playlist link
+  Or one playlist link
+* Save
+  Save
+  On your other device already? Open KueTV there, on the same Wi-Fi, and it all comes across by itself.
+* Use without a provider
+  Use without a provider

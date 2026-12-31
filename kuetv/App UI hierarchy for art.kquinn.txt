@@ -1,0 +1,42 @@
+Application, 0x109827520, pid: 45107, label: 'KueTV' <App element pid: 45107>
+  Window (Main), 0x1098263c0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45107, elementOrHash.elementID: 4509084768.3>
+    Other, 0x109828960, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45107, elementOrHash.elementID: 4509093808.4>
+      Other, 0x109825b10, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45107, elementOrHash.elementID: 4509083376.5>
+        Other, 0x109827860, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45107, elementOrHash.elementID: 4510033456.6>
+          Other, 0x109827bb0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45107, elementOrHash.elementID: 4505748096.7>
+            Other, 0x109827f30, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45107, elementOrHash.elementID: 4507866320.8>
+            Other, 0x109828cc0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45107, elementOrHash.elementID: 4509083968.9>
+            ScrollView, 0x109829380, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45107, elementOrHash.elementID: 4622190592.10>
+              Other, 0x1098296d0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45107, elementOrHash.elementID: 105553140559488.11>
+                Other, 0x109829a60, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45107, elementOrHash.elementID: 105553140694592.12>
+                  Other, 0x109829dd0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45107, elementOrHash.elementID: 105553140551936.13>
+                  Other, 0x10982a120, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45107, elementOrHash.elementID: 105553140548608.14>
+                  Other, 0x10982a4a0, {{0.0, 62.0}, {402.0, 778.0}} <AX element pid: 45107, elementOrHash.elementID: 105553140548800.15>
+                  Other, 0x10982a7f0, {{0.0, 62.0}, {402.0, 778.0}} <AX element pid: 45107, elementOrHash.elementID: 105553140680896.16>
+                    Other, 0x10982ab50, {{0.0, 62.0}, {402.0, 778.0}} <AX element pid: 45107, elementOrHash.elementID: 105553140694400.18>
+                    StaticText, 0x10982aea0, {{16.0, 78.0}, {112.7, 24.0}}, label: 'Set up KueTV' <AX element pid: 45107, elementOrHash.elementID: 105553140724864.19>
+                    StaticText, 0x10982b1f0, {{16.0, 130.0}, {254.3, 15.7}}, label: 'Type your provider details in the boxes below.' <AX element pid: 45107, elementOrHash.elementID: 105553140719296.20>
+                    TextView, 0x10982b580, {{16.0, 155.7}, {370.0, 63.3}}, label: 'Server address' <AX element pid: 45107, elementOrHash.elementID: 105553140714368.21>
+                      Other, 0x10982b8e0, {{16.0, 162.0}, {370.0, 57.0}} <AX element pid: 45107, elementOrHash.elementID: 105553140718912.28>
+                      Other, 0x10982bc30, {{32.0, 166.7}, {338.0, 48.0}} <AX element pid: 45107, elementOrHash.elementID: 105553140724736.29>
+                      StaticText, 0x10982bfb0, {{32.0, 183.0}, {83.3, 15.7}}, label: 'Server address' <AX element pid: 45107, elementOrHash.elementID: 105553140717056.30>
+                    TextView, 0x10982c350, {{16.0, 229.0}, {370.0, 63.3}}, label: 'Username (or MAC address, for a portal)' <AX element pid: 45107, elementOrHash.elementID: 105553140715904.22>
+                      Other, 0x10982c6c0, {{16.0, 235.3}, {370.0, 57.0}} <AX element pid: 45107, elementOrHash.elementID: 105553140716032.31>
+                      Other, 0x109812730, {{32.0, 240.0}, {338.0, 48.0}} <AX element pid: 45107, elementOrHash.elementID: 105553140675136.32>
+                      StaticText, 0x10982ca20, {{32.0, 256.3}, {226.3, 15.7}}, label: 'Username (or MAC address, for a portal)' <AX element pid: 45107, elementOrHash.elementID: 105553140549312.33>
+                    TextView, 0x10982cd90, {{16.0, 302.3}, {370.0, 63.3}}, label: 'Password' <AX element pid: 45107, elementOrHash.elementID: 105553140562304.23>
+                      Other, 0x10982d0d0, {{16.0, 308.7}, {370.0, 57.0}} <AX element pid: 45107, elementOrHash.elementID: 105553140549120.34>
+                      Other, 0x10982d430, {{32.0, 313.3}, {338.0, 48.0}} <AX element pid: 45107, elementOrHash.elementID: 105553140561600.35>
+                      StaticText, 0x10982d790, {{32.0, 329.7}, {53.3, 15.7}}, label: 'Password' <AX element pid: 45107, elementOrHash.elementID: 105553140563264.36>
+                    TextView, 0x10982db10, {{16.0, 375.7}, {370.0, 63.3}}, label: 'Or one playlist link', Keyboard Focused <AX element pid: 45107, elementOrHash.elementID: 105553140687616.24>
+                      Other, 0x10982de90, {{16.0, 382.0}, {370.0, 57.0}} <AX element pid: 45107, elementOrHash.elementID: 105553140688192.37>
+                      StaticText, 0x10982e200, {{32.0, 375.0}, {100.7, 14.0}}, label: 'Or one playlist link' <AX element pid: 45107, elementOrHash.elementID: 105553140691456.39>
+                      Other, 0x10982e580, {{32.0, 398.0}, {338.0, 25.0}} <AX element pid: 45107, elementOrHash.elementID: 105553140686912.38>
+                    Button, 0x10982e910, {{16.0, 464.0}, {370.0, 48.0}}, label: 'Save' <AX element pid: 45107, elementOrHash.elementID: 105553140689536.25>
+                      StaticText, 0x10982ec60, {{185.0, 479.0}, {32.3, 18.0}}, label: 'Save' <AX element pid: 45107, elementOrHash.elementID: 105553140690560.40>
+                    StaticText, 0x10982f000, {{32.0, 529.0}, {338.0, 32.0}}, label: 'On your other device already? Open KueTV there, on the same Wi-Fi, and it all comes across by itself.' <AX element pid: 45107, elementOrHash.elementID: 105553140679168.26>
+                    Button, 0x10982f380, {{16.0, 578.0}, {370.0, 48.0}}, label: 'Use without a provider' <AX element pid: 45107, elementOrHash.elementID: 105553140692672.27>
+                      StaticText, 0x10982f710, {{32.0, 593.0}, {143.0, 18.0}}, label: 'Use without a provider' <AX element pid: 45107, elementOrHash.elementID: 105553140679424.41>
+  Window, 0x10982fa70, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45107, elementOrHash.elementID: 4513682432.42>
+    Other, 0x10982fde0, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45107, elementOrHash.elementID: 4509272992.43>
+      Other, 0x109830150, {{0.0, 0.0}, {402.0, 874.0}} <AX element pid: 45107, elementOrHash.elementID: 4508082384.44>
