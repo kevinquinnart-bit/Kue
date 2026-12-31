@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuesounds
 
 import android.content.Intent
@@ -22,7 +22,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +29,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,6 +42,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -59,7 +60,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -68,6 +71,7 @@ import art.kquinn.kuesounds.KueSettings.field
 import art.kquinn.kuesounds.KueSettings.surface
 import coil3.compose.AsyncImage
 import com.spotify.protocol.types.ListItem
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -75,12 +79,6 @@ import kotlinx.coroutines.withContext
 
 /** The Radio, YouTube and Spotify tabs, and YouTube's player screen. */
 object OnlineUi {
-
-    @Composable
-    private fun Chip(label: String, on: Boolean = false, onClick: () -> Unit) {
-        // A second row of choices, under Radio, Spotify or YouTube: the Kue standard.
-        KueSettings.SubChip(label, on, Ui.look, onClick = onClick)
-    }
 
     @Composable
     private fun Field(hint: String, value: String, onDone: () -> Unit = {}, onChange: (String) -> Unit) {
@@ -119,150 +117,254 @@ object OnlineUi {
 
     // Radio
 
+    /** Radio's parts, on the bar along the bottom. */
+    const val STARS = "Favourites"
+    const val LATELY = "Lately"
+    const val GENRES = "Genres"
+    const val PLACES = "Places"
+    const val FIND = "Search"
+
+    private var radioPart by mutableStateOf("")
+
+    /** What is picked in Genres or Places: "T:jazz" a genre, "C:FR" a country, "L:irish" a language; "" for none. */
+    private var pick by mutableStateOf("")
+
+    /** Whether Places lists languages, not countries. */
+    private var byLanguage by mutableStateOf(false)
+
+    /** What the directory has answered, kept while KueSounds is open so going back to a list is at once. */
+    internal val answered = HashMap<String, Any>()
+
+    /** The part of Radio showing. It opens on your favourites, or with none yet, on the stations where you are. */
+    val radioAt: String
+        get() = radioPart.ifEmpty { if (Radio.favourites().isEmpty()) PLACES else STARS }
+
+    /** Radio is come to afresh. */
+    fun openRadio() {
+        radioPart = if (Radio.favourites().isEmpty()) PLACES else STARS
+        pick = if (radioPart == PLACES) "C:" + home() else ""
+        byLanguage = false
+    }
+
+    /** Another part, from the bar. The one showing, tapped again, goes back to its own first page. */
+    fun toRadio(part: String) {
+        radioPart = part
+        pick = ""
+    }
+
+    /** The country the phone is set to. */
+    private fun home(): String = Locale.getDefault().country.ifEmpty { "GB" }
+
+    /** Where most would look first: the phone's own country, and the one next door for the UK and Ireland. */
+    internal fun near(home: String): List<String> =
+        when (home) {
+            "GB" -> listOf("GB", "IE")
+            "IE" -> listOf("IE", "GB")
+            else -> listOf(home)
+        }
+
+    private fun countryName(code: String): String = Locale("", code).displayCountry.ifEmpty { code }
+
+    private fun tagName(tag: String) = tag.replaceFirstChar { it.uppercaseChar() }
+
+    private val TAGS =
+        listOf(
+            "talk",
+            "news",
+            "sport",
+            "pop",
+            "rock",
+            "dance",
+            "80s",
+            "90s",
+            "country",
+            "jazz",
+            "classical",
+            "irish",
+            "chillout",
+            "hip hop",
+            "christmas",
+        )
+
+    /** Asks the directory for [what]: a pick, or "PLACES" or "LANGUAGES". Off the main thread. */
+    private fun ask(what: String): Any =
+        when {
+            what == "PLACES" -> Radio.countries()
+            what == "LANGUAGES" -> Radio.languages()
+            what.startsWith("C:") -> Radio.country(what.drop(2))
+            what.startsWith("L:") -> Radio.byLanguage(what.drop(2))
+            // Talk, news and sport from where you are, when there is any.
+            what.drop(2) in listOf("talk", "news", "sport") ->
+                Radio.byTag(what.drop(2), home()).ifEmpty { Radio.byTag(what.drop(2)) }
+            else -> Radio.byTag(what.drop(2))
+        }
+
     @Composable
     fun RadioTab() {
         val scope = rememberCoroutineScope()
-        // GB, IE, MUSIC, TALK, SPORT, PLACES, LANGUAGES, FAV, SEARCH; a pick: "C:FR" (a country), "L:irish" (a
-        // language), "T:jazz" (a kind).
-        var showing by rememberSaveable { mutableStateOf("GB") }
-        var groups by remember { mutableStateOf<List<Radio.Group>?>(null) }
+        val part = radioAt
         var words by rememberSaveable { mutableStateOf("") }
-        var list by remember { mutableStateOf<List<Radio.Station>?>(null) }
-        var problem by remember { mutableStateOf("") }
-        val favs = remember(Sync.entries) { Radio.favourites() }
-        LaunchedEffect(showing) {
-            if (showing == "FAV" || showing == "RECENT" || showing == "SEARCH" || showing == "MUSIC")
-                return@LaunchedEffect
-            list = null
-            groups = null
-            problem = ""
-            val got: Any? =
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        when {
-                            showing == "PLACES" -> Radio.countries()
-                            showing == "LANGUAGES" -> Radio.languages()
-                            showing == "TALK" ->
-                                (Radio.byTag("talk", "GB") + Radio.byTag("news", "GB")).distinctBy { it.id }
-                            showing == "SPORT" -> Radio.byTag("sport", "GB").ifEmpty { Radio.byTag("sport") }
-                            showing.startsWith("C:") -> Radio.country(showing.removePrefix("C:"))
-                            showing.startsWith("L:") -> Radio.byLanguage(showing.removePrefix("L:"))
-                            showing.startsWith("T:") -> Radio.byTag(showing.removePrefix("T:"))
-                            else -> Radio.country(showing)
-                        }
-                    }
-                        .getOrNull()
-                }
-            @Suppress("UNCHECKED_CAST")
+        var found by remember { mutableStateOf<List<Radio.Station>?>(null) }
+        var finding by remember { mutableStateOf(false) }
+        var problem by remember { mutableStateOf(false) }
+        var tries by remember { mutableStateOf(0) }
+        // What the directory is asked for by the page showing; nothing for your own lists.
+        val want =
             when {
-                got == null -> problem = "The radio directory didn't answer. Check the internet and try again."
-                showing == "PLACES" || showing == "LANGUAGES" -> groups = got as List<Radio.Group>
-                else -> list = got as List<Radio.Station>
+                pick.isNotEmpty() -> pick
+                part == PLACES -> if (byLanguage) "LANGUAGES" else "PLACES"
+                else -> ""
             }
+        var got by remember(want) { mutableStateOf(answered[want]) }
+        LaunchedEffect(want, tries) {
+            problem = false
+            if (want.isEmpty() || got != null) return@LaunchedEffect
+            val a = withContext(Dispatchers.IO) { runCatching { ask(want) }.getOrNull() }
+            if (a == null) problem = true else answered[want] = a
+            got = a
         }
         val find: () -> Unit = {
             if (words.isNotBlank()) {
-                showing = "SEARCH"
-                list = null
-                problem = ""
+                finding = true
+                problem = false
                 scope.launch {
-                    list = withContext(Dispatchers.IO) { runCatching { Radio.search(words) }.getOrNull() }
-                    if (list == null) problem = "The radio directory didn't answer. Check the internet and try again."
+                    found = withContext(Dispatchers.IO) { runCatching { Radio.search(words) }.getOrNull() }
+                    problem = found == null
+                    finding = false
                 }
             }
         }
-        val recentStations = remember(Sync.entries) { Radio.recent() }
-        val shown = if (showing == "FAV") favs else if (showing == "RECENT") recentStations else list
+        BackHandler(enabled = pick.isNotEmpty()) { pick = "" }
+        val stars = remember(Sync.entries) { Radio.favourites() }
+        val lately = remember(Sync.entries) { Radio.recent() }
+        @Suppress("UNCHECKED_CAST")
+        val stations =
+            when {
+                part == STARS -> stars
+                part == LATELY -> lately
+                part == FIND -> found
+                pick.isNotEmpty() -> got as? List<Radio.Station>
+                else -> null
+            }
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item { Field("A station's name, or a genre", words, onDone = find) { words = it } }
-            item {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Chip("UK", showing == "GB") { showing = "GB" }
-                    Chip("Ireland", showing == "IE") { showing = "IE" }
-                    Chip("Favourites", showing == "FAV") { showing = "FAV" }
-                    if (recentStations.isNotEmpty()) Chip("Played lately", showing == "RECENT") { showing = "RECENT" }
-                    Chip("Music", showing == "MUSIC" || showing.startsWith("T:")) { showing = "MUSIC" }
-                    Chip("Talk and news", showing == "TALK") { showing = "TALK" }
-                    Chip("Sport", showing == "SPORT") { showing = "SPORT" }
-                    Chip("By country", showing == "PLACES" || showing.startsWith("C:")) { showing = "PLACES" }
-                    Chip("By language", showing == "LANGUAGES" || showing.startsWith("L:")) { showing = "LANGUAGES" }
-                    if (words.isNotBlank()) Chip("Search", showing == "SEARCH", onClick = find)
-                }
-            }
-            if (problem.isNotEmpty()) item { Ui.Words(problem, 15, K.Accent) }
-            // Kinds of music to pick from.
-            if (showing == "MUSIC" || showing.startsWith("T:"))
-                item {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        for (k in
-                            listOf(
-                                "pop",
-                                "rock",
-                                "dance",
-                                "80s",
-                                "90s",
-                                "country",
-                                "jazz",
-                                "classical",
-                                "irish",
-                                "christmas",
-                                "chillout",
-                                "hip hop",
-                            )) {
-                            Chip(k.replaceFirstChar { it.uppercaseChar() }, showing == "T:$k") { showing = "T:$k" }
+            if (part == FIND)
+                item(key = "find") { Field("A station's name, or a genre", words, onDone = find) { words = it } }
+            if (pick.isNotEmpty())
+                item(key = "picked") {
+                    Picked(
+                        when (pick.take(2)) {
+                            "C:" -> countryName(pick.drop(2))
+                            else -> tagName(pick.drop(2))
                         }
+                    ) {
+                        pick = ""
                     }
                 }
-            val g = groups
-            when {
-                showing == "MUSIC" -> item { Ui.Words("Pick a genre.", 15, K.Soft) }
-                showing == "PLACES" || showing == "LANGUAGES" ->
-                    when {
-                        g == null && problem.isEmpty() -> item { CircularProgressIndicator(color = K.Accent) }
-                        g != null ->
-                            items(g, key = { "g:" + it.code }) { x ->
-                                Row(
-                                    Modifier.fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { showing = (if (showing == "PLACES") "C:" else "L:") + x.code }
-                                        .padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Ui.Words(x.name, 15, bold = true, modifier = Modifier.weight(1f))
-                                    Ui.Words(String.format("%,d", x.stations) + " stations", 13, K.Soft)
-                                }
-                            }
+            else if (part == GENRES) items(TAGS.chunked(3), key = { "t:" + it.first() }) { three -> Tiles(three) }
+            else if (part == PLACES) {
+                item(key = "which") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        KueSettings.SubChip("Countries", !byLanguage, Ui.look) { byLanguage = false }
+                        KueSettings.SubChip("Languages", byLanguage, Ui.look) { byLanguage = true }
                     }
-                shown == null -> item { CircularProgressIndicator(color = K.Accent) }
-                shown.isEmpty() ->
-                    item {
-                        Ui.Words(
-                            if (showing == "FAV") "Tap the star on a station to keep it here."
-                            else "No stations found.",
-                            15,
-                            K.Soft,
-                        )
+                }
+                @Suppress("UNCHECKED_CAST")
+                val all = (got as? List<Radio.Group>).orEmpty()
+                if (!byLanguage)
+                    items(near(home()), key = { "n:$it" }) { code ->
+                        val count = all.find { it.code == code }?.let { String.format("%,d", it.stations) }.orEmpty()
+                        GroupRow(countryName(code), count, near = true) { pick = "C:$code" }
                     }
-                else -> items(shown, key = { "r:" + it.id }) { s -> StationRow(s) }
+                val groups = all.filter { byLanguage || it.code !in near(home()) }
+                items(groups, key = { "g:" + it.code }) { g ->
+                    GroupRow(if (byLanguage) g.name else countryName(g.code), String.format("%,d", g.stations)) {
+                        pick = (if (byLanguage) "L:" else "C:") + g.code
+                    }
+                }
             }
-            item {
-                Ui.Words(
-                    "Stations from Radio Browser, the free directory of the world's radio (radio-browser.info).",
-                    13,
-                    K.Soft,
-                )
-                Spacer(Modifier.height(20.dp))
-            }
+            if (problem)
+                item(key = "problem") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Ui.Words("The radio directory didn't answer.", 15, K.Accent)
+                        Ui.Button("Try again", main = false) { if (part == FIND) find() else tries++ }
+                    }
+                }
+            else if (finding || want.isNotEmpty() && got == null)
+                item(key = "wait") { CircularProgressIndicator(color = K.Accent) }
+            else if (stations != null && stations.isEmpty())
+                item(key = "none") {
+                    Ui.Words(
+                        when (part) {
+                            STARS -> "Tap the star on a station to keep it here."
+                            LATELY -> "Stations you play come here."
+                            else -> "No stations found."
+                        },
+                        15,
+                        K.Soft,
+                    )
+                }
+            if (stations != null && !finding) items(stations, key = { "r:" + it.id }) { s -> StationRow(s) }
+            // The directory is named where its lists are shown.
+            if (part != STARS && part != LATELY)
+                item(key = "from") {
+                    Ui.Words("Stations from Radio Browser (radio-browser.info)", 12, K.Soft)
+                    Spacer(Modifier.height(12.dp))
+                }
+        }
+    }
+
+    /** What is picked, over its stations; a tap goes back to the list it was picked from. */
+    @Composable
+    private fun Picked(name: String, back: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClickLabel = "Back", onClick = back),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Sign(Glyph.BACK, 22.dp, K.Accent)
+            Spacer(Modifier.width(12.dp))
+            Ui.Words(name, 20, bold = true)
+        }
+    }
+
+    /** Three genres side by side, all the same size. */
+    @Composable
+    private fun Tiles(tags: List<String>) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (t in tags)
+                Box(
+                    Modifier.weight(1f)
+                        .height(60.dp)
+                        .surface(Ui.look, fill = K.Raised)
+                        .clickable(onClickLabel = tagName(t)) { pick = "T:$t" },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Ui.Words(tagName(t), 15, bold = true, centre = true)
+                }
+            repeat(3 - tags.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+
+    /** A country or language, and how many stations it has. */
+    @Composable
+    private fun GroupRow(name: String, count: String, near: Boolean = false, onClick: () -> Unit) {
+        Row(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClickLabel = name, onClick = onClick)
+                .heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Ui.Words(name, 15, if (near) K.Accent else K.Ink, bold = true, modifier = Modifier.weight(1f))
+            if (count.isNotEmpty()) Ui.Words(count, 13, K.Soft)
+            Spacer(Modifier.width(8.dp))
+            KueSettings.Icon(KueSettings.Icons.CHEVRON, 16.dp, K.Soft, 2f)
         }
     }
 
@@ -275,20 +377,15 @@ object OnlineUi {
                 .clip(RoundedCornerShape(12.dp))
                 .nowMark(on)
                 .clickable { if (on) Playing.toggle() else Playing.playRadio(s) }
-                .padding(10.dp),
+                .padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Logo(s.logo, 52)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Ui.Words(s.name, 15, if (on) K.Accent else K.Ink, bold = true)
-                Ui.Words(
-                    listOf(s.tags, if (s.bitrate > 0) s.bitrate.toString() + " kbps" else "")
-                        .filter { it.isNotBlank() }
-                        .joinToString(" · "),
-                    13,
-                    K.Soft,
-                )
+                OneLine(s.name, 15, if (on) K.Accent else K.Ink, bold = true)
+                val below = s.tags.ifBlank { if (s.bitrate > 0) s.bitrate.toString() + " kbps" else "" }
+                if (below.isNotEmpty()) OneLine(below.replaceFirstChar { it.uppercaseChar() }, 13, K.Soft)
             }
             Box(
                 Modifier.size(44.dp).clickable(
@@ -302,6 +399,19 @@ object OnlineUi {
             }
         }
     }
+
+    /** Words kept to one line, cut short with dots, so that every row is the same height. */
+    @Composable
+    private fun OneLine(words: String, size: Int, colour: androidx.compose.ui.graphics.Color, bold: Boolean = false) =
+        Text(
+            Ui.noEmoji(words),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = colour,
+            fontSize = size.sp,
+            fontFamily = K.Poppins,
+            fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
+        )
 
     /** The playing screen's buttons for radio: it's live, so only play and stop. */
     @Composable

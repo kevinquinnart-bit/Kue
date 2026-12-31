@@ -1,4 +1,4 @@
-// v2026.12.31.2
+// v2026.12.31.3
 package art.kquinn.kuesounds
 
 import org.junit.Assert.assertEquals
@@ -25,5 +25,12 @@ class FrontOrderTest {
             listOf("Music plain", "Podcasts 1", "Books plain", "Radio plain", "Playlists plain"),
             shown("Podcasts 1", "Relax 1"),
         )
+    }
+
+    @Test
+    fun radioStartsWithWhereYouAre() {
+        assertEquals(listOf("GB", "IE"), OnlineUi.near("GB"))
+        assertEquals(listOf("IE", "GB"), OnlineUi.near("IE"))
+        assertEquals(listOf("FR"), OnlineUi.near("FR"))
     }
 }

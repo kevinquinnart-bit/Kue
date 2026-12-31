@@ -1,4 +1,4 @@
-// v2026.12.31.3
+// v2026.12.31.4
 package art.kquinn.kuesounds
 
 import androidx.compose.animation.core.Animatable
@@ -798,7 +798,8 @@ object Front {
 
     /**
      * The bar along the bottom belongs to the part you are in: in Music, Music's own parts; in Podcasts, the podcast
-     * lists; on the front page and elsewhere, no bar. [area] is the part, [at] what is showing, [want] what was tapped.
+     * lists; in Radio, its lists of stations; on the front page and elsewhere, no bar. [area] is the part, [at] what is
+     * showing, [want] what was tapped.
      */
     object Nav {
         /** Whether the bar is on screen, so menus stop above it. */
@@ -826,6 +827,14 @@ object Front {
                     Triple("pod:" + PodUi.UNPLAYED, "Unplayed", MoreIcons.HEADPHONES),
                     Triple("pod:" + PodUi.DOWNLOADS, "Downloads", MoreIcons.DOWNLOAD),
                     Triple("pod:" + PodUi.PLAYLISTS, "Playlists", KueSettings.Icons.PLAYLIST),
+                )
+            "radio" ->
+                listOf(
+                    Triple("radio:" + OnlineUi.STARS, OnlineUi.STARS, KueSettings.Icons.STAR),
+                    Triple("radio:" + OnlineUi.LATELY, OnlineUi.LATELY, MoreIcons.HISTORY),
+                    Triple("radio:" + OnlineUi.GENRES, OnlineUi.GENRES, KueSettings.Icons.GENRE),
+                    Triple("radio:" + OnlineUi.PLACES, OnlineUi.PLACES, MoreIcons.COMPASS),
+                    Triple("radio:" + OnlineUi.FIND, OnlineUi.FIND, KueSettings.Icons.SEARCH),
                 )
             else -> emptyList()
         }

@@ -1,6 +1,7 @@
-// v2026.12.30
+// v2026.12.31
 package art.kquinn.kuesounds
 
+import java.util.Locale
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.hasScrollToIndexAction
 import org.robolectric.Shadows.shadowOf
@@ -97,6 +98,46 @@ class ScreensTest : Pictures() {
     @Test fun songs() = picture("9-songs", listOf(Screen.Home), "tab:SONGS")
 
     @Test fun radio() = picture("10-radio", listOf(Screen.Home), "tab:RADIO")
+
+    // Radio's parts, with stations and countries made up as the directory gives them, so it isn't asked.
+    private fun radioPart(name: String, vararg taps: String) {
+        Locale.setDefault(Locale.UK)
+        fun station(n: Int, called: String, tags: String) = Radio.Station("$n", called, "https://x$n", "", tags, "GB", 128)
+        val all =
+            listOf(
+                station(1, "Harbour FM", "ballads, celtic, irish folk, and a good deal more"),
+                station(2, "The Late Station with a Very Long Name Indeed", "news"),
+                station(3, "Hill Radio", ""),
+                station(4, "Coast 97", "pop, rock"),
+            )
+        Sync.putAll(all.associate { "radio:" + it.id to Gson().toJson(it) })
+        OnlineUi.answered["PLACES"] =
+            listOf("US" to 7_120, "DE" to 5_410, "GB" to 1_990, "FR" to 1_850, "ES" to 990, "IE" to 210).map { (c, n) ->
+                Radio.Group(c, c, n)
+            }
+        OnlineUi.answered["T:jazz"] = all
+        tapped(name, listOf(Screen.Home), *taps, want = "tab:RADIO", settleMs = 400)
+    }
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun radioFavourites() = radioPart("140-radio-favourites")
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun radioGenres() = radioPart("141-radio-genres", "Genres")
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun radioJazz() = radioPart("142-radio-jazz", "Genres", "Jazz")
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun radioPlaces() = radioPart("143-radio-places", "Places")
+
+    @Config(qualifiers = "w360dp-h806dp-xhdpi")
+    @Test
+    fun radioSearch() = radioPart("144-radio-search", "Search")
 
     @Test fun playlists() = picture("11-playlists", listOf(Screen.Home), "tab:PLAYLISTS")
 

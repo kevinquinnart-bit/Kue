@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2026.12.31.2
 package art.kquinn.kuesounds
 
 import android.widget.Toast
@@ -99,6 +99,7 @@ internal fun Ui.Home(albums: List<Album>, artists: List<Artist>, songs: List<Tra
     val enter = { t: Tab ->
         trail.clear()
         if (t == Tab.PODCASTS) PodUi.view = PodUi.SHOWS
+        if (t == Tab.RADIO) OnlineUi.openRadio()
         tab = t
         shownTab = t
         landing = false
@@ -111,6 +112,7 @@ internal fun Ui.Home(albums: List<Album>, artists: List<Artist>, songs: List<Tra
         when {
             w.startsWith("tab:") -> Tab.entries.firstOrNull { it.name == w.removePrefix("tab:") }?.let { enter(it) }
             w.startsWith("pod:") -> PodUi.view = w.removePrefix("pod:")
+            w.startsWith("radio:") -> OnlineUi.toRadio(w.removePrefix("radio:"))
         }
         Front.Nav.want = null
     }
@@ -119,12 +121,14 @@ internal fun Ui.Home(albums: List<Album>, artists: List<Artist>, songs: List<Tra
             landing || searching || query.isNotBlank() -> ""
             tab in musicViews -> "music"
             tab == Tab.PODCASTS -> "podcasts"
+            tab == Tab.RADIO -> "radio"
             else -> ""
         }
     Front.Nav.at =
         when (Front.Nav.area) {
             "music" -> "tab:" + (if (tab in moreParts) Tab.MORE.name else tab.name)
             "podcasts" -> "pod:" + PodUi.view
+            "radio" -> "radio:" + OnlineUi.radioAt
             else -> ""
         }
     BackHandler(enabled = searching || query.isNotBlank() || trail.isNotEmpty() || !landing) {
@@ -298,7 +302,8 @@ internal fun Ui.Home(albums: List<Album>, artists: List<Artist>, songs: List<Tra
                             tab in Views.defaults || sortsFor(tab) != null || shuffleHere != null || Playing.shuffle
                         )
                             HeaderMenu(tab) { searching = true }
-                        else TopIcon(KueSettings.Icons.SEARCH, "Search everything") { searching = true }
+                        // Radio has a Search of its own along the bottom.
+                        else if (tab != Tab.RADIO) TopIcon(KueSettings.Icons.SEARCH, "Search everything") { searching = true }
                         Spacer(Modifier.width(6.dp))
                     },
                 )
