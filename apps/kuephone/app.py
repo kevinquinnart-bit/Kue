@@ -84,7 +84,12 @@ edits = {
     'Between.kt': [
         without('next', 'remember', 'done', 'keep', 'lines', 'lastSpoke', 'ago', 'Away', 'away', 'quiet', 'hush', 'awayWords', 'Later', 'all',
                 'save', 'put', 'drop', 'intent', 'set', 'again', 'due', 'tell', 'times', 'read', 'whenIs', 'ms', 'tail', 'DAY', 'LaterReceiver'),
-        ('runCatching { android.icu.util.TimeZone.getAvailableIDs(at).toList() }.getOrDefault(emptyList())', 'Zones.of(at)'),
+        ('runCatching { android.icu.util.TimeZone.getAvailableIDs(at).toList() }.getOrDefault(emptyList())', 'Countries.of(at)'),
+    ],
+    # An iPhone doesn't say which zones a country has.
+    'Zones.kt': [
+        ('runCatching { android.icu.util.TimeZone.getAvailableIDs(it).toList() }.getOrNull()', 'Countries.of(it)'),
+        ('ZoneId.of(near(lat, lon, cities, within))', 'ZoneId.of(near(lat, lon, cities, within)!!)'),
     ],
     'BetweenUi.kt': [
         without('CLOCK', 'PIN', 'OnCall', 'Written', 'When', 'Top', 'InDetails', 'UnderText', 'usedToday'),

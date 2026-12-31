@@ -252,7 +252,14 @@ final class Checks: XCTestCase {
             XCTFail("step \(i): no \"\(what)\" on the page")
         }
         if let name = s.tap {
-            if let e = find(name, maybe ? 2 : 6) { e.tap() } else { missing(name) }
+            var e = find(name, maybe ? 2 : 6)
+            // The keyboard covers the foot of the page, and a long page runs on below it: moved up, as a finger would.
+            for _ in 0..<(maybe ? 1 : 3) where e == nil && (!maybe || app.keyboards.count > 0) {
+                app.swipeUp()
+                usleep(700_000)
+                e = find(name, 2)
+            }
+            if let e { e.tap() } else { missing(name) }
             usleep(900_000)
         }
         if let name = s.hold {
@@ -271,6 +278,8 @@ final class Checks: XCTestCase {
             if let name = s.into {
                 for _ in 0..<3 {
                     if let e = find(name) { e.tap() } else { missing(name) }
+                    // From one box to another the keyboard stays up, and the page needs a moment to follow the finger.
+                    usleep(900_000)
                     if app.keyboards.firstMatch.waitForExistence(timeout: 12) { break }
                 }
             }

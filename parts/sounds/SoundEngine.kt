@@ -112,7 +112,6 @@ internal class SoundEngine(private val way: DataSource.Way, given: List<AudioPro
         engine.attachNode(node)
         engine.attachNode(pace)
         pace.bypass = true
-        connect()
         // Headphones put in or taken out: the phone stops the engine, and it is started again where it was.
         watch =
             NSNotificationCenter.defaultCenter.addObserverForName(
@@ -126,7 +125,12 @@ internal class SoundEngine(private val way: DataSource.Way, given: List<AudioPro
         Thread { work() }.start()
     }
 
+    private var joined = false
+
+    /** Joined to the phone's own sound with the first thing there is to play: it is slow to answer as an app opens. */
     private fun connect() {
+        if (joined) return
+        joined = true
         engine.connect(node, pace, form)
         engine.connect(pace, engine.mainMixerNode, form)
     }
@@ -143,6 +147,7 @@ internal class SoundEngine(private val way: DataSource.Way, given: List<AudioPro
     // What the player asks
 
     override fun load(item: MediaItem, at: Long) {
+        connect()
         halt()
         loaded = true
         held = at

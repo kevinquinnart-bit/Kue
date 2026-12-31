@@ -153,6 +153,8 @@ internal constructor(
     val subAdminArea: String?,
     val adminArea: String?,
     val countryName: String?,
+    /** Its two letters: "GB". */
+    val countryCode: String?,
     val postalCode: String?,
     val thoroughfare: String?,
     val subThoroughfare: String?,
@@ -190,6 +192,7 @@ class Geocoder(context: Context, private val words: Locale = Locale.getDefault()
                 p.subAdministrativeArea,
                 p.administrativeArea,
                 p.country,
+                p.ISOcountryCode,
                 p.postalCode,
                 p.thoroughfare,
                 p.subThoroughfare,

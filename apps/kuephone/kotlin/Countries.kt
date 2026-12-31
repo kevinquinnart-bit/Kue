@@ -2,7 +2,7 @@
 package art.kquinn.kuephone
 
 /** The time zones of the countries an iPhone doesn't name them for: the one most of its people live in, or both where there are two. */
-internal object Zones {
+internal object Countries {
     private val all: Map<String, List<String>> by lazy {
         ("EG Africa/Cairo;ZA Africa/Johannesburg;GR Europe/Athens;NL Europe/Amsterdam;BE Europe/Brussels;" +
                 "FR Europe/Paris;HU Europe/Budapest;IT Europe/Rome;RO Europe/Bucharest;CH Europe/Zurich;AT Europe/Vienna;" +
