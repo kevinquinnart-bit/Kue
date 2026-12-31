@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuediary
 
 // The update offer drawn as KueSounds draws it, the same in every Kue phone app.
@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,6 +41,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+/** Goes up when the switch below is turned, so that the card's words follow it. */
+private var turns by mutableIntStateOf(0)
+
 /**
  * A newer KueDiary is ready: one rounded card under the page's title, the words on the left, Update in yellow with a
  * ring growing out of it until tapped, and a drawn cross for Not now. What happens after Update is said in the card
@@ -56,7 +60,7 @@ internal fun UpdateOffer(modifier: Modifier = Modifier) {
         modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(K.Raised).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val quietNow = KueUpdate.quiet(context)
+        val quietNow = turns.let { KueUpdate.quiet(context) }
         Words(
             if (updating.isNotEmpty()) updating
             else if (reopenNote.isNotEmpty()) reopenNote
@@ -115,13 +119,14 @@ internal fun UpdateSwitch(look: KueSettings.Look) {
         KueSettings.Note("New versions download by themselves. Android asks before one goes on.", look)
     else
         KueSettings.Toggle(
-            "Update by itself",
-            "New versions download when KueDiary opens and go on a few minutes after you leave it. A notice says when it's on.",
+            "Auto update",
+            "On: new versions go on a few minutes after you leave KueDiary. Off: only when you tap Update.",
             on,
             look,
         ) {
             on = it
             KueUpdate.byItself(context, it)
+            turns++
         }
 }
 
