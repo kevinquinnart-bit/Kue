@@ -1,0 +1,52 @@
+  KueHome
+  Moods
+  SUNRISE
+  Wake to a sunrise, Wake to a sunrise, From deep red to full light, bright at 07:00.
+  Wake to a sunrise
+  From deep red to full light, bright at 07:00.
+  Your iPhone does this only with KueHome open. Leave it open overnight, on charge: the screen stays on.
+* Bright at 07:00
+  Bright at 07:00
+* Try it now
+  Try it now
+* Mon
+  Mon
+* Tue
+  Tue
+* Wed
+  Wed
+* Thu
+  Thu
+* Fri
+  Fri
+* Sat
+  Sat
+* Sun
+  Sun
+* Over 15 min
+  Over 15 min
+* Over 30 min
+  Over 30 min
+* Over 45 min
+  Over 45 min
+  With every light, or choose some
+* Govee H6159
+  Govee H6159
+* WiZ light 2233
+  WiZ light 2233
+* Reading lamp
+  Reading lamp
+  FADE TO SLEEP
+  Every light that is on goes down so slowly you don't see it, and then off.
+* 10 min
+  10 min
+* 20 min
+  20 min
+* 30 min
+  30 min
+* 45 min
+  45 min
+  COLOURS FROM A PHOTO
+  Choose a sunset, a painting or a football shirt, and each light takes a colour from it.
+  DANCE TO THE MUSIC
+  Put the phone near the speaker. What it hears is only used for the beat, and never kept.

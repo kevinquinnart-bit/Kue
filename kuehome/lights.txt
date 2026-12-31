@@ -1,0 +1,13 @@
+06:18:44 the lights are on the network
+06:27:42 WiZ told {'method': 'setPilot', 'params': {'dimming': 93}}
+06:27:42 Govee told {"msg":{"cmd":"brightness","data":{"value":93}}}
+06:28:02 WiZ told {'method': 'setPilot', 'params': {'dimming': 87}}
+06:28:02 Govee told {"msg":{"cmd":"brightness","data":{"value":87}}}
+06:28:05 Govee told {"msg":{"cmd":"colorwc","data":{"color":{"r":0,"g":0,"b":0},"colorTemInKelvin":3460}}}
+06:28:05 WiZ told {'method': 'setPilot', 'params': {'temp': 3060, 'dimming': 87}}
+06:28:05 Yeelight told {"id":1,"method":"set_power","params":["on","smooth",300]}
+06:28:05 Govee told {"msg":{"cmd":"brightness","data":{"value":100}}}
+06:28:05 WiZ told {'method': 'setPilot', 'params': {'dimming': 100}}
+06:28:05 Yeelight told {"id":1,"method":"set_ct_abx","params":[3460,"smooth",200]}
+06:28:05 Yeelight told {"id":1,"method":"set_bright","params":[100,"smooth",200]}
+06:28:05 Yeelight told {"id":1,"method":"set_power","params":["off","smooth",300]}

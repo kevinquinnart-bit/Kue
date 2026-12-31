@@ -1,3 +1,10 @@
 Test Case '-[Checks.Checks testPages]' started.
-Test Case '-[Checks.Checks testPages]' passed (194.544 seconds).
-** TEST EXECUTE SUCCEEDED **
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 1: no "Mine are all on Wi-Fi" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 4: no "Shelf" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 9: no "Shelf" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 12: no "Kitchen" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 12: no "Kitchen" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 12: no "Kitchen" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 12: no "a keyboard for Lounge" on the page
+Test Case '-[Checks.Checks testPages]' failed (485.480 seconds).
+** TEST EXECUTE FAILED **

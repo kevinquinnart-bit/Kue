@@ -3,9 +3,9 @@
 * Account, No account needed
   Account
   No account needed
-* KueHome, 0 lights
+* KueHome, 4 lights
   KueHome
-  0 lights
+  4 lights
 * Lights
   Lights
 * Timers

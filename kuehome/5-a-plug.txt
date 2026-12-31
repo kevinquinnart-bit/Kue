@@ -1,0 +1,30 @@
+  KueHome
+* Turn on
+  Kettle
+  TIMER
+* 15 min
+  15 min
+* 30 min
+  30 min
+* 1 hr
+  1 hr
+* 2 hrs
+  2 hrs
+  EVERY DAY
+* On at, On at, Not set
+  On at
+  Not set
+* Off at, Off at, Not set
+  Off at
+  Not set
+  THIS PLUG
+  A lamp is plugged into it, A lamp is plugged into it, Then it goes with All lights and presets. Otherwise only you switc
+  A lamp is plugged into it
+  Then it goes with All lights and presets. Otherwise only you switch it.
+  Name
+  Room
+  Made by
+  TP-Link Kasa
+* Forget this plug
+  Forget this plug
+  Kitchen
