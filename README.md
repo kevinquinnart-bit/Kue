@@ -28,6 +28,7 @@ KueHome's following the sun and somebody home, which have to run by themselves f
 Done otherwise, as an iPhone lets an app run only while it is open: KueHome's sunrise and fading want it left open; timers,
 reminders and KueGo's bell are notices planned ahead; KuePhotos looks inside photos only while it is open.
 
-Not made for the iPhone yet: the apps' own widgets for the home screen.
+Not made for the iPhone yet: the apps' own widgets for the home screen, and taking words or a link shared from another app
+(a file can be opened with them, and KueDiary has Paste a message).
 
 New versions come by the App Store, so the apps have no updater there.

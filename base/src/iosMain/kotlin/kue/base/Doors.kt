@@ -13,7 +13,9 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.result.ActivityResult
 import kotlin.reflect.KClass
+import kotlinx.cinterop.ObjCSignatureOverride
 import platform.Foundation.NSURL
+import platform.UIKit.UIActivityItemSourceProtocol
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplicationOpenNotificationSettingsURLString
 import platform.UIKit.UIApplicationOpenSettingsURLString
@@ -139,7 +141,8 @@ object Doors {
 
     private fun choose(intent: Intent) {
         val what = ArrayList<Any>()
-        intent.getStringExtra(Intent.EXTRA_TEXT)?.let { what += it }
+        val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT).orEmpty()
+        intent.getStringExtra(Intent.EXTRA_TEXT)?.let { what += if (subject.isEmpty()) it else Headed(it, subject) }
         val files =
             (intent.extras?.get(Intent.EXTRA_STREAM)).let {
                 when (it) {
@@ -152,6 +155,24 @@ object Doors {
         if (what.isEmpty() && intent.data != null) return to(Intent(Intent.ACTION_VIEW, intent.data))
         if (what.isEmpty()) throw ActivityNotFoundException("nothing to share")
         share(what)
+    }
+
+    /** Words to share with what a mail of them is headed. */
+    private class Headed(private val words: String, private val subject: String) :
+        NSObject(), UIActivityItemSourceProtocol {
+        override fun activityViewControllerPlaceholderItem(activityViewController: UIActivityViewController): Any = words
+
+        @ObjCSignatureOverride
+        override fun activityViewController(
+            activityViewController: UIActivityViewController,
+            itemForActivityType: String?,
+        ): Any? = words
+
+        @ObjCSignatureOverride
+        override fun activityViewController(
+            activityViewController: UIActivityViewController,
+            subjectForActivityType: String?,
+        ): String = subject
     }
 
     fun share(what: List<Any>) = Phone.onMain { Phone.present(UIActivityViewController(what, null)) }

@@ -2,7 +2,7 @@
 import re
 
 name = 'KueDiary'
-parts = ['calendar', 'lock', 'speech', 'reading', 'camera', 'place', 'people']
+parts = ['calendar', 'lock', 'speech', 'reading', 'camera', 'place', 'people', 'post']
 plist = {
     'NSMicrophoneUsageDescription': 'To write down what you say, when you tap the microphone.',
     'NSSpeechRecognitionUsageDescription': 'To turn what you say into words on the page.',
