@@ -1,9 +1,46 @@
   KueTools
-  Counter
-  Count
-* One less
-* Back to none
-* 0
-  0
-  Count something else too
-  Count something else too
+* Tools
+  Tools
+* Settings
+  Lately
+  Sums
+* Calculator
+  Calculator
+* Everyday sums
+  Everyday sums
+* Converter
+  Converter
+* Dates
+  Dates
+  Measure
+* Spirit level
+  Spirit level
+* Ruler
+  Ruler
+* How tall?
+  How tall?
+* Speed
+  Speed
+* Compass
+  Compass
+* Shake and spin
+  Shake and spin
+  Listen
+* Sound meter
+  Sound meter
+* Chirp finder
+  Chirp finder
+* What's that noise?
+  What's that noise?
+* Tuner
+  Tuner
+* Metronome
+  Metronome
+  Look
+* Torch
+  Torch
+* Magnifier
+  Magnifier
+* Codes
+  Codes
+  Everyday

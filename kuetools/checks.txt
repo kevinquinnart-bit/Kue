@@ -1,4 +1,12 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:194: error: -[Checks.Checks testPages] : failed - step 115: no "Toss it" on the page
-Test Case '-[Checks.Checks testPages]' failed (864.457 seconds).
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 78: no "Timers" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 80: no "What it's for" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 80: no "What it's for" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 80: no "What it's for" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 80: no "a keyboard for Eggs" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 81: no "1 min" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 92: no "Eggs is up" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 101: no "Start" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 118: no "Toss it" on the page
+Test Case '-[Checks.Checks testPages]' failed (1435.878 seconds).
 ** TEST EXECUTE FAILED **

@@ -1,2 +1,1 @@
-2026-12-31 05:06:29.454 KueTools[9803:37676] KueBack: listening on UIWindow
-art.kquinn.kuetools: 9803
+art.kquinn.kuetools: 24870
