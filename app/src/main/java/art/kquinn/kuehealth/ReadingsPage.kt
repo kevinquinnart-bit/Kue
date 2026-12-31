@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.31.4
 package art.kquinn.kuehealth
 
 // The Readings tab, a page for each reading, body age, and the three plans.
@@ -128,6 +128,14 @@ object ReadingsTab {
                     onGo(Screen.Day(today.date, Part.HEART))
                 }
             }
+            Fields.OpenRow(
+                HealthIcons.PULSE,
+                "Check yourself",
+                "Your pulse by the camera, standing from a chair, one leg, and reactions",
+                colour = Shades.Heart,
+            ) {
+                onGo(Screen.Self)
+            }
             for (m in Measure.entries) {
                 val last =
                     remember(month, k.entries, m, Past.all) {
@@ -163,6 +171,18 @@ object ReadingsTab {
                 onGo(Screen.Past)
             }
             Fields.Head("Plans")
+            Fields.OpenRow(HealthIcons.LUNGS, "Breathe", "Slow breathing to calm down or drop off", colour = K.KueBlue) {
+                onGo(Screen.Breathe)
+            }
+            Fields.OpenRow(
+                HealthIcons.CAL,
+                "Giving something up",
+                k.quits.firstOrNull()?.let { q -> Selves.quit(q, LocalDate.now(zone))?.let { q.name + ": " + it.first + " days" } }
+                    ?: "Count the days, and what you save",
+                colour = Fields.Good,
+            ) {
+                onGo(Screen.Quit)
+            }
             Fields.OpenRow(
                 HealthIcons.MOON,
                 "Steadier sleep",

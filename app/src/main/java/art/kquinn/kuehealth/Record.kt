@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuehealth
 
 // What the person adds themselves: readings, appointments, test results and medicines.
@@ -70,6 +70,10 @@ data class Kept(
     val health: String = "",
     /** The country picked on Your care; empty goes by the phone. */
     val land: String = "",
+    val symptoms: List<Symptom> = emptyList(),
+    val checks: List<Check> = emptyList(),
+    val card: Card = Card(),
+    val quits: List<Quit> = emptyList(),
 )
 
 /** A reminder to come. [dose]: its key, for a medicine's "Taken" and "In 30 minutes". */
@@ -312,6 +316,10 @@ object Mine {
         val c: List<Carer>? = k.care
         val n: String? = k.health
         val at: String? = k.land
+        val s: List<Symptom>? = k.symptoms
+        val x: List<Check>? = k.checks
+        val card: Card? = k.card
+        val q: List<Quit>? = k.quits
         Kept(
             born.orEmpty(),
             k.height,
@@ -328,6 +336,10 @@ object Mine {
             c.orEmpty(),
             n.orEmpty(),
             at.orEmpty(),
+            s.orEmpty(),
+            x.orEmpty(),
+            card ?: Card(),
+            q.orEmpty(),
         )
     }
         .onFailure { Report.note("couldn't read what was added: " + it.message) }

@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.31.4
 package art.kquinn.kuehealth
 
 import androidx.activity.compose.BackHandler
@@ -363,6 +363,17 @@ sealed class Screen {
 
     data object Doctor : Screen()
 
+    /** Symptoms and what goes with them, checks of oneself, slow breathing, the emergency card, and giving up. */
+    data object Feel : Screen()
+
+    data object Self : Screen()
+
+    data object Breathe : Screen()
+
+    data object Card : Screen()
+
+    data object Quit : Screen()
+
     /** Readings brought in from other places, and one kind of them year by year. */
     data object Past : Screen()
 
@@ -463,6 +474,11 @@ object Ui {
                                 is Screen.Tests -> TestsPage.Show(s.name, go, back)
                                 is Screen.Test -> TestPage.Show(s.id, s.name, back)
                                 Screen.Doctor -> DoctorPage.Show(back)
+                                Screen.Feel -> FeelPage.Show(back)
+                                Screen.Self -> SelfPage.Show(back)
+                                Screen.Breathe -> BreathePage.Show(back)
+                                Screen.Card -> CardPage.Show(back)
+                                Screen.Quit -> QuitPage.Show(back)
                                 Screen.Past -> PastPage.Show(go, back)
                                 Screen.Care -> CarePage.Show(go, back)
                                 is Screen.Carer -> CarerPage.Show(s.id, back)

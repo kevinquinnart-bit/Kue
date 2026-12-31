@@ -1,4 +1,4 @@
-<!-- v2026.12.24 -->
+<!-- v2026.12.31 -->
 # KueHealth
 
 The Kue family's health app for Android. Steps, sleep and heart rate from your watch's app
@@ -8,6 +8,12 @@ No KueHealth server: readings never leave the phone.
 
 Your care: GP, pharmacy and private cover contacts, the NHS number, and each country's official pages (Care.kt). Links
 only; nothing is fetched.
+
+How you feel: symptoms written down in two taps, in the doctor's summary, and What goes with what, which looks through
+the last month for things that go together (Selves.kt; Welch's t, six days or more on each side, and never said as one
+causing the other). Check yourself: pulse from a fingertip on the camera, standing from a chair in 30 seconds (counted by
+the phone in a pocket, beside CDC STEADI's figures), one leg (beside Springer and others, 2007), and reactions. An
+emergency card for the lock screen, slow breathing, and counting the days since giving something up.
 
 Past readings: brings in the files Samsung (locked zips too), Fitbit, Apple Health, Garmin and Withings give out, and
 plain .csv tables, all read on the phone. Bring.kt reads them, History.kt settles them, Past.kt keeps them.

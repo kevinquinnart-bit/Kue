@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuehealth
 
 // The Record tab: appointments, medicines, test results, and a summary for the doctor.
@@ -79,7 +79,27 @@ object RecordTab {
         val now = LocalDateTime.now()
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
             Column(Modifier.arriving(0)) {
-                Fields.Head("Appointments", first = true)
+                Fields.OpenRow(
+                    HealthIcons.FACE,
+                    "How you feel",
+                    if (k.symptoms.isEmpty()) "Write down a headache or a bad back, and see what goes with it"
+                    else
+                        k.symptoms.maxByOrNull { it.at }!!.let {
+                            it.name + ", " + it.strength + " of 10 · tap to add"
+                        },
+                    colour = Shades.Rem,
+                ) {
+                    onGo(Screen.Feel)
+                }
+                Fields.OpenRow(
+                    HealthIcons.CARE,
+                    "Emergency card",
+                    if (k.card.shown) "On your lock screen" else "What someone helping you should know",
+                    colour = Shades.Heart,
+                ) {
+                    onGo(Screen.Card)
+                }
+                Fields.Head("Appointments")
                 for (a in Records.coming(k.appointments, now)) Fields.OpenRow(
                     HealthIcons.CAL,
                     a.what,

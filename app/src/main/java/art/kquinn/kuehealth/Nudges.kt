@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuehealth
 
 // Reminders for medicines, appointments and bed time. One alarm is kept with Android, for the soonest (as KueHome
@@ -150,6 +150,8 @@ class NudgeReceiver : BroadcastReceiver() {
         val app = context.applicationContext
         Report.init(app)
         if (!Mine.ready()) Mine.init(app)
+        // A restart takes every notice down.
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) Emergency.show(app)
         val dose = intent.getStringExtra("dose")
         when (intent.action) {
             "due" -> Nudges.show(app)

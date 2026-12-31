@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuehealth
 
 import android.content.Intent
@@ -19,6 +19,7 @@ class MainActivity : ComponentActivity() {
         Health.init(this)
         Health.loadGoals()
         Mine.init(this)
+        Emergency.show(this)
         Past.init(this)
         WatchKeep.load(this)
         WatchKeep.schedule(applicationContext)

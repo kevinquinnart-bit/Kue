@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -121,6 +121,9 @@ dependencies {
     implementation("androidx.health.connect:connect-client:1.1.0")
     // Reads the watch every quarter of an hour, whether or not KueHealth is open.
     implementation("androidx.work:work-runtime-ktx:2.10.1")
+    // The pulse from a fingertip.
+    implementation("androidx.camera:camera-camera2:1.7.0")
+    implementation("androidx.camera:camera-lifecycle:1.7.0")
     // The phone's own step count, kept in the background with no account (the Recording API).
     implementation("com.google.android.gms:play-services-fitness:21.2.0")
     testImplementation("junit:junit:4.13.2")

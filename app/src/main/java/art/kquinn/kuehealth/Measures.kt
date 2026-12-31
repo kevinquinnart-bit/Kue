@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.31.4
 package art.kquinn.kuehealth
 
 // Every reading the watch's app covers, from whichever app shares it, or typed in.
@@ -464,6 +464,12 @@ object Readings {
         if (bits.isNotEmpty()) {
             head("The last 30 days")
             for (b in bits) out.append("- $b\n")
+        }
+        Selves.summary(k.symptoms, today, zone).let { l ->
+            if (l.isNotEmpty()) {
+                head("Symptoms, the last 30 days")
+                for (b in l) out.append("- $b\n")
+            }
         }
         if (women)
             Cycle.summary(k.women, today).let { l ->
