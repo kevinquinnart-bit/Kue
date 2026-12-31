@@ -1,8 +1,10 @@
   KuePhotos
-* Photos
-  Photos
-* Settings
-  Tue 12 May
+* Stop picking
+  1 picked
+* Share
+* Favourite
+* Lock away
+* Put in the bin
   Fri 30 Mar 2018
   Wed 8 Aug 2012
   Sun 13 Mar 2011

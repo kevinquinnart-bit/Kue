@@ -2,6 +2,9 @@
 * Leave it as it was
 * Photos
   Photos
+* Undo
+* Save
+  Save
 * Settings
   Tue 12 May
   Fri 30 Mar 2018
@@ -12,14 +15,14 @@
 * Better by itself
   Better by itself
   Light
-  0
-  Light, 0
+  45
+  Light, 45
   Contrast
-  0
-  Contrast, 0
+  9
+  Contrast, 9
   Colour
-  0
-  Colour, 0
+  12
+  Colour, 12
   Warmth
   0
   Warmth, 0

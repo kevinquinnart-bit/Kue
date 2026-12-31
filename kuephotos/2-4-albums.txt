@@ -6,9 +6,9 @@
 * Videos, 1 item
   Videos
   1 item
-* Places, 2 places
+* Places, 4 places
   Places
-  2 places
+  4 places
 * Locked, Opens with your face or passcode
   Locked
   Opens with your face or passcode

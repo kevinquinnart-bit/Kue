@@ -1,2 +1,1 @@
-2026-12-31 06:04:40.246 KuePhotos[32281:95912] KueBack: listening on UIWindow
-art.kquinn.kuephotos: 32281
+2026-12-31 07:28:51.434 KuePhotos[17952:57617] KueBack: listening on UIWindow

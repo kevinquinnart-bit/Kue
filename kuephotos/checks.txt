@@ -1,7 +1,6 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 33: no "Square" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 34: no "Turn" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 38: no "Hide every face" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 41: no "Save" on the page
-Test Case '-[Checks.Checks testPages]' failed (940.832 seconds).
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:272: error: -[Checks.Checks testPages] : failed - step 50: no "Places" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:272: error: -[Checks.Checks testPages] : failed - step 99: no "Make a collage" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:272: error: -[Checks.Checks testPages] : failed - step 102: no "Save it" on the page
+Test Case '-[Checks.Checks testPages]' failed (1084.670 seconds).
 ** TEST EXECUTE FAILED **

@@ -2,10 +2,13 @@
 * Leave it as it was
 * Photos
   Photos
+* Undo
+* Save
+  Save
 * Settings
+  Yesterday
   Tue 12 May
   Fri 30 Mar 2018
-  Yesterday
   Wed 8 Aug 2012
   Sun 13 Mar 2011
   IMG_0111.HEIC

@@ -1,12 +1,19 @@
   KuePhotos
-* Photos
-  Photos
-* Settings
+* Stop picking
+  1 picked
+* Share
+* Favourite
+* Lock away
+* Put in the bin
+  Yesterday
+* 0:08
+  0:08
+* 0:08
+  0:08
   Tue 12 May
   Fri 30 Mar 2018
   Wed 8 Aug 2012
   Sun 13 Mar 2011
-  Fri 9 Oct 2009
 * Photos
   Photos
 * Albums
