@@ -6,11 +6,12 @@ How the daily catch-up is done. Everything here is on the branch `ios`; the apps
 changed.
 
 **Left from 31 December 2026** (take each out once it has been seen). The Macs were still going through these when the
-sitting ended, so look at their pictures first: KueDiary's Tasks and a reminder tapped with the app closed (also its
-weather, from Norway now), KueTools' timer told by the iPhone, KuePhotos' edit saved and a collage, KueVault's What
-runs out kept after opening again, KueBooks' One word at a time and Read aloud, KueHome's light called Shelf, which it
-hadn't found, and KuePhone's keypad (0081312 is Japan) and its settings, where it says it sends no notices and no
-longer asks to.
+sitting ended, so look at their pictures first: KueDiary's Tasks and a reminder tapped with the app closed; the
+weather in KueDiary, KuePhone and KueTV, which comes from Norway now; KueTools' timer told by the iPhone; KuePhotos'
+edit saved and a collage; KueVault's What runs out kept after opening again; KueBooks' One word at a time and Read
+aloud; KueHome's light called Shelf, which it hadn't found; KuePhone's keypad (0081312 is Japan) and its settings,
+where it says it sends no notices and no longer asks to. Nor have the reminders of KueGo, KueHealth and KueTV been
+tried with the app closed: their `steps.json` don't go there yet.
 
 1. **Look at the last run first.** `gh api "repos/kevinquinnart-bit/Kue/actions/runs?branch=ios&per_page=4"`: put right
    whatever a check of the last catch-up found wrong.
