@@ -21,8 +21,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.Request
-import org.json.JSONObject
 
 /** Where the Sun stands over a place, for the light on the page, sunrise and sunset. Pure Kotlin, tested. */
 object Daylight {
@@ -70,7 +68,7 @@ data class DaySky(val sign: String, val high: Int, val low: Int, val rain: Doubl
 data class HourSky(val sign: String, val warm: Int, val rain: Double)
 
 /**
- * The weather where the person says they are, from Open-Meteo (as KuePhone's), and where the light on the page is worked
+ * The weather where the person says they are, from Norway's forecast ([Norway]), and where the light on the page is worked
  * out for. Until a place is chosen the light goes by the city of the phone's time zone, and no
  * weather is asked for.
  */
@@ -88,7 +86,7 @@ object Sky {
         private set
 
     private var prefs: SharedPreferences? = null
-    private var file: File? = null
+    private var folder: File? = null
     private lateinit var app: Context
 
     /** The city of every time zone: its name and where it is. */
@@ -111,11 +109,11 @@ object Sky {
         app = context.applicationContext
         val p = app.getSharedPreferences("kue-sky", Context.MODE_PRIVATE)
         prefs = p
-        file = File(app.filesDir, "weather.json")
+        folder = File(app.noBackupFilesDir, "norway")
         val name = p.getString("name", null)
         if (name != null) {
             place = Place(name, p.getString("lat", "0")!!.toDouble(), p.getString("lon", "0")!!.toDouble())
-            runCatching { file?.takeIf { it.exists() }?.let { show(it.readText()) } }
+            runCatching { Norway.kept(folder!!, place!!.lat, place!!.lon)?.let { show(it, place!!) } }
         }
     }
 
@@ -126,7 +124,6 @@ object Sky {
         place = to
         days = emptyMap()
         hours = emptyMap()
-        file?.delete()
         prefs?.edit()?.apply {
             if (to == null) clear()
             else {
@@ -154,68 +151,63 @@ object Sky {
         val at = place ?: return
         val p = prefs ?: return
         if (now - p.getLong("at", 0L) < 2 * 3_600_000L && days.isNotEmpty()) return
-        val text =
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    // Two decimals are about a kilometre: near enough for weather, and no nearer to the person.
-                    val url =
-                        ("https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f" +
-                                "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum" +
-                                "&hourly=weather_code,temperature_2m,precipitation&forecast_days=14&timezone=auto")
-                            .format(Locale.UK, at.lat, at.lon)
-                    val ask = Request.Builder().url(url).build()
-                    Net.http.newCall(ask).execute().use { r -> if (r.isSuccessful) r.body.string() else null }
-                }
-                    .onFailure { Report.note("weather: " + it.message) }
-                    .getOrNull()
-            } ?: return
+        val dir = folder ?: return
+        val text = withContext(Dispatchers.IO) { Norway.get(Net.http, dir, at.lat, at.lon, now) { Report.note(it) } } ?: return
         if (place !== at) return
-        if (runCatching { show(text) }.isFailure) return
+        if (runCatching { show(text, at) }.isFailure || days.isEmpty()) return
         p.edit().putLong("at", now).apply()
-        withContext(Dispatchers.IO) { runCatching { file?.writeText(text) } }
     }
 
-    private fun show(text: String) {
-        val (d, h) = read(text)
+    private fun show(text: String, at: Place) {
+        val (d, h) = read(text, at.lat, at.lon, ZoneId.systemDefault())
         days = d
         hours = h
     }
 
-    /** Open-Meteo's answer as days and hours, in the place's own time. */
-    fun read(text: String): Pair<Map<LocalDate, DaySky>, Map<LocalDateTime, HourSky>> {
-        val all = JSONObject(text)
-        val d = all.getJSONObject("daily")
-        val h = all.getJSONObject("hourly")
-        fun numbers(o: JSONObject, name: String) = o.getJSONArray(name).let { a -> DoubleArray(a.length()) { a.optDouble(it) } }
-        val code = numbers(d, "weather_code")
-        val high = numbers(d, "temperature_2m_max")
-        val low = numbers(d, "temperature_2m_min")
-        val wet = numbers(d, "precipitation_sum")
-        val on = d.getJSONArray("time")
-        val days =
-            code.indices
-                .filter { !code[it].isNaN() && !high[it].isNaN() && !low[it].isNaN() }
-                .associate { i ->
-                    LocalDate.parse(on.getString(i)) to
-                        DaySky(
-                            sign(code[i].toInt()),
-                            high[i].roundToInt(),
-                            low[i].roundToInt(),
-                            wet[i].takeIf { !it.isNaN() } ?: 0.0,
-                        )
-                }
-        val hourly = numbers(h, "weather_code")
-        val warm = numbers(h, "temperature_2m")
-        val rain = numbers(h, "precipitation")
-        val at = h.getJSONArray("time")
+    /**
+     * Norway's answer as days and hours by the diary's own clock. From the third day it comes six hours at a time: each
+     * of those hours has the weather of the six and its share of their rain.
+     */
+    fun read(text: String, lat: Double, lon: Double, zone: ZoneId): Pair<Map<LocalDate, DaySky>, Map<LocalDateTime, HourSky>> {
+        val steps = Norway.read(text)
+        val each = steps.filter { it.hours > 0 }.flatMap { s -> (0 until s.hours).map { s.at + it * Norway.HOUR to s } }
+        fun local(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDateTime()
         val hours =
-            hourly.indices
-                .filter { !hourly[it].isNaN() && !warm[it].isNaN() }
-                .associate { i ->
-                    LocalDateTime.parse(at.getString(i)) to
-                        HourSky(sign(hourly[i].toInt()), warm[i].roundToInt(), rain[i].takeIf { !it.isNaN() } ?: 0.0)
+            each.associate { (ms, s) ->
+                local(ms) to
+                    HourSky(
+                        sign(Norway.code(s.symbol)),
+                        Norway.between(steps, ms) { it.temp }.roundToInt(),
+                        s.wet / s.hours,
+                    )
+            }
+        val today = steps.firstOrNull()?.let { local(it.at).toLocalDate() }
+        val days =
+            each
+                .groupBy { local(it.first).toLocalDate() }
+                // The last day stops part of the way through: left out unless its evening is there.
+                .filter { (d, list) -> d == today || local(list.last().first).hour >= 17 }
+                .mapValues { (d, list) ->
+                    val own = steps.filter { local(it.at).toLocalDate() == d }.ifEmpty { list.map { it.second } }
+                    // A day's sign is its daylight's: drizzle before dawn doesn't make it a wet day.
+                    val light = list.filter { Daylight.height(it.first + Norway.HOUR / 2, lat, lon) > -0.833 }.takeIf { it.size >= 4 } ?: list
+                    DaySky(
+                        sign(daylight(light.map { Norway.code(it.second.symbol) }, light.sumOf { it.second.wet / it.second.hours })),
+                        own.maxOf { it.high }.roundToInt(),
+                        own.minOf { it.low }.roundToInt(),
+                        list.sumOf { it.second.wet / it.second.hours },
+                    )
                 }
         return days to hours
+    }
+
+    /** Wet when a quarter of the hours are and there is rain worth the name; else fog, or the middle of its cloud. */
+    internal fun daylight(codes: List<Int>, rain: Double): Int {
+        val wet = codes.filter { it >= 50 }.sorted()
+        if (wet.isNotEmpty() && wet.size * 4 >= codes.size && rain >= 0.3) return wet[(wet.size - 1) / 2]
+        if (codes.count { it == 45 } * 2 > codes.size) return 45
+        val cloud = codes.map { it.coerceIn(0, 3) }.sorted()
+        return cloud[(cloud.size - 1) / 2]
     }
 
     /** The weather's number, the one every weather service uses, as one of the signs drawn here. */
@@ -227,7 +219,8 @@ object Sky {
             45, 48 -> "fog"
             65, 67, 82 -> "pour"
             in 51..67, 80, 81 -> "rain"
-            in 71..77, 85, 86 -> "snow"
+            // Sleet has no sign of its own here: snow is the one to dress for.
+            68, 83, in 71..77, 85, 86 -> "snow"
             in 95..99 -> "thunder"
             else -> "cloud"
         }

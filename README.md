@@ -26,7 +26,7 @@ Your own diary and journal, with no Google account. Part of the Kue apps; this b
   - "When I'm free" sends free times and nothing else. An entry shown as a code goes into any phone that points its camera.
   - Sealed notes: a letter to yourself that can't be read until its day.
   - Last time you did the same thing, and Same again. A full day says so and offers a clearer one. What to take with you.
-- Bank holidays for 12 countries worked out in the app; the weather if you choose a town (Open-Meteo, CC BY 4.0).
+- Bank holidays for 12 countries worked out in the app; the weather if you choose a town (MET Norway, CC BY 4.0).
 - Today and the month on the home screen, and Add, Speak and Task when the icon is held.
 - Speak anywhere you can write. In the diary, "dentist on Tuesday at half two, remind me an hour before" fills in what, when
   and the reminder (Spoken.kt). The phone's own speech service listens, on the phone where it can; nothing is recorded.
@@ -49,8 +49,8 @@ name of God and British spelling; on this day and birthdays from Wikipedia (CC B
 The leather (res/drawable-nodpi/leather.webp) was drawn for KueDiary. The handwriting is Kalam, under
 the SIL Open Font License.
 
-Time-zone cities (assets/zones.txt) are from the tz database, which is in the public domain. Open-Meteo is free only for apps
-that aren't sold: before KueDiary is, it needs their paid plan or another source.
+Time-zone cities (assets/zones.txt) are from the tz database, which is in the public domain. The weather is
+MET Norway's, free for apps that are sold too, by the terms at api.met.no/doc/TermsOfService (accepted 31 December 2026).
 
 Coming next: sync between devices through your cloud drive, CalDAV (iCloud, Outlook), and picking invites up from your inbox by itself.
 

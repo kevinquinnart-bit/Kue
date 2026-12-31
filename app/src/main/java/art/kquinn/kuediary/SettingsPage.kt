@@ -452,7 +452,7 @@ object SettingsPage {
                     { toggle("privacy") },
                 ) {
                     KueSettings.Note(
-                        "Your diary and journal stay on this phone and go only where you save a backup. On this day and birthdays come from Wikipedia; nothing you write is sent. If you choose a town for the weather, only that place goes to Open-Meteo. A photographed letter is read on the phone. When you speak, your phone's own speech service writes it down, on the phone where it can. No recording is kept.",
+                        "Your diary and journal stay on this phone and go only where you save a backup. On this day and birthdays come from Wikipedia; nothing you write is sent. If you choose a town for the weather, only that place, to about a kilometre, goes to Norway's weather service. A photographed letter is read on the phone. When you speak, your phone's own speech service writes it down, on the phone where it can. No recording is kept.",
                         look,
                     )
                     Button("Device permissions") { KueSettings.openPermissions(context) }

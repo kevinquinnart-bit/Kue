@@ -223,7 +223,7 @@ object WaysPage {
                 }
                 Unit
             }
-            KueSettings.Note("The next two weeks' weather on every day, and rain on the hours it's due.", look)
+            KueSettings.Note("The next nine days' weather on every day, and rain on the hours it's due.", look)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 EditPage.Field(typing, "Your town", KeyboardCapitalization.Words, modifier = Modifier.weight(1f), onDone = search) { typing = it }
                 if (typing.isNotBlank()) Chip("Find", KueSettings.Icons.SEARCH, main = true) { search() }
@@ -234,7 +234,7 @@ object WaysPage {
                 scope.launch { Sky.refresh() }
             }
         }
-        KueSettings.Note("Weather: Open-Meteo.com, CC BY 4.0. Only the place is sent.", look)
+        KueSettings.Note("Weather: " + Norway.CREDIT + ". Only the place is sent, to about a kilometre.", look)
     }
 
     private val HOURS = listOf(-1) + (5..23)

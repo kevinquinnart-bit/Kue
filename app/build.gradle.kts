@@ -118,6 +118,8 @@ dependencies {
     // The words in a photographed letter, read on the phone (as KueBooks reads a page).
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     testImplementation("junit:junit:4.13.2")
+    // Android's own JSON does nothing in tests on a computer.
+    testImplementation("org.json:json:20240303")
 }
 
 // A failed check prints its own message in the build log, saying what was wrong.
