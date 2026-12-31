@@ -1,29 +1,54 @@
   KueBooks
-  dismiss popup
-  Words
-  PNG Image · 37 KB
-  Reminders
-  Reminders
-  Apple Inc
-  Preview
-  Preview
-  Apple Inc
-  More
-  More
-  Apple Inc
-  Copy
-  Copy
-  Apple Inc
-  copy
-  Assign to Contact
-  Assign to Contact
-  Apple Inc
-  account
-  Print
-  Print
-  Apple Inc
-  print
-  View More
-  View More
-  Apple Inc
-  go down
+  Page
+* Close
+  Brightness, 52%
+  Brightness
+  Size, 110%
+  Size
+  110%
+  Letters
+* Book
+  Book
+* Literata
+  Literata
+* Plain
+  Plain
+* Clear
+  Clear
+* Easy
+  Easy
+* Dyslexia
+  Dyslexia
+  Lines
+* Close
+  Close
+* Usual
+  Usual
+* Open
+  Open
+* Wide
+  Wide
+  Sides
+* Slim
+  Slim
+* Usual
+  Usual
+* Wide
+  Wide
+* Widest
+  Widest
+  Straight edges, Straight edges, Both sides of the words line up, as in a printed book.
+  Straight edges
+  Both sides of the words line up, as in a printed book.
+  Bold starts, Bold starts, The start of each word is heavier, to lead the eye along.
+  Bold starts
+  The start of each word is heavier, to lead the eye along.
+  Turn by itself, Turn by itself, At the pace you read, learnt from the pages you turn. Turn one yourself and it keeps up.
+  Turn by itself
+  At the pace you read, learnt from the pages you turn. Turn one yourself and it keeps up.
+  Reading ruler
+  Tap the edges to turn
+  Full screen
+  Keep the screen on
+  1 min left in this chapter
+  15%

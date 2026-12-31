@@ -1,1 +1,2 @@
-2026-12-31 04:56:23.389 KueBooks[35597:98037] KueBack: listening on UIWindow
+2026-12-31 07:13:36.189 KueBooks[25281:79308] KueBack: listening on UIWindow
+art.kquinn.kuebooks: 25281

@@ -7,8 +7,27 @@
   Low water, café edition
   Kue Tests
   0%
-* 3 min today
-  3 min today
+* 5 min today, Friday 0 min, Saturday 0 min, Sunday 0 min, Monday 0 min, Tuesday 0 min, Wednesday 0 min, Thursday 5 min, F
+  5 min today
+  Friday 0 min, Saturday 0 min, Sunday 0 min, Monday 0 min, Tuesday 0 min, Wednesday 0 min, Thursday 5 min
+  F
+  S
+  S
+  M
+  T
+  W
+  T
+  A goal for each day
+* None
+  None
+* 10 min
+  10 min
+* 20 min
+  20 min
+* 30 min
+  30 min
+* 60 min
+  60 min
 * Words looked up: 1
   Words looked up: 1
 * Add books
@@ -34,16 +53,8 @@
   Kue Tests
   Ebook · 0% · on this phone
 * More for Low water, café edition
-* low-water, Comic · 66% · on this phone
+* low-water
   low-water
-  Comic · 66% · on this phone
 * More for low-water
-* low-water, PDF · 100% · on this phone
-  low-water
-  PDF · 100% · on this phone
 * More for low-water
-* Low Water & Other Tests, Kue Tests, Ebook · 100% · on this phone
-  Low Water & Other Tests
-  Kue Tests
-  Ebook · 100% · on this phone
 * More for Low Water & Other Tests

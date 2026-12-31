@@ -1,29 +1,11 @@
   KueBooks
-* Highlight, Yellow
-* Highlight, Green
-* Highlight, Blue
-* Highlight, Pink
-* Highlight, Orange
-* Highlight, Underline, A
-  A
-* Close
-* Note
-  Note
-* Read from here
-  Read from here
-* Hear it
-  Hear it
-* Meaning
-  Meaning
-* Translate
-  Translate
-* Copy
-  Copy
-* Find
-  Find
-* Share
-  Share
   1 min left in this chapter
-* As a picture
-  As a picture
   15%
+* Back a sentence
+* Pause
+* On a sentence
+* 1×
+  1×
+* Sleep timer
+* Choose a voice
+* Stop reading aloud

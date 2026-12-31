@@ -1,29 +1,44 @@
   KueBooks
-* Highlight, Yellow
-* Highlight, Green
-* Highlight, Blue
-* Highlight, Pink
-* Highlight, Orange
-* Highlight, Underline, A
-  A
+  Reading voice
 * Close
-* Note
-  Note
-* Read from here
-  Read from here
-* Hear it
-  Hear it
-* Meaning
-  Meaning
-* Translate
-  Translate
-* Copy
-  Copy
-* Find
-  Find
-* Share
-  Share
+  Speed
+  Speed, 1×
+  1×
+  Pitch
+  Pitch, 1×
+  Usual
+  Stop reading after
+* Never
+  Never
+* 10 min
+  10 min
+* 20 min
+  20 min
+* 30 min
+  30 min
+* 45 min
+  45 min
+* 60 min
+  60 min
+* This chapter
+  This chapter
+  Voice. Tap one to hear it.
+* The phone's own
+  The phone's own
+* Samantha, American
+  Samantha, American
+* Karen, Australian
+  Karen, Australian
+* Daniel, British
+  Daniel, British
+* Rishi, Indian
+  Rishi, Indian
+  For more voices: Settings, Accessibility, Spoken Content, Voices.
   1 min left in this chapter
-* As a picture
-  As a picture
   15%
+* Back a sentence
+* Pause
+* On a sentence
+* Sleep timer
+* Choose a voice
+* Stop reading aloud
