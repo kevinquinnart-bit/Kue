@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuego
 
 // The journey planner: from, to, and how (public transport, walk, drive, cycle or cab). Public
@@ -72,9 +72,17 @@ object PlanPage {
     }
 
     @Composable
-    fun Show(start: How, startTo: Place?, pickFirst: Boolean, onBack: () -> Unit) {
+    fun Show(
+        start: How,
+        startTo: Place?,
+        pickFirst: Boolean,
+        startFrom: Place? = null,
+        ready: Pair<Journey, String>? = null,
+        onGo: (Screen) -> Unit = {},
+        onBack: () -> Unit,
+    ) {
         val context = LocalContext.current
-        var from by remember { mutableStateOf(if (Go.startHere) Place.Here else null) }
+        var from by remember { mutableStateOf(startFrom ?: if (Go.startHere) Place.Here else null) }
         var to by remember { mutableStateOf(startTo) }
         var how by remember { mutableStateOf(start) }
         // When: 0 leave now, 1 leave at, 2 arrive by; the hour and minute for 1 and 2.
@@ -214,9 +222,22 @@ object PlanPage {
             }
             return
         }
+        if (ready != null) {
+            TripPage(ready.first, null, null, ready.second, onLine = { id, bus -> lineView = id to bus }, onGo, onBack)
+            return
+        }
         val trip = chosen
         if (trip != null) {
-            TripPage(trip, from, to, onLine = { id, bus -> lineView = id to bus }) { chosen = null }
+            TripPage(
+                trip,
+                from,
+                to,
+                to?.name.orEmpty(),
+                onLine = { id, bus -> lineView = id to bus },
+                onGo,
+            ) {
+                chosen = null
+            }
             return
         }
 
@@ -299,7 +320,22 @@ object PlanPage {
                     Found.Nothing -> {}
                     is Found.Problem ->
                         if (doing.isEmpty()) Words(f.words, 15, K.Soft, modifier = Modifier.padding(16.dp))
-                    is Found.Trips -> if (doing.isEmpty()) Trips(f.list) { chosen = it }
+                    is Found.Trips ->
+                        if (doing.isEmpty()) {
+                            Along.walkInstead(
+                                    if (from?.here == true) fromPt else from?.pt,
+                                    to?.pt,
+                                    f.list.minOfOrNull { it.minutes },
+                                )
+                                ?.let {
+                                    Column(Modifier.padding(horizontal = 16.dp)) {
+                                        LinkRow(GoIcons.WALK, "Or walk, about " + Maths.minutes(it), "As quick as going by train or bus, and free", Good) {
+                                            how = How.WALK
+                                        }
+                                    }
+                                }
+                            Trips(f.list) { chosen = it }
+                        }
                     is Found.Way -> if (doing.isEmpty()) Way(f.road, f.how, from, fromPt, to!!)
                     is Found.Cab -> if (doing.isEmpty()) Cabs(f.road, from!!, fromPt, to!!, prices)
                 }
@@ -427,7 +463,16 @@ object PlanPage {
 
     /** One journey opened: the map with every part drawn, then each part in words. */
     @Composable
-    private fun TripPage(j: Journey, from: Place?, to: Place?, onLine: (String, Boolean) -> Unit, onBack: () -> Unit) {
+    private fun TripPage(
+        j: Journey,
+        from: Place?,
+        to: Place?,
+        called: String,
+        onLine: (String, Boolean) -> Unit,
+        onGo: (Screen) -> Unit,
+        onBack: () -> Unit,
+    ) {
+        val context = LocalContext.current
         var open by remember { mutableIntStateOf(-1) }
         Column(Modifier.fillMaxSize()) {
             Title(j.leaves + " to " + j.arrives, onBack)
@@ -459,6 +504,24 @@ object PlanPage {
                     K.Soft,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    // It has to be told where the phone is, so that is asked for first.
+                    val go = rememberHere {
+                        if (Where.allowed(context)) {
+                            MyTrips.follow(j, called.ifEmpty { "where you're going" })
+                            onGo(Screen.Follow)
+                        } else Go.told = "KueGo needs your location to know when you're nearly there."
+                    }
+                    if (j.legs.any { it.mode != "walking" })
+                        Button("Tell me when to get off", main = true, icon = GoIcons.CLOCK, onClick = go)
+                    Button("Tell someone when I'll be there", icon = GoIcons.SEND) {
+                        send(context, Along.share(j, called.ifEmpty { "yours" }, null))
+                    }
+                    if (from?.pt != null && to?.pt != null)
+                        Button("I make this journey often", icon = KueSettings.Icons.STAR) {
+                            onGo(Screen.Regulars(RegularPage.blank(from, to).copy(name = to.name)))
+                        }
+                }
                 j.legs.forEachIndexed { i, l ->
                     val walk = l.mode == "walking" || l.mode == "cycle"
                     val c = if (walk) K.Soft else Colours.line(l.lineId, l.mode)

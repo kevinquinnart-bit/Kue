@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v2026.12.28 -->
+<!-- v2026.12.31 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
@@ -15,9 +15,18 @@
     <!-- Opening again by itself after an update pressed by hand, the same in every Kue app ("Display over other apps"). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
-    <!-- Where you are: stops near you, and journeys from here. Only while KueGo is open. The phone asks first. -->
+    <!-- Where you are: stops near you, and journeys from here. Only while KueGo is open or following
+         a journey. The phone asks first. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!-- Following a journey with KueGo closed: a notice stays up the whole time, with Stop on it. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- When to leave, and the last train home, on time and set again after a restart. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
         <!-- Settings › Your Kue apps: which other Kue apps are on this phone, to open them. -->
@@ -88,6 +97,15 @@
         <receiver android:name=".UpdatedReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Goes along with a journey, and wakes you to get off. -->
+        <service android:name=".FollowService" android:exported="false" android:foregroundServiceType="location" />
+        <!-- The times to say when to leave, and the last train home. -->
+        <receiver android:name=".BellReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
 

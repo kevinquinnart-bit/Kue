@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuego
 
 // The front page, Near me, Line status, the Map and Coaches.
@@ -57,6 +57,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 import kotlinx.coroutines.withContext
 
 internal val Good: Color
@@ -281,9 +282,26 @@ object HubPage {
                     Spacer(Modifier.width(12.dp))
                     Words("Where to?", 17, K.Soft)
                 }
+                MyTrips.following?.let {
+                    LinkRow(GoIcons.ROUTE, MyTrips.spot?.words ?: "Your journey", "To " + MyTrips.followingTo, K.Accent) {
+                        onGo(Screen.Follow)
+                    }
+                }
                 Go.home?.let { home ->
                     LinkRow(GoIcons.HOME, "Take me home", home.name) { onGo(Screen.Plan(How.TRANSPORT, home)) }
+                    // Out in the evening is when the last train matters.
+                    if (LocalDateTime.now(MyTrips.London).hour.let { it >= 19 || it < 3 }) {
+                        val l = MyTrips.last?.takeIf { it.at > System.currentTimeMillis() && it.to == home.name }
+                        LinkRow(
+                            GoIcons.MOON,
+                            "Last train home",
+                            if (l == null) "Tonight's, from where you are" else "Leave by " + l.journey.leaves,
+                        ) {
+                            onGo(Screen.Last)
+                        }
+                    }
                 }
+                HopperRow()
                 Row(
                     Modifier.fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
@@ -307,6 +325,11 @@ object HubPage {
                         Triple(GoIcons.ROUTE, "Plan a journey", "Transport, walk, drive or cycle") to
                             Screen.Plan(How.TRANSPORT, null),
                         Triple(GoIcons.NEAR, "Near me", "Live times at the stops round you") to Screen.Near,
+                        Triple(GoIcons.CLOCK, "Regular journeys", "Told when to leave, and if it's worse than usual") to
+                            Screen.Regulars(),
+                        Triple(GoIcons.PEOPLE, "Meet in the middle", "The fairest station for everyone") to
+                            Screen.Meet,
+                        Triple(GoIcons.MOON, "Last train home", "Tonight's, and a notice in time") to Screen.Last,
                         Triple(GoIcons.MAP, "Map", "Where you are, and hold a spot to go there") to Screen.Map,
                         Triple(GoIcons.STATUS, "Line status", "Tube, Overground, Elizabeth line, DLR, tram") to
                             Screen.Status,
@@ -316,7 +339,9 @@ object HubPage {
                         Triple(GoIcons.LINES, "Line maps", "Tube, rail and bus routes, with or without signal") to
                             Screen.Lines,
                     )
-                boxes.chunked(2).forEach { pair ->
+                // In the evening the last train has a line of its own above.
+                val late = Go.home != null && LocalDateTime.now(MyTrips.London).hour.let { it >= 19 || it < 3 }
+                boxes.filterNot { late && it.second == Screen.Last }.chunked(2).forEach { pair ->
                     // An odd last box takes the full width (the Kue landing page).
                     Row(
                         Modifier.fillMaxWidth().height(IntrinsicSize.Min),

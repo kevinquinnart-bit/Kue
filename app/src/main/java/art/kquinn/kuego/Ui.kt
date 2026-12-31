@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.31
 package art.kquinn.kuego
 
 import android.Manifest
@@ -114,6 +114,10 @@ object K {
 /** KueGo's own drawn icons, in the Kue style (24 by 24, drawn as lines). Drawn for Kue, never stock emoji. */
 object GoIcons {
     /** A map pin. */
+    const val SEND = "M12 15V4M8 7.5L12 3.5l4 4M6 11.5v8h12v-8"
+    const val MOON = "M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"
+    const val PEOPLE =
+        "M8.5 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c.6-3 2.6-4.8 5.5-4.8S13.4 16 14 19M16 11a2.5 2.5 0 1 0 0-5M16.5 14.3c2.2.3 3.8 1.9 4.5 4.7"
     const val PIN =
         "M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"
     /** A journey: two ends joined by a winding way. */
@@ -341,8 +345,9 @@ sealed class Screen {
 
     data object Settings : Screen()
 
-    /** The journey planner, set to [how], going to [to] if known; [pick] opens the place search first. */
-    data class Plan(val how: How, val to: Place?, val pick: Boolean = false) : Screen()
+    /** The journey planner, set to [how], going to [to] if known; [pick] opens the place search first; [trip]
+     * is one already worked out, to show straight away. */
+    data class Plan(val how: How, val to: Place?, val pick: Boolean = false, val from: Place? = null, val trip: Pair<Journey, String>? = null) : Screen()
 
     data object Near : Screen()
 
@@ -353,9 +358,22 @@ sealed class Screen {
     data object Coaches : Screen()
 
     data object Lines : Screen()
+
+    /** The journey being followed. */
+    data object Follow : Screen()
+
+    /** Regular journeys; [new]: one to keep, already filled in. */
+    data class Regulars(val new: Regular? = null) : Screen()
+
+    data object Last : Screen()
+
+    data object Meet : Screen()
 }
 
 object Ui {
+    /** The page a notice or a panel opens KueGo at, until it has been shown. */
+    var asked by mutableStateOf("")
+
     @Composable
     fun App() {
         KueSettings.Bars()
@@ -388,6 +406,17 @@ object Ui {
             if (found == null) Go.told = "Couldn't find " + to.name + "." else screen = Screen.Plan(How.DRIVE, found)
             Go.asked = null
         }
+        LaunchedEffect(asked) {
+            when {
+                asked == "follow" -> screen = Screen.Follow
+                asked == "last" -> screen = Screen.Last
+                asked.startsWith("regular:") ->
+                    MyTrips.regular
+                        .firstOrNull { it.id.toString() == asked.substringAfter(':') }
+                        ?.let { screen = Screen.Plan(How.TRANSPORT, it.to, from = it.from) }
+            }
+            asked = ""
+        }
         BackHandler(enabled = screen != Screen.Hub) { screen = Screen.Hub }
 
         // Settings › Look and feel › Text size: every word drawn bigger or smaller.
@@ -403,11 +432,17 @@ object Ui {
                                     HubPage.Show(onSettings = { screen = Screen.Settings }, onGo = { screen = it })
                                 Screen.Settings -> SettingsPage.Show(onBack = home)
                                 // A new key each time, so a new journey starts fresh.
-                                is Screen.Plan -> key(s) { PlanPage.Show(s.how, s.to, s.pick, home) }
+                                is Screen.Plan -> key(s) { PlanPage.Show(s.how, s.to, s.pick, s.from, s.trip, { screen = it }, home) }
                                 Screen.Near -> NearPage.Show(home) { screen = Screen.Plan(How.TRANSPORT, it) }
                                 Screen.Map -> MapPage.Show(home) { screen = Screen.Plan(How.TRANSPORT, it) }
                                 Screen.Status -> StatusPage.Show(home)
                                 Screen.Coaches -> CoachPage.Show(home)
+                                Screen.Follow -> FollowPage.Show(home)
+                                is Screen.Regulars ->
+                                    RegularPage.Show(s.new, { a, b -> screen = Screen.Plan(How.TRANSPORT, b, from = a) }, home)
+                                Screen.Last ->
+                                    LastPage.Show({ j, to -> screen = Screen.Plan(How.TRANSPORT, null, trip = j to to) }, home)
+                                Screen.Meet -> MeetPage.Show({ screen = Screen.Plan(How.TRANSPORT, it) }, home)
                                 Screen.Lines ->
                                     LinesPage.Show(null, false, home) { screen = Screen.Plan(How.TRANSPORT, it) }
                             }
