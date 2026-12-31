@@ -7,8 +7,10 @@
   Low water, café edition
   Kue Tests
   0%
-* 5 min today
-  5 min today
+* 3 min today
+  3 min today
+* Words looked up: 1
+  Words looked up: 1
 * Add books
   Add books
   4 books
@@ -27,7 +29,7 @@
 * By last read
   By last read
 * Show covers
-* low-water, Comic · 66% · on this phone
+* low-water, PDF · 100% · on this phone
   low-water
-  Comic · 66% · on this phone
+  PDF · 100% · on this phone
 * More for low-water

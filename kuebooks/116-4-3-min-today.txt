@@ -2,22 +2,21 @@
 * Books
   Books
 * Settings
-* More for low-water
 * Carry on reading, Low water, café edition, Kue Tests, 0%
   Carry on reading
   Low water, café edition
   Kue Tests
   0%
-* 5 min today, Thursday 0 min, Friday 0 min, Saturday 0 min, Sunday 0 min, Monday 0 min, Tuesday 0 min, Wednesday 5 min, T
-  5 min today
-  Thursday 0 min, Friday 0 min, Saturday 0 min, Sunday 0 min, Monday 0 min, Tuesday 0 min, Wednesday 5 min
-  T
+* 3 min today, Friday 0 min, Saturday 0 min, Sunday 0 min, Monday 0 min, Tuesday 0 min, Wednesday 0 min, Thursday 3 min, F
+  3 min today
+  Friday 0 min, Saturday 0 min, Sunday 0 min, Monday 0 min, Tuesday 0 min, Wednesday 0 min, Thursday 3 min
   F
   S
   S
   M
   T
   W
+  T
   A goal for each day
 * None
   None
@@ -29,6 +28,8 @@
   30 min
 * 60 min
   60 min
+* Words looked up: 1
+  Words looked up: 1
 * Add books
   Add books
   4 books
@@ -52,8 +53,8 @@
   Kue Tests
   Ebook · 0% · on this phone
 * More for Low water, café edition
-* low-water, Comic · 66% · on this phone
+* low-water
   low-water
-  Comic · 66% · on this phone
+* More for low-water
 * More for low-water
 * More for Low Water & Other Tests

@@ -10,6 +10,10 @@
 * Find free books
   Find free books
   Classics out of copyright, from Project Gutenberg.
+  LIBRARIES
+* Your own library, or another
+  Your own library, or another
+  Calibre at home, Kavita, Komga, or any with an OPDS address.
   GOOGLE DRIVE
 * Add a Google account
   Add a Google account
