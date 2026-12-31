@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v2026.12.28 -->
+<!-- v2026.12.31 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
@@ -26,6 +26,7 @@
     <!-- Calling and texting by voice; each asked for when it is first used. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- KuePhone's own dialler, call screen and spam checks, and its messages. Not in the store's KuePhone. -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
@@ -191,6 +192,15 @@
             </intent-filter>
         </service>
         <receiver android:name=".CallAct" android:exported="false" />
+        <!-- Someone to ring back, or a text to go, at the time chosen; set again after the phone was off. -->
+        <receiver android:name=".LaterReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- The six digits typed once in KuePhone's notification, to set up recording calls. -->
         <receiver android:name=".EarCode" android:exported="false" />
         <activity

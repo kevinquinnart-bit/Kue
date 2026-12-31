@@ -3,5 +3,6 @@
 <full-backup-content>
     <include domain="sharedpref" path="layout.xml" />
     <include domain="sharedpref" path="phone.xml" />
+    <include domain="sharedpref" path="between.xml" />
     <include domain="sharedpref" path="kue-look.xml" />
 </full-backup-content>

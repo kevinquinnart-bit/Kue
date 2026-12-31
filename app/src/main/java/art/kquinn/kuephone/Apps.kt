@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2026.12.31
 package art.kquinn.kuephone
 
 import android.app.ActivityOptions
@@ -317,7 +317,11 @@ object Apps {
                         }
                 }
         }
-        if (key in Phone.locked) Guard.ask("Open $name") { go() } else go()
+        val open: () -> Unit = {
+            if (key in Phone.locked) Guard.ask("Open $name") { go() } else go()
+        }
+        // A breath first, for the apps it was asked for.
+        if (key in Between.waits(context)) Nav.sheet = Sheet.Breath(key, open) else open()
     }
 
     /** The app's page in the phone's settings: permissions, storage, force stop. */

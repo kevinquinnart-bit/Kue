@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuephone
 
 import android.appwidget.AppWidgetProviderInfo
@@ -142,6 +142,7 @@ object Sheets {
                         is Sheet.ShutterPicker -> WidgetPicker(s.key)
                         is Sheet.Shutter -> More.Shutter(s.key, s.widgetId)
                         is Sheet.PickFolder -> PickFolder(s.key)
+                        is Sheet.Breath -> BetweenUi.Breath(s.key, s.go)
                         is Sheet.ButtonFolder -> FolderButtons.Choose(s.widgetId)
                         is Sheet.Rename -> Rename(s)
                         is Sheet.Gesture -> More.Gesture(s.name)
@@ -496,6 +497,16 @@ object Sheets {
                         Phone.lock(s.key, true)
                         Ui.say(entry.label + " asks for your fingerprint or screen lock")
                     } else Guard.ask("Unlock " + entry.label) { Phone.lock(s.key, false) }
+                }
+                val ctx = LocalContext.current
+                KueSettings.Toggle(
+                    "Take a breath first",
+                    "Five seconds, and how often today",
+                    Between.changes.let { s.key in Between.waits(ctx) },
+                    look,
+                    KueSettings.Icons.SLEEP,
+                ) { on ->
+                    Between.wait(ctx, s.key, on)
                 }
                 KueSettings.Toggle(
                     "Show its notifications",

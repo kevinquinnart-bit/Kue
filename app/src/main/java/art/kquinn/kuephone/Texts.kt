@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -644,6 +644,7 @@ object Texts {
             return
         }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+            BetweenUi.UnderText(w.number, w.name, words) { words = "" }
             Writing(words, { words = it }, "Message") {
                 val t = words.trim()
                 if (

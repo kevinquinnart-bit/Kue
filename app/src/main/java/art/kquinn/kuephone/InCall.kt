@@ -1,4 +1,4 @@
-// v2026.12.27.5
+// v2026.12.31.5
 package art.kquinn.kuephone
 
 import android.annotation.SuppressLint
@@ -203,6 +203,7 @@ object InCall {
     private fun ColumnScope.Coming(o: One) {
         val context = LocalContext.current
         var words by remember(o) { mutableStateOf(false) }
+        var later by remember(o) { mutableStateOf(false) }
         Words("Incoming call", 15, K.KueBlue)
         Column(
             Modifier.weight(1f).fillMaxWidth(),
@@ -210,6 +211,15 @@ object InCall {
             verticalArrangement = Arrangement.Center,
         ) {
             Who(o, 148)
+            BetweenUi.OnCall(o.number, writes = false)
+        }
+        KueMotion.Fold(later) {
+            Box(Modifier.padding(bottom = 12.dp)) {
+                BetweenUi.When {
+                    Between.put(context, o.number.orEmpty(), o.name, it)
+                    end(o)
+                }
+            }
         }
         KueMotion.Fold(words) {
             Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
@@ -224,7 +234,15 @@ object InCall {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            if (!o.number.isNullOrBlank()) Small(PhoneIcons.MESSAGE, "Reply by text", words) { words = !words }
+            if (!o.number.isNullOrBlank()) Small(PhoneIcons.MESSAGE, "Reply by text", words) {
+                words = !words
+                later = false
+            }
+            if (!o.number.isNullOrBlank() && !o.group)
+                Small(BetweenUi.CLOCK, "Ring back", later, "Turn it down and be told to ring back") {
+                    later = !later
+                    words = false
+                }
             Small("M5 9v6h3.5l5 4.5V4.5L8.5 9zM17 9.5l4.5 5M21.5 9.5l-4.5 5", "Silence", false) { silence(context) }
             if (o.who == null && !o.number.isNullOrBlank())
                 Small(Spam.SHIELD, "Block", false) {
@@ -276,7 +294,11 @@ object InCall {
             verticalArrangement = Arrangement.Center,
         ) {
             // With the keypad up there is room for the name alone.
-            if (pad) Words(o.name, 24, K.Ink, bold = true, centre = true) else Who(o, 128)
+            if (pad) Words(o.name, 24, K.Ink, bold = true, centre = true)
+            else {
+                Who(o, 128)
+                if (!o.group) BetweenUi.OnCall(o.number, writes = o.state == Call.STATE_ACTIVE)
+            }
             var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
             LaunchedEffect(o) {
                 while (true) {

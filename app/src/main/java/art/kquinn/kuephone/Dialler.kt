@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -516,6 +516,7 @@ object Dialler {
                 items(tapes, key = { it.file.name }) { Taped(it) }
                 return@LazyColumn
             }
+            if (!missed) item(key = "between") { BetweenUi.Top(all.orEmpty()) }
             if (list.isEmpty())
                 item {
                     Words(
@@ -658,6 +659,7 @@ object Dialler {
                 )
             if (r.name != null && !r.hidden)
                 Words(shown(context, r.number), 13, K.Soft, modifier = Modifier.padding(start = 56.dp, bottom = 4.dp))
+            if (!r.hidden) BetweenUi.InDetails(r.number, r.name ?: shown(context, r.number))
             // On one line where their words fit; big writing or a narrow phone takes two.
             val room = LocalConfiguration.current.screenWidthDp / LocalDensity.current.fontScale
             FlowRow(Modifier.fillMaxWidth(), maxItemsInEachRow = if (room >= 300f) 5 else 3) {
@@ -855,7 +857,10 @@ object Dialler {
                     Modifier.weight(1f).combinedClickable(onLongClickLabel = "Paste", onLongClick = { paste() }) {},
                     contentAlignment = Alignment.Center,
                 ) {
-                    Words(words, if (words.length > 14) 20 else 32, K.Ink, centre = true)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Words(words, if (words.length > 14) 20 else 32, K.Ink, centre = true)
+                        if (typed.length > 6) BetweenUi.Dialling(typed)
+                    }
                 }
                 Box(
                     Modifier.size(48.dp)

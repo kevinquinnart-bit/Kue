@@ -1,4 +1,4 @@
-// v2026.12.27.5
+// v2026.12.31.5
 package art.kquinn.kuephone
 
 import android.app.role.RoleManager
@@ -152,6 +152,9 @@ sealed class Sheet {
     data class Shutter(val key: String, val widgetId: Int) : Sheet()
 
     data class PickFolder(val key: String) : Sheet()
+
+    /** A few seconds before the app [key] opens; [go] opens it. */
+    class Breath(val key: String, val go: () -> Unit) : Sheet()
 
     /** A folder that has gone, and was still there on [day], to put back or not. */
     data class FoldersBack(val day: String) : Sheet()
