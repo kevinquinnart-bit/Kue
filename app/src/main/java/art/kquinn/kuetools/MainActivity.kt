@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuetools
 
 import android.content.Intent
@@ -16,6 +16,7 @@ class MainActivity : ComponentActivity() {
         Report.init(this)
         KueSettings.init(this)
         Tools.init(this)
+        Timers.init(this)
         KuePanels.opened(intent)
         // Words on screen can be held to select and copy.
         setContent { SelectionContainer { Ui.App() } }

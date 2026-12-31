@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v2026.12.28 -->
+<!-- v2026.12.31 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
@@ -15,10 +15,26 @@
     <!-- Opening again by itself after an update pressed by hand, the same in every Kue app ("Display over other apps"). -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
-    <!-- The sound meter: the microphone, only while it is open; nothing is recorded or kept. The phone asks first. -->
+    <!-- The magnifier and How tall: the camera, only while they are open; no picture is kept. The phone asks first. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Speed: where the phone is, only while it is open, and kept on the phone. The phone asks first. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Wi-Fi walk: how strong the Wi-Fi is. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Timers that ring at the second with KueTools closed, and after the phone restarts. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- The sound meter, tuner, chirp finder and noise finder: the microphone, only while one is open; nothing is recorded or kept. The phone asks first. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <queries>
+        <!-- The phone's own voice, for the magnifier to read with. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
         <!-- Settings › Your Kue apps: which other Kue apps are on this phone, to open them. -->
         <package android:name="art.kquinn.kuetv" />
         <package android:name="art.kquinn.kuediary" />
@@ -35,6 +51,13 @@
     </queries>
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -56,6 +79,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- A timer is up, its notice was answered, or the phone has restarted. -->
+        <receiver android:name=".TimerReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Hears back from the phone's installer when a newer KueTools is put on. -->
         <receiver android:name=".UpdateReceiver" android:exported="false" />

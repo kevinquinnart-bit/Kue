@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The folder KueTools shares with the installer: a newer KueTools. -->
+<!-- The folders KueTools shares from: a newer KueTools for the installer, and a code being sent. -->
 <paths>
     <cache-path name="update" path="update/" />
+    <cache-path name="shared" path="shared/" />
 </paths>

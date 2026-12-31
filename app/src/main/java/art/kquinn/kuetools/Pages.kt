@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.31
 package art.kquinn.kuetools
 
 // The calculator, whose keys are drawn figures and signs with no fill and no edge, and the other tools.
@@ -134,26 +134,59 @@ object HubPage {
             TopBar(onHome = {}, onSettings = onSettings)
             // A newer KueTools: under the title, as KueSounds shows it.
             UpdateOffer(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp))
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                for (t in Tools.all) Row(
-                    Modifier.fillMaxWidth().heightIn(min = 68.dp).clip(RoundedCornerShape(12.dp)).clickable(
-                        onClickLabel = t.name
-                    ) {
-                        onOpen(t.key)
-                    },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    KueSettings.Icon(t.icon, 28.dp, K.KueBlue, 1.8f)
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Words(t.name, 17, bold = true)
-                        Words(t.line, 13, K.Soft)
-                    }
-                    KueSettings.Icon(KueSettings.Icons.CHEVRON, 18.dp, K.Soft)
+            var typed by rememberSaveable { mutableStateOf("") }
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)
+            ) {
+                Ask("Find a tool: loud, stud, tip", typed, words = true) { typed = it }
+                Spacer(Modifier.height(10.dp))
+                if (typed.isNotBlank()) {
+                    val got = Tools.find(typed)
+                    if (got.isEmpty()) Words("No tool for that yet.", 15, K.Soft)
+                    for (t in got) Wide(t, onOpen)
+                } else {
+                    if (Tools.used.isNotEmpty()) Group("Lately", Tools.used.mapNotNull { k -> Tools.all.firstOrNull { it.key == k } }, onOpen, 4)
+                    for ((name, list) in Tools.groups) Group(name, list, onOpen)
                 }
             }
         }
     }
+
+    /** Tools side by side under their group's name: a picture and a name each. */
+    @Composable
+    private fun Group(name: String, list: List<Tool>, onOpen: (String) -> Unit, across: Int = 3) {
+        Words(name, 13, K.KueBlue, bold = true, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
+        for (row in list.chunked(across)) Row(Modifier.fillMaxWidth()) {
+            for (t in row) Column(
+                Modifier.weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(onClickLabel = t.name) { onOpen(t.key) }
+                    .padding(horizontal = 4.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                KueSettings.Icon(t.icon, if (across == 3) 34.dp else 28.dp, K.KueBlue, 1.6f)
+                Spacer(Modifier.height(8.dp))
+                Words(t.name, if (across == 3) 13 else 12, bold = across == 3, centre = true)
+            }
+            repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+
+    /** A tool found by its words: its name, and what it does. */
+    @Composable
+    private fun Wide(t: Tool, onOpen: (String) -> Unit) =
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 68.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = t.name) { onOpen(t.key) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KueSettings.Icon(t.icon, 28.dp, K.KueBlue, 1.8f)
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Words(t.name, 17, bold = true)
+                Words(t.line, 13, K.Soft)
+            }
+            KueSettings.Icon(KueSettings.Icons.CHEVRON, 18.dp, K.Soft)
+        }
 }
 
 /** The calculator. */
@@ -866,7 +899,8 @@ object ConvertPage {
         var group by rememberSaveable { mutableIntStateOf(0) }
         var from by rememberSaveable { mutableIntStateOf(2) }
         var typed by rememberSaveable { mutableStateOf("1") }
-        val g = Convert.groups[group]
+        val extra = Convert.groups.size
+        val g = Convert.groups[group.coerceAtMost(extra - 1)]
         val unit = g.units[from.coerceIn(0, g.units.size - 1)]
         Column(Modifier.fillMaxSize()) {
             Title("Converter", onBack)
@@ -883,6 +917,17 @@ object ConvertPage {
                         group = i
                         from = if (gr.name == "Temperature") 0 else minOf(1, gr.units.size - 1)
                     }
+                    for ((i, name) in listOf("Money", "Cooking", "Fuel used").withIndex())
+                        KueSettings.SubChip(name, group == extra + i, look) { group = extra + i }
+                }
+                if (group >= extra) {
+                    when (group - extra) {
+                        0 -> ConvertMore.Money()
+                        1 -> ConvertMore.Cooking()
+                        else -> ConvertMore.Fuel()
+                    }
+                    Spacer(Modifier.height(24.dp))
+                    return@Column
                 }
                 Row(
                     Modifier.field(K.look),

@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -112,6 +112,14 @@ dependencies {
     implementation("androidx.core:core:1.19.0")
     // Settings kept on this phone.
     implementation("com.google.code.gson:gson:2.13.1")
+    // The magnifier's and How tall's camera.
+    implementation("androidx.camera:camera-camera2:1.7.0")
+    implementation("androidx.camera:camera-lifecycle:1.7.0")
+    implementation("androidx.camera:camera-view:1.7.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
+    // Google's own scanner, which needs no permission, and reading small print, both on the phone.
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     testImplementation("junit:junit:4.13.2")
 }
 

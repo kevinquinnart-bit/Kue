@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuetools
 
 import java.math.BigDecimal
@@ -261,6 +261,61 @@ object Convert {
                     Unit("Square feet", "ft²", 0.09290304),
                     Unit("Acres", "ac", 4046.8564224),
                     Unit("Hectares", "ha", 10000.0),
+                    Unit("Square miles", "mi²", 2589988.110336),
+                    Unit("Square kilometres", "km²", 1000000.0),
+                ),
+            ),
+            Group(
+                "Time",
+                listOf(
+                    Unit("Seconds", "s", 1.0),
+                    Unit("Minutes", "min", 60.0),
+                    Unit("Hours", "h", 3600.0),
+                    Unit("Days", "days", 86400.0),
+                    Unit("Weeks", "weeks", 604800.0),
+                    Unit("Years", "years", 31557600.0),
+                ),
+            ),
+            Group(
+                "Data",
+                listOf(
+                    Unit("Megabits", "Mb", 125000.0),
+                    Unit("Megabytes", "MB", 1000000.0),
+                    Unit("Gigabytes", "GB", 1e9),
+                    Unit("Terabytes", "TB", 1e12),
+                    Unit("Mebibytes", "MiB", 1048576.0),
+                    Unit("Gibibytes", "GiB", 1073741824.0),
+                ),
+            ),
+            Group(
+                "Energy",
+                listOf(
+                    Unit("Kilojoules", "kJ", 1000.0),
+                    Unit("Kilocalories", "kcal", 4184.0),
+                    Unit("Kilowatt hours", "kWh", 3600000.0),
+                    Unit("Megajoules", "MJ", 1000000.0),
+                    Unit("British thermal units", "BTU", 1055.05585262),
+                ),
+            ),
+            Group(
+                "Power",
+                listOf(
+                    Unit("Watts", "W", 1.0),
+                    Unit("Kilowatts", "kW", 1000.0),
+                    Unit("Horsepower", "bhp", 745.69987158227),
+                    Unit("Metric horsepower", "PS", 735.49875),
+                    Unit("BTU an hour", "BTU/h", 0.29307107017),
+                ),
+            ),
+            Group(
+                "Pressure",
+                listOf(
+                    Unit("Pounds a square inch", "psi", 6894.757293168),
+                    Unit("Bar", "bar", 100000.0),
+                    Unit("Kilopascals", "kPa", 1000.0),
+                    Unit("Millibars", "mbar", 100.0),
+                    Unit("Atmospheres", "atm", 101325.0),
+                    Unit("Millimetres of mercury", "mmHg", 133.322387415),
                 ),
             ),
         )

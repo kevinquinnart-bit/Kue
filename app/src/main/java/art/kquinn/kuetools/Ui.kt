@@ -1,4 +1,4 @@
-// v2026.12.27.4
+// v2026.12.31
 package art.kquinn.kuetools
 
 import android.Manifest
@@ -118,6 +118,27 @@ object ToolIcons {
     const val TORCH = "M8 3h8v4l-2 3v10.5a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V10L8 7zM8 7h8M12 13v2"
     const val CONVERT = "M4 8h13l-3-3M20 16H7l3 3"
     const val RULER = "M7 3h5v18H7zM7 6.5h2.5M7 10h3.5M7 13.5h2.5M7 17h3.5"
+    const val SUMS = "M5 6h6M8 3v6M14 6h5M5.8 15.8l4.4 4.4M10.2 15.8l-4.4 4.4M14 16.5h5M14 20h5"
+    const val DATES = "M4 6h16v14H4zM4 10.5h16M8.5 3.5v5M15.5 3.5v5M8 14h3M13 17h3"
+    const val TALL = "M6 3v18M3.5 5.5L6 3l2.5 2.5M3.5 18.5L6 21l2.5-2.5M13 21v-9l4-4 4 4v9zM16 21v-4h2v4"
+    const val SPEED = "M4 18a9 9 0 1 1 16 0M12 14l4-5.5M12 15.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM6 14h.01M8 9h.01M18 14h.01"
+    const val LIGHT = "M9 17h6M10 20h4M12 3a6 6 0 0 0-3.5 10.9c.4.3.5.8.5 1.1v2h6v-2c0-.3.1-.8.5-1.1A6 6 0 0 0 12 3z"
+    const val SHAKE = "M6 4h12v16H6zM12 16.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM8.5 6.2h.01M3 9v6M21 9v6M10 11.5c1.3 1.3 2.7 1.3 4 0"
+    const val CHIRP = "M12 14a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 10h.01M5 17c2 2 4.4 3 7 3s5-1 7-3M8 17.2c1.2.7 2.5 1 4 1s2.8-.3 4-1"
+    const val HUM = "M3 12c1.5-6 3-6 4.5 0s3 6 4.5 0 3-6 4.5 0 3 6 4.5 0"
+    const val TUNER = "M8 3v7a4 4 0 0 0 8 0V3M12 14v7M4 8v3M20 8v3"
+    const val BEAT = "M9 4h6l3.5 16h-13zM7 15h10M12 15l5.5-8"
+    const val MAGNIFY = "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.2 15.2L20 20M8 10.5h5M10.5 8v5"
+    const val CODES = "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2.5v2.5H14zM17.5 17.5H20V20h-2.5zM19.5 14v.01M14 19.5v.01"
+    const val METAL = "M5 4h4v8a3 3 0 0 0 6 0V4h4v8a7 7 0 0 1-14 0zM5 8h4M15 8h4"
+    const val TIMER = "M7 4h10M7 20h10M8 4v3.5l4 4.5 4-4.5V4M8 20v-3.5l4-4.5 4 4.5V20"
+    const val WATCH = "M12 21a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM12 9.5v4M10 3h4M12 3v3M18 6l1.5 1.5"
+    const val COUNT = "M5 5v14M9 5v14M13 5v14M17 5v14M3 16L19 8"
+    const val DICE = "M5 5h14v14H5zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01"
+    const val WIFI = "M3 9.5c5-4.7 13-4.7 18 0M6 13c3.4-3.2 8.6-3.2 12 0M9 16.5c1.7-1.6 4.3-1.6 6 0M12 19.5h.01"
+    const val CHECK = "M7 3h10v18H7zM9.5 12l2 2 3.5-4M11 18.5h2"
+    const val DRIP = "M12 4c3.5 4.5 5.5 7.5 5.5 10.5a5.5 5.5 0 0 1-11 0C6.5 11.5 8.5 8.5 12 4z"
+    const val STOP = "M7 7h10v10H7z"
     const val BACKSPACE = "M9 5.5h10.5A1.5 1.5 0 0 1 21 7v10a1.5 1.5 0 0 1-1.5 1.5H9L3 12zM12 9.5l5 5M17 9.5l-5 5"
     const val REFRESH = "M19 12a7 7 0 1 1-2.05-4.95M19 4.5v3.5h-3.5"
     const val SOS =
@@ -349,7 +370,10 @@ object Ui {
                                 Screen.Hub ->
                                     HubPage.Show(
                                         onSettings = { screen = Screen.Settings },
-                                        onOpen = { screen = Screen.Tool(it) },
+                                        onOpen = {
+                                            Tools.use(it)
+                                            screen = Screen.Tool(it)
+                                        },
                                     )
                                 Screen.Settings -> SettingsPage.Show(onBack = home)
                                 is Screen.Tool ->
@@ -360,6 +384,25 @@ object Ui {
                                         "compass" -> CompassPage.Show(home)
                                         "torch" -> TorchPage.Show(home)
                                         "convert" -> ConvertPage.Show(home)
+                                        "sums" -> EverydayPage.Show(home)
+                                        "dates" -> DatesPage.Show(home)
+                                        "tall" -> TallPage.Show(home)
+                                        "speed" -> SpeedPage.Show(home)
+                                        "light" -> LightPage.Show(home)
+                                        "shake" -> ShakePage.Show(home)
+                                        "chirp" -> ChirpPage.Show(home)
+                                        "hum" -> HumPage.Show(home)
+                                        "tuner" -> TunerPage.Show(home)
+                                        "beat" -> BeatPage.Show(home)
+                                        "magnify" -> MagnifyPage.Show(home)
+                                        "codes" -> CodesPage.Show(home)
+                                        "metal" -> MetalPage.Show(home)
+                                        "timer" -> TimerPage.Show(home)
+                                        "watch" -> StopwatchPage.Show(home)
+                                        "count" -> CountPage.Show(home)
+                                        "decide" -> DecidePage.Show(home)
+                                        "wifi" -> WifiPage.Show(home)
+                                        "check" -> CheckPage.Show(home)
                                         else -> RulerPage.Show(home)
                                     }
                             }

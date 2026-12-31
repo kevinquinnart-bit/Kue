@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuetools
 
 import android.Manifest
@@ -102,7 +102,7 @@ object SettingsPage {
                     look,
                     { toggle("account") },
                 ) {
-                    KueSettings.Note("KueTools needs no account and sends nothing anywhere.", look)
+                    KueSettings.Note("KueTools needs no account and sends nothing about you anywhere.", look)
                 }
 
                 // 2. KueTools itself. Every automatic rule is one switch for the whole app, on to start.
