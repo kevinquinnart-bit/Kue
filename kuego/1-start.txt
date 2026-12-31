@@ -4,8 +4,11 @@
 * Settings
 * Where to?
   Where to?
-* 2 of 20 lines with problems
-  2 of 20 lines with problems
+* Just got on a bus?, Press when you touch in: the next hour of buses and trams is free
+  Just got on a bus?
+  Press when you touch in: the next hour of buses and trams is free
+* 3 of 20 lines with problems
+  3 of 20 lines with problems
   GET AROUND
 * Plan a journey, Transport, walk, drive or cycle
   Plan a journey
@@ -13,18 +16,15 @@
 * Near me, Live times at the stops round you
   Near me
   Live times at the stops round you
+* Regular journeys, A reminder before you set off, and when to leave
+  Regular journeys
+  A reminder before you set off, and when to leave
+* Meet in the middle, The fairest station for everyone
+  Meet in the middle
+  The fairest station for everyone
+* Last train home, Tonight's, and a notice in time
+  Last train home
+  Tonight's, and a notice in time
 * Map, Where you are, and hold a spot to go there
   Map
   Where you are, and hold a spot to go there
-* Line status, Tube, Overground, Elizabeth line, DLR, tram
-  Line status
-  Tube, Overground, Elizabeth line, DLR, tram
-* Cabs, Uber, Bolt, FREE NOW, Addison Lee, Gett
-  Cabs
-  Uber, Bolt, FREE NOW, Addison Lee, Gett
-* Coaches, National Express, Megabus, FlixBus
-  Coaches
-  National Express, Megabus, FlixBus
-* Line maps, Tube, rail and bus routes, with or without signal
-  Line maps
-  Tube, rail and bus routes, with or without signal

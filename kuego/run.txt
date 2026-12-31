@@ -1,2 +1,2 @@
-2026-12-30 11:51:48.352 KueGo[20267:65651] KueBack: listening on UIWindow
-art.kquinn.kuego: 20267
+2026-12-31 04:29:32.347 KueGo[43268:117985] KueBack: listening on UIWindow
+art.kquinn.kuego: 43268

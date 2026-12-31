@@ -1,0 +1,5 @@
+  KueGo
+  Regular journeys
+  KueGo reminds you three quarters of an hour before you'd set off. Tap the notice to see how the trains are, and when to 
+* Add a journey
+  Add a journey

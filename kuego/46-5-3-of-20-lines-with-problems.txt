@@ -1,14 +1,20 @@
   KueGo
 * Look again
   Line status
-* Elizabeth line, Part Closure, From Sunday 27 December until Sunday 3 January, no service between Stratford and Romford ·
+* Elizabeth line, Part Closure, Part Suspended, Thursday 31 December, New Years Day 1 January and Saturday 2 January, no s
   Elizabeth line
-  Part Closure
-  From Sunday 27 December until Sunday 3 January, no service between Stratford and Romford · tap for more
+  Part Closure, Part Suspended
+  Thursday 31 December, New Years Day 1 January and Saturday 2 January, no service between · tap for more
 * Piccadilly, Part Closure, Boxing Day, 26 December to Sunday 3 January, no service between Rayners Lane and Uxbridge · ta
   Piccadilly
   Part Closure
   Boxing Day, 26 December to Sunday 3 January, no service between Rayners Lane and Uxbridge · tap for more
+* Waterloo & City, Planned Closure, Service Closed, Thursday 31 December to Sunday 3 January, no service on the line.
+Wate
+  Waterloo & City
+  Planned Closure, Service Closed
+  Thursday 31 December to Sunday 3 January, no service on the line.
+Waterloo & City line · tap for more
 * Bakerloo, Good Service
   Bakerloo
   Good Service
@@ -29,14 +35,5 @@
   Good Service
 * Jubilee, Good Service
   Jubilee
-  Good Service
-* Liberty, Good Service
-  Liberty
-  Good Service
-* Lioness, Good Service
-  Lioness
-  Good Service
-* Metropolitan, Good Service
-  Metropolitan
   Good Service
   Buses: live times are in Near me.

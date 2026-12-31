@@ -72,7 +72,7 @@ Went through its pages. Builds for a real iPhone.
 
 Went through its pages. Builds for a real iPhone.
 
-<img src="kuego/light.png" width="24%" alt="KueGo"> <img src="kuego/1-2-settings.png" width="24%" alt="KueGo"> <img src="kuego/1-4-2-of-20-lines-with-problems.png" width="24%" alt="KueGo"> <img src="kuego/1-6-near-me--live-times-at-the-s.png" width="24%" alt="KueGo">
+<img src="kuego/light.png" width="24%" alt="KueGo"> <img src="kuego/1-start.png" width="24%" alt="KueGo"> <img src="kuego/2-settings.png" width="24%" alt="KueGo"> <img src="kuego/3-settings-more.png" width="24%" alt="KueGo">
 
 ## [KueDiary](kuediary)
 

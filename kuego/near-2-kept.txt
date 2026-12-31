@@ -1,0 +1,60 @@
+  KueGo
+* Look again
+  Near me
+  Map
+* Compass
+* About this map
+* All
+  All
+* Buses
+  Buses
+* Tube and trains
+  Tube and trains
+  Live times at 04:44, kept up to date
+* D, Baker Street Station, Towards Camden Town, Euston Or Oxford Circus · 70 m away, N18 to Trafalgar Square, 5 min · 15 m
+  D
+  Baker Street Station
+  Towards Camden Town, Euston Or Oxford Circus · 70 m away
+  N18 to Trafalgar Square
+  5 min · 15 min
+  N205 to Leyton, Downsell Road
+  10 min
+  N118 to Trafalgar Square
+  10 min · 24 min
+  and 2 more. Tap to see them.
+* Let this stop go
+* Go to Baker Street Station
+* Baker Street Station, 40 m away, Nothing due in the next half hour.
+  Baker Street Station
+  40 m away
+  Nothing due in the next half hour.
+* Keep this stop
+* Go to Baker Street Station
+* Baker Street Station, E, Towards Edgware Road, Paddington Or Marble Arch · 60 m away, N27 to Hammersmith, Bus Station, 3
+  Baker Street Station
+  E
+  Towards Edgware Road, Paddington Or Marble Arch · 60 m away
+  N27 to Hammersmith, Bus Station
+  3 min
+  N118 to Ruislip
+  3 min
+  N18 to Harrow Weald, Bus Garage
+  13 min
+* Keep this stop
+* Go to Baker Street Station
+* Keep this stop
+* Go to Baker Street Station
+* Keep this stop
+* Go to Baker Street Station
+* Keep this stop
+* Go to Baker Street
+* Keep this stop
+* Go to Baker Street Station
+* Keep this stop
+* Go to Gloucester Place
+* Keep this stop
+* Go to Old Marylebone Town Hall
+* Keep this stop
+* Go to York Street
+* Keep this stop
+* Go to Baker Street Station

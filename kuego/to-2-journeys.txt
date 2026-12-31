@@ -1,0 +1,59 @@
+  KueGo
+  Plan a journey
+* From, From, Where you are
+  From
+  Where you are
+* Swap from and to
+* To, To, Paddington
+  To
+  Paddington
+* Transport
+  Transport
+* Walk
+  Walk
+* Drive
+  Drive
+* Cycle
+  Cycle
+* Cab
+  Cab
+* Leave now
+  Leave now
+* Leave at
+  Leave at
+* Arrive by
+  Arrive by
+* Quickest
+  Quickest
+* Fewest changes
+  Fewest changes
+* Least walking
+  Least walking
+* Step-free
+  Step-free
+* 04:43  to  04:55, 12 min, 3, N27, 3
+  04:43  to  04:55
+  12 min
+  3
+  N27
+  3
+  £1.85 · Leaves 04:46 from Baker Street
+* 04:44  to  05:00, 16 min, 3, N118, 8
+  04:44  to  05:00
+  16 min
+  3
+  N118
+  8
+  £1.85 · Leaves 04:47 from Baker Street
+* 04:46  to  05:02, 16 min, 4, Express bus A6, 7
+  04:46  to  05:02
+  16 min
+  4
+  Express bus A6
+  7
+  Leaves 04:50 from Baker Street Station
+* 04:41  to  05:09, 28 min, 28
+  04:41  to  05:09
+  28 min
+  28
+  Live times and journeys: Powered by TfL Open Data.

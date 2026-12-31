@@ -1,8 +1,0 @@
-  KueGo
-* Where you are
-  Map
-  Map
-* Compass
-* About this map
-  Hold a spot on the map to go there.
-  Location is off, so the map can't show where you are.

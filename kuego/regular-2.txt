@@ -1,0 +1,29 @@
+  KueGo
+  Regular journey
+  Name, like Work
+* From, Choose where from
+  From
+  Choose where from
+* To, Where to?
+  To
+  Where to?
+* Mon
+  Mon
+* Tue
+  Tue
+* Wed
+  Wed
+* Thu
+  Thu
+* Fri
+  Fri
+* Sat
+  Sat
+* Sun
+  Sun
+* Be there by
+  Be there by
+* Set off at
+  Set off at
+* 09:00
+  09:00
