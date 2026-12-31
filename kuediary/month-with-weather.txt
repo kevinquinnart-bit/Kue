@@ -1,0 +1,163 @@
+  KueDiary
+* Diary
+  Diary
+* Search the diary
+* Speak an entry
+* Add to the diary
+* Settings
+* Month
+  Month
+* Week
+  Week
+* 3 days
+  3 days
+* Day
+  Day
+* List
+  List
+* Year
+  Year
+* Tasks
+  Tasks
+  Put your name on the cover.
+  Name or initials
+  Name or initials
+* Not now
+  Not now
+* Month before
+* December 2026
+  December 2026
+* Month after
+  M
+  T
+  W
+  T
+  F
+  S
+  S
+* 30, 20
+  30
+  20
+* 1, 21
+  1
+  21
+* 2, 22
+  2
+  22
+* 3, 23
+  3
+  23
+* 4, 24
+  4
+  24
+* 5, 25
+  5
+  25
+* 6, 26
+  6
+  26
+* 7, 27
+  7
+  27
+* 8, 28
+  8
+  28
+* 9, 29
+  9
+  29
+* 10, 30
+  10
+  30
+* 11, 1
+  11
+  1
+* 12, 2
+  12
+  2
+* 13, 3
+  13
+  3
+* 14, 4
+  14
+  4
+* 15, 5
+  15
+  5
+* 16, 6
+  16
+  6
+* 17, 7
+  17
+  7
+* 18, 8
+  18
+  8
+* 19, 9
+  19
+  9
+* 20, 10
+  20
+  10
+* 21, 11
+  21
+  11
+* 22, 12
+  22
+  12
+* 23, 13
+  23
+  13
+* 24, 14
+  24
+  14
+* 25, 15
+  25
+  15
+* 26, 16
+  26
+  16
+* 27, 17
+  27
+  17
+* 28, 18
+  28
+  18
+* 29, 19
+  29
+  19
+* 30, 20
+  30
+  20
+* 31, 21
+  31
+  21
+* 1, 22
+  1
+  22
+* 2, 23
+  2
+  23
+* 3, 24
+  3
+  24
+  Thursday 31 December
+  Today
+  21 Tevet 5787
+  Next: Choir practice in 3 min
+* 06:00, Choir practice, 07:00, Palm Hall, York · Every week
+  06:00
+  Choir practice
+  07:00
+  Palm Hall, York · Every week
+  Thursday 7 January
+  28 Tevet 5787
+* 06:00, 07:00
+  06:00
+  07:00
+  In 7 days
+* Diary
+  Diary
+* Journal
+  Journal
+* Mindfulness
+  Mindfulness

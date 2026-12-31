@@ -1,13 +1,28 @@
   KueDiary
 * Diary
   Diary
+* Search the diary
 * Speak an entry
 * Add to the diary
 * Settings
-  Let KueDiary put your diary in the phone's calendar, so the Calendar app, its widgets and reminders show it.
+* Month
+  Month
+* Week
+  Week
+* 3 days
+  3 days
+* Day
+  Day
+* List
+  List
+* Year
+  Year
+* Tasks
+  Tasks
+  Let KueDiary put your diary in the phone's calendar, so the Calendar app and its widgets show it.
 * Allow the calendar
   Allow the calendar
-  Already have a diary in Google, Samsung, Outlook or iCloud? Bring it in.
+  Already have a diary in Google, Outlook or iCloud? Bring it in.
 * Bring in your other calendars
   Bring in your other calendars
 * Month before
@@ -91,7 +106,7 @@
   2
 * 3
   3
-  Wednesday 30 December
+  Thursday 31 December
   Today
 * Nothing on. Tap to add.
   Nothing on. Tap to add.

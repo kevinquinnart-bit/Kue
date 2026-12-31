@@ -1,0 +1,37 @@
+  KueDiary
+  Settings
+* Notifications, Notices: on
+  Notifications
+  Notices: on
+  Notices, Notices, The iPhone's own switch for all of them.
+  Notices
+  The iPhone's own switch for all of them.
+  Entries, Entries, Each diary has its own reminders: KueDiary › Diaries.
+  Entries
+  Each diary has its own reminders: KueDiary › Diaries.
+  Tasks, Tasks, When one is due.
+  Tasks
+  When one is due.
+  Late tasks, Late tasks, At nine the morning after, then once a week.
+  Late tasks
+  At nine the morning after, then once a week.
+* The day ahead, The day ahead, Off
+  The day ahead
+  Off
+* Tomorrow, the night before, Tomorrow, the night before, Off
+  Tomorrow, the night before
+  Off
+  Learn how long I take to go, Learn how long I take to go, Press On my way on a Time to go notice, and the next one comes
+  Learn how long I take to go
+  Press On my way on a Time to go notice, and the next one comes that much sooner.
+* Backup and sync, 1 copy kept on this phone
+  Backup and sync
+  1 copy kept on this phone
+* Privacy and storage, On this phone and in your calendars
+  Privacy and storage
+  On this phone and in your calendars
+* Your Kue apps, 0 of 12 on this phone
+  Your Kue apps
+  0 of 12 on this phone
+* Help and about
+  Help and about

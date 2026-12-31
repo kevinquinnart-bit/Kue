@@ -1,0 +1,76 @@
+  KueDiary
+* Diary
+  Diary
+* Search the diary
+* Speak an entry
+* Add to the diary
+* Settings
+* Month
+  Month
+* Week
+  Week
+* 3 days
+  3 days
+* Day
+  Day
+* List
+  List
+* Year
+  Year
+* Tasks
+  Tasks
+  December 2026
+* Mon, 28
+  Mon
+  28
+* Tue, 29
+  Tue
+  29
+* Wed, 30
+  Wed
+  30
+* Thu, 31
+  Thu
+  31
+* Fri, 1
+  Fri
+  1
+* Sat, 2
+  Sat
+  2
+* Sun, 3
+  Sun
+  3
+  01:00
+  02:00
+  03:00
+  04:00
+  05:00
+  06:00
+* Choir practice
+  Choir practice
+* Dentist
+  Dentist
+  07:00
+  08:00
+  09:00
+  10:00
+  11:00
+  12:00
+  13:00
+  14:00
+  15:00
+  16:00
+  17:00
+  18:00
+  19:00
+  20:00
+  21:00
+  22:00
+  23:00
+* Diary
+  Diary
+* Journal
+  Journal
+* Mindfulness
+  Mindfulness

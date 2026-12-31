@@ -3,14 +3,14 @@
   Diary
 * Search the journal
 * Settings
-  30
-* Wednesday, December 2026
-  Wednesday
+  31
+* Thursday, December 2026
+  Thursday
   December 2026
 * Day before
 * Day after
-  What surprised you today?
-  What surprised you today?
+  What have you been meaning to say to someone?
+  What have you been meaning to say to someone?
 * Speak
 * Diary
   Diary

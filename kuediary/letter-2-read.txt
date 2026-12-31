@@ -1,0 +1,30 @@
+  KueDiary
+* Cancel
+  Photos
+* Photos
+* Collections
+  Photos
+  Private Access to Photos, Your photo library is shown here, but “KueDiary” can only access the items you select.
+* Close
+* Learn More…
+  Learn More…
+  Private Access to Photos, Your photo library is shown here, but “KueDiary” can only access the items you select.
+* Close
+* Learn More…
+  Learn More…
+  Photo, May 12, 9:00 AM, Photo, March 30, 2018, 7:14 PM, Photo, August 08, 2012, 9:55 PM, Photo, August 08, 2012, 9:29 PM
+  Photo, May 12, 9:00 AM
+  Photo, March 30, 2018, 7:14 PM
+  Photo, August 08, 2012, 9:55 PM
+  Photo, August 08, 2012, 9:29 PM
+  Photo, August 08, 2012, 6:52 PM
+  Photo, March 13, 2011, 12:17 AM
+  Photo, October 09, 2009, 9:09 PM
+  Vertical scroll bar, 1 page
+  Horizontal scroll bar, 1 page
+  Vertical scroll bar, 1 page
+  Horizontal scroll bar, 1 page
+  Toolbar
+* Sort and Filter
+* Search
+   Location Is Included

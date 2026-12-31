@@ -1,0 +1,38 @@
+  KueDiary
+* Save
+  Save
+  Add to diary
+* Speak
+* Entry
+  Entry
+* Task
+  Task
+* Which diary, My diary
+  My diary
+* Start day, Thu 31 Dec
+  Thu 31 Dec
+* Start time, 06:00
+  06:00
+  All day
+  All day
+  to
+* End day, Thu 31 Dec
+  Thu 31 Dec
+* End time, 07:00
+  07:00
+  At the same time as Choir practice, 06:00 and Dentist, 06:00
+* Repeats, No repeat
+  No repeat
+* Remind me, 30 min before
+  30 min before
+* Another reminder
+  Another reminder
+  Where
+  Where
+  Notes
+  Notes
+* Speak
+  Typing Predictions
+* Emoji
+* Dictate
+* Dictate

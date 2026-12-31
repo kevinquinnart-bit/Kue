@@ -1,0 +1,35 @@
+  KueDiary
+  Settings
+* Dates and times
+  Dates and times
+* Start of the week, Start of the week, Monday
+  Start of the week
+  Monday
+* Clock, Clock, 24-hour
+  Clock
+  24-hour
+  Week numbers, Week numbers
+  Week numbers
+  Use my phone's time zone, Use my phone's time zone, Off keeps every time in one place's zone, wherever you are.
+  Use my phone's time zone
+  Off keeps every time in one place's zone, wherever you are.
+  Another place's time beside the hours
+  A city: Dublin, New York, Tokyo
+  A city: Dublin, New York, Tokyo
+* Bank holidays, Bank holidays, None
+  Bank holidays
+  None
+* Another calendar's dates, Another calendar's dates, Hebrew
+  Another calendar's dates
+  Hebrew
+* What shows
+  What shows
+* Invites and video calls
+  Invites and video calls
+* Quick words
+  Quick words
+* Weather, Off
+  Weather
+  Off
+* Journal
+  Journal

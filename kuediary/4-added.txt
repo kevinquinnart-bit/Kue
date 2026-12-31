@@ -1,12 +1,29 @@
   KueDiary
 * Diary
   Diary
+* Search the diary
 * Speak an entry
 * Add to the diary
 * Settings
-  Let KueDiary put your diary in the phone's calendar, so the Calendar app, its widgets and reminders show it.
-* Allow the calendar
-  Allow the calendar
+* Month
+  Month
+* Week
+  Week
+* 3 days
+  3 days
+* Day
+  Day
+* List
+  List
+* Year
+  Year
+* Tasks
+  Tasks
+  Put your name on the cover.
+  Name or initials
+  Name or initials
+* Not now
+  Not now
 * Month before
 * December 2026
   December 2026
@@ -88,12 +105,13 @@
   2
 * 3
   3
-  Wednesday 30 December
+  Thursday 31 December
   Today
-* 12:00, Den, 13:00
-  12:00
-  Den
-  13:00
+  Next: Dentist in 20 min
+* 06:00, Dentist, 07:00
+  06:00
+  Dentist
+  07:00
 * Diary
   Diary
 * Journal

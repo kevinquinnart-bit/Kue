@@ -1,0 +1,19 @@
+  KueDiary
+* No repeat
+  No repeat
+* Every day
+  Every day
+* Every weekday
+  Every weekday
+* Every week
+  Every week
+* Every 2 weeks
+  Every 2 weeks
+* Every month
+  Every month
+* The last Thursday of the month
+  The last Thursday of the month
+* Every year
+  Every year
+* Another way
+  Another way

@@ -1,0 +1,38 @@
+  KueDiary
+* Save
+  Save
+  Change entry
+* Directions
+  Directions
+* Quick words
+  Quick words
+* Send
+  Send
+* Show a code
+  Show a code
+  Point another phone's camera at this to put it in that phone's calendar.
+* Speak
+* Entry
+  Entry
+* Task
+  Task
+* Which diary, My diary
+  My diary
+* Start day, Thu 11 Feb
+  Thu 11 Feb
+* Start time, 06:00
+  06:00
+  All day
+  All day
+  to
+* End day, Thu 11 Feb
+  Thu 11 Feb
+* End time, 07:00
+  07:00
+* Repeats, Every week
+  Every week
+* Remind me, 30 min before
+  30 min before
+* Another reminder
+  Another reminder
+* Speak

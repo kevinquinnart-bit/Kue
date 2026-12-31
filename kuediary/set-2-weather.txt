@@ -1,0 +1,26 @@
+  KueDiary
+  Settings
+* Dates and times
+  Dates and times
+* What shows
+  What shows
+* Invites and video calls
+  Invites and video calls
+* Quick words
+  Quick words
+* Weather, Off
+  Weather
+  Off
+  The next two weeks' weather on every day, and rain on the hours it's due.
+* Find
+  Find
+* York, PA, United States
+  York, PA, United States
+  Weather: Open-Meteo.com, CC BY 4.0. Only the place is sent.
+  Typing Predictions
+  “Y”
+  You
+  Yes
+* Emoji
+* Dictate
+* Dictate

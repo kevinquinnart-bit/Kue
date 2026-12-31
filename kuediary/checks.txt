@@ -1,3 +1,9 @@
 Test Case '-[Checks.Checks testPages]' started.
-Test Case '-[Checks.Checks testPages]' passed (227.591 seconds).
-** TEST EXECUTE SUCCEEDED **
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 41: no "Ring the bank tomorrow at ten" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 41: no "Ring the bank tomorrow at ten" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 41: no "Ring the bank tomorrow at ten" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 41: no "a keyboard for Ring the bank tomorrow at ten" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 45: no "Ring the bank tomorrow at ten" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 49: no "Water the plants" on the page
+Test Case '-[Checks.Checks testPages]' failed (1427.506 seconds).
+** TEST EXECUTE FAILED **

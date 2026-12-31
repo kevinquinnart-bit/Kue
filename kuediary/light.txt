@@ -1,15 +1,38 @@
   KueDiary
-* Diary
-  Diary
-* Settings
-  Breathe in
-* Begin
-  Begin
-* Too much to carry alone?
-  Too much to carry alone?
-* Diary
-  Diary
-* Journal
-  Journal
-* Mindfulness
-  Mindfulness
+  Settings
+* Account, No account needed
+  Account
+  No account needed
+* KueDiary, 2 entries
+  KueDiary
+  2 entries
+* Look and feel, Text size 3 of 5
+  Look and feel
+  Text size 3 of 5
+* Theme, Theme, Same as the phone
+  Theme
+  Same as the phone
+  Leather cover, Leather cover, Opens like a book.
+  Leather cover
+  Opens like a book.
+  Cover colour
+  Tan
+* Tan
+* Oxblood
+* Bottle green
+* Navy
+* Black
+* Pink
+* Red
+  Name on the cover
+  Name or initials
+  Name or initials
+  Handwriting, Handwriting, For what you write.
+  Handwriting
+  For what you write.
+  Text size
+  Aa
+  Aa
+  Stronger contrast, Stronger contrast, Fainter words made stronger.
+  Stronger contrast
+  Fainter words made stronger.

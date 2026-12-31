@@ -1,0 +1,26 @@
+  KueDiary
+  Settings
+* KueDiary, 2 entries
+  KueDiary
+  2 entries
+* Look and feel, Text size 3 of 5
+  Look and feel
+  Text size 3 of 5
+* Notifications, Notices: on
+  Notifications
+  Notices: on
+* Backup and sync, 1 copy kept on this phone
+  Backup and sync
+  1 copy kept on this phone
+* Privacy and storage, On this phone and in your calendars
+  Privacy and storage
+  On this phone and in your calendars
+  Your diary and journal stay on this phone and go only where you save a backup. Shared with other apps, the diary is in y
+* Device permissions
+  Device permissions
+* Your Kue apps, 0 of 12 on this phone
+  Your Kue apps
+  0 of 12 on this phone
+* Help and about, Version 1.0.0
+  Help and about
+  Version 1.0.0
