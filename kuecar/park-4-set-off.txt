@@ -1,0 +1,17 @@
+  KueCar
+  Where I parked
+  Level 3, bay 41
+  It's right here
+  Left at 04:37, 1 min ago
+  Ticket until 06:38, 1 h 58 min left
+* Change the ticket
+  Change the ticket
+* No ticket
+  No ticket
+  Note
+* Walk there on the map
+  Walk there on the map
+* Send someone the place
+  Send someone the place
+* I'm back at the car
+  I'm back at the car

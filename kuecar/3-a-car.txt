@@ -2,6 +2,9 @@
   The blue one
   AB12 CDE
   Make and model not known
+* Glovebox, Breakdown and insurance numbers, tyres, papers
+  Glovebox
+  Breakdown and insurance numbers, tyres, papers
   DUE
 * MOT, Not set
   MOT
@@ -25,5 +28,7 @@
   Add a fill-up
   COSTS
   This year £0.00 · last year £0.00 · in all £0.00
+  SELLING IT
+  Its MOTs, services and mileage in one page a buyer can check.
   THIS CAR
   Name

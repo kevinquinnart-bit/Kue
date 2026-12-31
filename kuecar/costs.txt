@@ -1,0 +1,20 @@
+  KueCar
+  What it costs
+  185.00
+  The last 12 months
+  £185.00
+  £15.41 a month
+  Insurance
+  £185.00
+  ADD A COST
+* Kind, Kind, Insurance
+  Kind
+  Insurance
+  How much
+  Note
+  ADDED HERE
+  Insurance
+* Remove
+  £185.00
+  31 Dec 2026
+* Dictate

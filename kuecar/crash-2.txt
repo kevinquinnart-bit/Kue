@@ -1,0 +1,29 @@
+  KueCar
+  After a crash
+  Anyone hurt, or the road blocked?
+* Ring 999
+  Ring 999
+  THEN
+  1
+  Stop, engine off, hazard lights on.
+  2
+  Get everyone somewhere safe, behind the barrier on a fast road.
+  3
+  Swap names, addresses and plates. The law asks for this if anything is damaged.
+  4
+  Photograph both cars, the plates, the road and any marks, before anything is moved.
+  5
+  Say what happened, not whose fault it was. Leave blame to the insurers.
+  6
+  If you couldn't swap details, or someone was hurt, tell the police within 24 hours.
+  THE OTHER DRIVER
+  Name and address
+  Phone
+  Plate
+  Make, model and colour
+  Insurer and policy
+  WHAT HAPPENED
+  Where
+  In your own words
+  Witnesses
+  Police number, if they came

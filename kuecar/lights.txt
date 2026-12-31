@@ -1,0 +1,26 @@
+  KueCar
+  What's that light?
+  Red: stop as soon as it is safe. Amber: soon. Green or blue: only telling you.
+  STOP NOW
+* Oil pressure
+  Oil pressure
+* Engine too hot
+  Engine too hot
+* Brakes, Make sure the handbrake is right off. If it stays on, the fluid is low or there is a fault: stop and don't drive
+  Brakes
+  Make sure the handbrake is right off. If it stays on, the fluid is low or there is a fault: stop and don't drive it.
+* Battery not charging
+  Battery not charging
+  SEE TO IT SOON
+* Airbag
+  Airbag
+* Engine
+  Engine
+* ABS
+  ABS
+* Tyre pressure
+  Tyre pressure
+* Diesel filter
+  Diesel filter
+  GOOD TO KNOW
+  Your handbook has the last word: some makers use their own signs.

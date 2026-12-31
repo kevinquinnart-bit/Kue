@@ -1,0 +1,20 @@
+  KueCar
+  Work miles
+  12.4
+  Leeds, the client
+  April 2026 to April 2027
+  £0.00
+  0.0 miles
+  At HMRC's 55p a mile for the first 10,000, then 25p, for your own car
+  ADD A JOURNEY
+* 31 Dec 2026
+  31 Dec 2026
+  Miles one way
+  What for
+  There and back, There and back
+  There and back
+* Add it
+  Add it
+  RATE
+  Pence a mile, if your work pays its own rate
+  HMRC's

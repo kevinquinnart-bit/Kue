@@ -1,0 +1,25 @@
+  KueCar
+* Car
+  Car
+* Settings
+* AB12 CDE, The blue one, Nothing due set yet
+  AB12 CDE
+  The blue one
+  Nothing due set yet
+* Add a car
+  Add a car
+* Where I parked, Kept. Tap for the way back
+  Where I parked
+  Kept. Tap for the way back
+* Cheapest fuel, Near you, or any town or postcode
+  Cheapest fuel
+  Near you, or any town or postcode
+* Work miles, Kept by journey, added up at HMRC's rate
+  Work miles
+  Kept by journey, added up at HMRC's rate
+* What's that light?, On the dashboard, and whether to stop
+  What's that light?
+  On the dashboard, and whether to stop
+* After a crash, What to do, and what to write down
+  After a crash
+  What to do, and what to write down
