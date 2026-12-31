@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2026.12.31.2
 package art.kquinn.kuesounds
 
 import androidx.compose.animation.core.Animatable
@@ -46,10 +46,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -214,7 +216,9 @@ object Front {
             ) {
                 // Not signed in to anything: where to bring music in from, first thing.
                 if (!Ui.signedIn) Box(Modifier.padding(horizontal = 16.dp)) { Ui.AddMusic() }
-                Box(with(Motion) { Modifier.arriving(0, since) }) { CarryOn(go) { part = it } }
+                Box(with(Motion) { Modifier.arriving(0, since) }) {
+                    CarryOn(go, (pills + relax).map { it.name }) { part = it }
+                }
                 Pills(pills, part, since)
                 if (recent.isNotEmpty()) {
                     Box(with(Motion) { Modifier.arriving(2, since) }.padding(horizontal = 16.dp)) {
@@ -557,6 +561,9 @@ object Front {
                 if (still) strength.snapTo(0f) else strength.animateTo(0f, tween(KueMotion.SLIDE))
                 return@LaunchedEffect
             }
+            // Round from the last button to the first, or back, it goes out and comes up there: no run along them all.
+            if (!still && strength.value > 0f && abs(place.value - at) > pills.size - 1.5f)
+                strength.animateTo(0f, tween(KueMotion.SWAP))
             // From nowhere it comes up in its place; from another button it slides.
             if (still || strength.value == 0f) place.snapTo(at.toFloat())
             launch { if (still) strength.snapTo(1f) else strength.animateTo(1f, tween(KueMotion.SLIDE)) }
@@ -853,6 +860,10 @@ object Front {
         }
     }
 
+    /** [cards] in the order of the buttons under them, [order]; those from the same part stay as they were. */
+    internal fun <T> inTurn(cards: List<T>, order: List<String>, part: (T) -> String): List<T> =
+        cards.sortedBy { c -> order.indexOf(part(c)).let { if (it < 0) order.size else it } }
+
     /** One card of the carry-on strip. */
     private class Card(
         val label: String,
@@ -872,7 +883,16 @@ object Front {
         /** What is playing now: back and on buttons either side of the play button, and the times under the bar. */
         val now: Boolean = false,
         val go: () -> Unit,
-    )
+    ) {
+        /** What tells it from the others, however they change. */
+        val id: String
+            get() = if (now) NOW else "$label|$title"
+    }
+
+    private const val NOW = "now"
+
+    /** How many times round the cards can be turned, either way, before they stop: more than anyone would. */
+    private const val ROUNDS = 1_000
 
     /** The part of KueSounds that what is playing now belongs to, by the name on its button on the front page. */
     private fun partPlaying(): String =
@@ -886,11 +906,12 @@ object Front {
 
     /**
      * The card at the top, turning by itself every 7 seconds: what is playing now, books and podcasts part-heard, the
-     * last song played, a new episode, the newest album, a mix, and late at night something to sleep to. With nothing
-     * at all, a welcome. [onPart] is told the part of KueSounds the card in front is from, each time it changes.
+     * last song played, a new episode, the newest album, the last station, a mix, and late at night something to sleep
+     * to. With nothing at all, a welcome. They come in the [order] of the buttons under them, round and round, starting
+     * from what is playing. [onPart] is told the part of KueSounds the card in front is from, each time it changes.
      */
     @Composable
-    fun CarryOn(go: (Screen) -> Unit, onPart: (String) -> Unit) {
+    fun CarryOn(go: (Screen) -> Unit, order: List<String>, onPart: (String) -> Unit) {
         val cards = ArrayList<Card>()
         if (Playing.active) {
             cards +=
@@ -1010,6 +1031,22 @@ object Front {
                 ) {
                     go(Screen.AlbumPage(newest.key))
                 }
+        // The station you had on last, or else one of your favourites.
+        val station = remember(Sync.entries) { Radio.recent().firstOrNull() ?: Radio.favourites().firstOrNull() }
+        if (station != null && !Playing.isRadio)
+            cards +=
+                Card(
+                    "Your radio",
+                    station.name,
+                    station.tags.ifBlank { "Live" },
+                    station.logo.takeIf { it.startsWith("http") },
+                    { 0f },
+                    KueSettings.Icons.RADIO,
+                    "Radio",
+                ) {
+                    Playing.playRadio(station)
+                    go(Screen.NowPlaying)
+                }
         // A mix made from your music: songs you loved and haven't heard for a while, else your most played, else a
         // decade.
         val mix by
@@ -1060,17 +1097,46 @@ object Front {
             Welcome()
             return
         }
-        val pager = rememberPagerState { cards.size }
-        val part = cards.getOrNull(pager.currentPage)?.part ?: cards.last().part
-        LaunchedEffect(part) { onPart(part) }
+        val turn = inTurn(cards, order) { it.part }
+        val ids = turn.map { it.id }
+        // The card in front stays in front as others come and go; something starting to play comes to the front.
+        var front by rememberSaveable { mutableStateOf("") }
+        val before = remember { arrayOf(emptyList<String>()) }
+        val start =
+            remember(ids) {
+                val at = if (NOW in ids && NOW !in before[0]) ids.indexOf(NOW) else ids.indexOf(front)
+                val gone = before[0].indexOf(front).coerceIn(0, ids.lastIndex)
+                before[0] = ids
+                if (at >= 0) at else gone
+            }
+        key(ids) {
+            Strip(turn, start) {
+                front = it.id
+                onPart(it.part)
+            }
+        }
+    }
+
+    /** The cards of [turn] one after another, from the one at [start], round and round; [onFront] is told each. */
+    @Composable
+    private fun Strip(turn: List<Card>, start: Int, onFront: (Card) -> Unit) {
+        val count = turn.size
+        // The same few cards over and over, begun in the middle: after the last comes the first, the way they were
+        // going, and not a run back past them all.
+        val pager =
+            rememberPagerState(if (count < 2) 0 else count * (ROUNDS / 2) + start) {
+                if (count < 2) count else count * ROUNDS
+            }
+        val now = turn[pager.currentPage % count]
+        LaunchedEffect(now.id, now.part) { onFront(now) }
         // Turns to the next card every 7 seconds; a swipe or a touch starts the wait again.
         val held by pager.interactionSource.collectIsDraggedAsState()
         // Waits on the page it has come to rest on, not the one it is passing: that one changes mid-turn, which would
         // stop the turn halfway and leave the card off centre.
-        LaunchedEffect(pager.settledPage, cards.size, held) {
-            if (held || cards.size < 2) return@LaunchedEffect
+        LaunchedEffect(pager.settledPage, held) {
+            if (held || count < 2) return@LaunchedEffect
             delay(7_000)
-            if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.settledPage + 1) % cards.size)
+            if (!pager.isScrollInProgress) pager.animateScrollToPage(pager.settledPage + 1)
         }
         // Whatever stops a turn part-way (the cards changing, a touch), it finishes on the nearest card, centred.
         // Watched as a stream, not as keys: keyed on "is it moving", its own finishing turn would cancel itself.
@@ -1088,7 +1154,7 @@ object Front {
                 pageSpacing = 10.dp,
                 contentPadding = PaddingValues(horizontal = 16.dp),
             ) { i ->
-                val c = cards.getOrNull(i) ?: return@HorizontalPager
+                val c = turn[i % count]
                 val away = abs((pager.currentPage - i) + pager.currentPageOffsetFraction).coerceIn(0f, 1f)
                 // Over a cover the words are bright whatever the theme; with none they are the page's own.
                 val on = if (c.art != null) KueSettings.Dark else KueSettings.colours
@@ -1196,10 +1262,10 @@ object Front {
                     }
                 }
             }
-            if (cards.size > 1)
+            if (count > 1)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    for (i in cards.indices) {
-                        val on = i == pager.currentPage
+                    for (i in turn.indices) {
+                        val on = i == pager.currentPage % count
                         Box(
                             Modifier.padding(horizontal = 4.dp)
                                 .size(width = if (on) 18.dp else 7.dp, height = 7.dp)

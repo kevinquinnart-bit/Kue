@@ -1,7 +1,8 @@
 // v2026.12.30
 package art.kquinn.kuesounds
 
-import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasScrollToIndexAction
 import org.robolectric.Shadows.shadowOf
 import android.os.SystemClock
@@ -629,13 +630,22 @@ class ScreensTest : Pictures() {
     @Test
     fun homeOnHisPhone() = tapped("88-home", listOf(Screen.Home), settleMs = 900)
 
-    /** The button of the part the card on top is from is the yellow one, card after card. */
+    /** The cards come in the order of the buttons, round to the first again, and each lights its own. */
     @Config(qualifiers = "w360dp-h806dp-xhdpi")
     @Test
     fun homeButtonsFollowTheCards() {
+        Sync.putAll(
+            mapOf(
+                "radio:1" to
+                    Gson().toJson(Radio.Station("1", "Harbour FM", "https://x", "", "Folk, talk", "Ireland", 128))
+            )
+        )
         tapped("139-home-card-1", listOf(Screen.Home), settleMs = 900)
-        for (i in 2..5) {
-            compose.onAllNodes(hasScrollToIndexAction())[0].performScrollToIndex(i - 1)
+        val cards = compose.onAllNodes(hasScrollToIndexAction())[0]
+        val all = cards.fetchSemanticsNode().config[SemanticsProperties.HorizontalScrollAxisRange]
+        println("CARDS at " + all.value() + " of " + all.maxValue())
+        for (i in 2..9) {
+            cards.performTouchInput { swipeLeft(right * 0.8f, right * 0.2f, durationMillis = 200) }
             compose.waitForIdle()
             compose.mainClock.advanceTimeBy(1_000)
             captureScreenRoboImage("build/outputs/roborazzi/139-home-card-$i.png")
