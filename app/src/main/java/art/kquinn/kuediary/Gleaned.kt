@@ -71,6 +71,14 @@ data class Gleaned(
         private val SUBJECT = Regex("(?m)^\\s*(?:subject|re|event|what|appointment(?: type)?)\\s*[:\\-]\\s*(.+)$", I)
         private val GREETING = Regex("^(?:hi|hello|hey|dear|good (?:morning|afternoon|evening))\\b.*", I)
 
+        private val WHEN = listOf(ISO, SLASHED, NAMED, TURNED, CLOCK)
+        /** What a letter says round the name of the thing: "Your … is booked for". */
+        private val ROUND =
+            Regex(
+                "^(?:your|the|an?|my|our)\\s+(?=\\S)|\\s+(?:is|are|has been|have been|was)(?: now)?(?: booked| confirmed| scheduled| arranged| due| on)?(?: in)?(?: for| with| on| at)?$",
+                I,
+            )
+
         private class At(val where: IntRange, val day: LocalDate)
 
         /** Every date in [text], whichever way it is written; days come first, as here. */
@@ -188,10 +196,13 @@ data class Gleaned(
             val whole =
                 if (line.length > 60) line.substringAfterLast(". ")
                 else
-                    (lines.subList((i - 3).coerceAtLeast(0), i).takeLastWhile { it.isNotEmpty() && it.length < 45 && !it.endsWith(".") && !it.endsWith(":") } + line)
+                    (lines.subList((i - 3).coerceAtLeast(0), i).takeLastWhile { l ->
+                            // Not the line before it that says when.
+                            l.isNotEmpty() && l.length < 45 && l.last() !in ".:!?" && WHEN.none { it.containsMatchIn(l) }
+                        } + line)
                         .joinToString(", ") { it.trimEnd(',') }
             val end = (POSTCODE.find(whole) ?: EIRCODE.find(whole))?.range?.last ?: return ""
-            return whole.take(end + 1).substringAfter(" at ").trim().take(140)
+            return whole.take(end + 1).let { if (line.length > 60) it.substringAfter(" at ") else it }.trim().take(140)
         }
 
         private fun title(text: String): String {
@@ -215,10 +226,11 @@ data class Gleaned(
         /** A line with the day and time taken out, as the entry has them already. */
         private fun neat(line: String): String {
             var t = line
-            for (r in listOf(ISO, SLASHED, NAMED, TURNED, CLOCK)) t = r.replace(t, " ")
+            for (r in WHEN) t = r.replace(t, " ")
             t = WORDED.replace(t, " ")
             t = t.replace(Regex("\\b(?:on|at|from|to|this|next)\\b(?=\\s*(?:$|[,.;:]|\\b(?:on|at|from|to)\\b))", I), " ")
             t = t.replace(Regex("\\s+"), " ").replace(Regex("(?: ?,)+"), ",").trim(' ', ',', '.', ':', ';', '-', '–', '!')
+            t = ROUND.replace(t, "").trim()
             return t.ifEmpty { line.trim() }.replaceFirstChar { it.uppercase() }
         }
     }

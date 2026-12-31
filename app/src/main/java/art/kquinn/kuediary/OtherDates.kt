@@ -45,8 +45,16 @@ object OtherDates {
                                 calendar = Calendar.getInstance(utc, l)
                                 timeZone = utc
                             }
-                        // The Chinese and Korean years go by names, so only their month and day are said.
-                        val whole = if (kind == "chinese" || kind == "dangi") "d MMMM" else "d MMMM y"
+                        val whole =
+                            when (kind) {
+                                // Their years go by names, so only the month and day are said.
+                                "chinese",
+                                "dangi" -> "d MMMM"
+                                // Their years are counted from the start of a reign or a republic, which is said too.
+                                "japanese",
+                                "roc" -> "d MMMM G y"
+                                else -> "d MMMM y"
+                            }
                         Triple(kind, of("d"), of(whole)).also { made = it }
                     }
             val at = Date(day.toEpochDay() * 86_400_000L + 43_200_000L)
