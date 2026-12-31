@@ -1,22 +1,22 @@
   KuePhone
   Search 16 apps
   -
-  23:41
+  06:37
   -
-  Wed 30 December
-* Wednesday 30 December, nothing on
+  Thu 31 December
 * Thursday 31 December, nothing on
 * Friday 1 January, nothing on
 * Saturday 2 January, nothing on
+* Sunday 3 January, nothing on
   Search
 * Here
 * Details ›
-  WED
   THU
   FRI
   SAT
   SUN
-* Tuesday 5 January, nothing on
+  MON
+* Wednesday 6 January, nothing on
 * Settings
   Drag apps and folders in here
   Phone & Messages
@@ -31,8 +31,8 @@
   Tools
   -
   -
-* Sunday 3 January, nothing on
 * Monday 4 January, nothing on
+* Tuesday 5 January, nothing on
 * Google
   G
 * Camera

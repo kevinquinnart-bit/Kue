@@ -1,6 +1,6 @@
   KuePhone
-* Hola, Welcome to KuePhone
-  Hola
+* Hallo, Welcome to KuePhone
+  Hallo
   Welcome to KuePhone
 * Get started
   Get started

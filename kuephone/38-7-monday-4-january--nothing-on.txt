@@ -1,0 +1,12 @@
+  KuePhone
+* Monday 4 January, Nothing on, Open diary
+  Monday 4 January
+  Nothing on
+* Open diary
+  Open diary
+* Close
+  Voice
+  Phone
+  Messages
+  Internet
+  Photos

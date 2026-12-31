@@ -1,24 +1,22 @@
   KuePhone
+  -
+  06:39
+  -
+  Thu 31 December
 * Here
 * Details ›
-  WED
   THU
   FRI
   SAT
   SUN
-  23:43
-  -
-  -
-  Wed 30 December
-  -
-  -
-* Wednesday 30 December, nothing on
+  MON
 * Thursday 31 December, nothing on
 * Friday 1 January, nothing on
 * Saturday 2 January, nothing on
 * Sunday 3 January, nothing on
 * Monday 4 January, nothing on
 * Tuesday 5 January, nothing on
+* Wednesday 6 January, nothing on
   Search
 * Google
   G
@@ -35,6 +33,50 @@
   Browsers
   Office
   Tools
+  -
+  -
+  Keypad
+* Save this number
+* 8
+  8
+* 1, 1
+  1
+* 2, 2, ABC
+  2
+  ABC
+* 3, 3, DEF
+  3
+  DEF
+* 4, 4, GHI
+  4
+  GHI
+* 5, 5, JKL
+  5
+  JKL
+* 6, 6, MNO
+  6
+  MNO
+* 7, 7, PQRS
+  7
+  PQRS
+* 8, 8, TUV
+  8
+  TUV
+* 9, 9, WXYZ
+  9
+  WXYZ
+* *, *
+  *
+* 0, 0, +
+  0
+  +
+* #, #
+  #
+* Call
+* Contacts
+  Contacts
+* Keypad
+  Keypad
   Voice
   Phone
   Messages
