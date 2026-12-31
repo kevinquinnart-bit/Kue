@@ -1,28 +1,32 @@
   KuePhone
-* Here
+  Search 16 apps
+  5°
+  -2°
+  -
+  08:08
+  -
+  Thu 31 December
+* Thursday 31 December, New Year’s Eve
+* Friday 1 January, New Year’s Day
+* Saturday 2 January, nothing on
+* Sunday 3 January, nothing on
+  Search
+* City of Westminster
 * Details ›
   THU
   FRI
   SAT
   SUN
   MON
-  06:42
-  -
-  -
-  Thu 31 December
-  -
-  -
-* Thursday 31 December, New Year’s Eve
-* Friday 1 January, New Year’s Day
-* Saturday 2 January, nothing on
-* Sunday 3 January, nothing on
-* Monday 4 January, nothing on
-* Tuesday 5 January, nothing on
+  6°
+  3°
+  3°
+  0°
+  3°
+  -1°
+  4°
+  -1°
 * Wednesday 6 January, nothing on
-  Search
-* Google
-  G
-* Camera
 * Settings
   Most used
   Phone & Messages
@@ -35,6 +39,39 @@
   Browsers
   Office
   Tools
+  -
+  -
+* Monday 4 January, nothing on
+* Tuesday 5 January, nothing on
+* Google
+  G
+* Camera
+* G
+  G
+  A to Z
+* By kind
+* KuePhone settings
+  A
+  C
+  F
+  H
+  I
+  M
+  P
+  App Store
+  C
+  Calendar
+  F
+  FaceTime
+  Files
+  H
+  Health
+  I
+  Internet
+  M
+  R
+  S
+  W
   Voice
   Phone
   Messages

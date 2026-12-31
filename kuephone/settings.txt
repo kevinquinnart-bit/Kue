@@ -1,0 +1,13 @@
+  KuePhone
+* Settings, The phone's, The phone's, KuePhone's, KuePhone's
+  Settings
+* The phone's, The phone's
+  The phone's
+* KuePhone's, KuePhone's
+  KuePhone's
+* Close
+  Voice
+  Phone
+  Messages
+  Internet
+  Photos

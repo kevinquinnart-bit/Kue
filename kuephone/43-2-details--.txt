@@ -1,0 +1,100 @@
+  KuePhone
+* City of Westminster, 4° now, feels like 0°, partly cloudy. Rain from 10:00, Next 24 hours, 08, 09
+  City of Westminster
+  4° now, feels like 0°, partly cloudy. Rain from 10:00
+  Next 24 hours
+  08
+  09
+  10
+  11
+  12
+  13
+  14
+  15
+  16
+  4°
+  4°
+  5°
+  5°
+  5°
+  6°
+  6°
+  6°
+  6°
+  Dry
+  Dry
+  0.1 mm
+  Dry
+  Dry
+  Dry
+  Dry
+  Dry
+  Dry
+  Dry
+  11
+  11
+  11
+  10
+  9
+  12
+  13
+  12
+  12
+  12
+* Thu 31, Cloudy, 6° / 3°, Sun 08:06 to 16:01
+  Thu 31
+  Cloudy
+  6° / 3°
+  Sun 08:06 to 16:01
+* Fri 1, Sleet, 3° / 0°, Sun 08:06 to 16:02, 10 mm
+  Fri 1
+  Sleet
+  3° / 0°
+  Sun 08:06 to 16:02
+  10 mm
+* Sat 2, Clear, 3° / -1°, Sun 08:06 to 16:03
+  Sat 2
+  Clear
+  3° / -1°
+  Sun 08:06 to 16:03
+* Sun 3, Mainly clear, 4° / -1°, Sun 08:06 to 16:04
+  Sun 3
+  Mainly clear
+  4° / -1°
+  Sun 08:06 to 16:04
+* Mon 4, Cloudy, 5° / -2°, Sun 08:06 to 16:05, 3.9 mm
+  Mon 4
+  Cloudy
+  5° / -2°
+  Sun 08:06 to 16:05
+  3.9 mm
+* Tue 5, Overcast, 10° / 5°, Sun 08:06 to 16:06, 0.4 mm
+  Tue 5
+  Overcast
+  10° / 5°
+  Sun 08:06 to 16:06
+  0.4 mm
+* Wed 6, Light rain, 6° / 3°, Sun 08:05 to 16:08, 7.0 mm
+  Wed 6
+  Light rain
+  6° / 3°
+  Sun 08:05 to 16:08
+  7.0 mm
+* Thu 7, Partly cloudy, 5° / 1°, Sun 08:05 to 16:09
+  Thu 7
+  Partly cloudy
+  5° / 1°
+  Sun 08:05 to 16:09
+* Fri 8, Overcast, 11° / 1°, Sun 08:04 to 16:10
+  Fri 8
+  Overcast
+  11° / 1°
+  Sun 08:04 to 16:10
+  Weather: Based on data from MET Norway (api.met.no), CC BY 4.0
+* Pick a place
+* Close
+  Voice
+  Phone
+  Messages
+  Internet
+  Photos

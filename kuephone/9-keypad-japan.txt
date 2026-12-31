@@ -1,8 +1,11 @@
   KuePhone
   -
-  06:39
+  08:01
   -
   Thu 31 December
+* Friday 1 January, nothing on
+* Saturday 2 January, nothing on
+* Sunday 3 January, nothing on
 * Here
 * Details ›
   THU
@@ -11,11 +14,6 @@
   SUN
   MON
 * Thursday 31 December, nothing on
-* Friday 1 January, nothing on
-* Saturday 2 January, nothing on
-* Sunday 3 January, nothing on
-* Monday 4 January, nothing on
-* Tuesday 5 January, nothing on
 * Wednesday 6 January, nothing on
   Search
 * Google
@@ -35,10 +33,13 @@
   Tools
   -
   -
+* Monday 4 January, nothing on
+* Tuesday 5 January, nothing on
   Keypad
 * Save this number
-* 8
-  8
+* 0081312, 5:01 pm in Japan
+  0081312
+  5:01 pm in Japan
 * 1, 1
   1
 * 2, 2, ABC

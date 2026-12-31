@@ -1,6 +1,7 @@
   KuePhone
-* Hallo, Welcome to KuePhone
-  Hallo
+* Dia duit, Bonjour, Welcome to KuePhone
+  Dia duit
+  Bonjour
   Welcome to KuePhone
 * Get started
   Get started
