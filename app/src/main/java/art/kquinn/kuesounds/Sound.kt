@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -410,6 +410,9 @@ object Sound {
         val voiceBoost: Int = 0,
         /** The pre-amp: the whole sound up or down before the bars, in decibels. */
         val preamp: Float = 0f,
+        /** The headphones' own faults evened out, under everything else (Phones): each band, and the room left. */
+        val worn: List<Float> = emptyList(),
+        val wornRoom: Float = 0f,
     ) {
         /** The ten bands as they play now. */
         val levels: List<Float>
@@ -612,6 +615,7 @@ object FineVolume : BaseAudioProcessor() {
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT) return AudioProcessor.AudioFormat.NOT_SET
         Hearing.configure(inputAudioFormat.sampleRate, inputAudioFormat.channelCount)
+        Beat.configure(inputAudioFormat.sampleRate, inputAudioFormat.channelCount)
         return inputAudioFormat
     }
 
@@ -620,6 +624,7 @@ object FineVolume : BaseAudioProcessor() {
         if (size == 0) return
         // Listened to here when a song's setting is being worked out by its sound (Hearing); the sound isn't changed.
         Hearing.feed(inputBuffer)
+        Beat.feed(inputBuffer)
         val out = replaceOutputBuffer(size)
         val target = current()
         if (target == 1f && now == 1f) {

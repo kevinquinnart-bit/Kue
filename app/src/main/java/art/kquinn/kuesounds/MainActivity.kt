@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2026.12.31
 package art.kquinn.kuesounds
 
 import android.Manifest
@@ -197,6 +197,9 @@ class MainActivity : ComponentActivity() {
         Lyrics.init(this)
         PlayPrefs.init(this)
         Smart.init(this)
+        Beat.init(this)
+        Phones.init(this)
+        Listens.init(this)
         Books.init(this)
         Audible.init(this)
         Stats.init(this)

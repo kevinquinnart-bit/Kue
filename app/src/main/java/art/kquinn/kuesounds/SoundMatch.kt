@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuesounds
 
 import android.content.Context
@@ -194,6 +194,10 @@ object SoundMatch {
             ex.release()
         }
     }
+
+    /** [seconds] of [t] from [fromSec] in, handed to [use] as samples, how many, their rate and channels. */
+    internal fun <T> sound(t: Track, fromSec: Int, seconds: Int, use: (ShortArray, Int, Int, Int) -> T): T =
+        decode(t, fromSec, seconds).let { use(it.samples, it.length, it.rate, it.channels) }
 
     /** Asks AcoustID, at most 3 times a second as it asks. */
     @Synchronized

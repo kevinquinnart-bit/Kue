@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuesounds
 
 import android.app.NotificationManager
@@ -82,6 +82,9 @@ class PlaybackService : MediaLibraryService() {
         Podcasts.init(this)
         PlayPrefs.init(this)
         Smart.init(this)
+        Beat.init(this)
+        Phones.init(this)
+        Listens.init(this)
         Books.init(this)
         Stats.init(this)
         // The car can start KueSounds' player with the app closed: the playlists and favourites are read in here too.
@@ -276,7 +279,14 @@ class PlaybackService : MediaLibraryService() {
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                     prefsApply()
                     // Counted for Most played and the other mixes.
-                    mediaItem?.mediaId?.let { Smart.played(it) }
+                    mediaItem?.mediaId?.let {
+                        Smart.played(it)
+                        if (Sound.kindOf(it) == Sound.Kind.MUSIC) {
+                            // Heard before it is quickened or slowed, so at any speed the beat is the song's own.
+                            Beat.listenTo(it)
+                            Listens.started(it)
+                        } else Beat.listenTo("")
+                    }
                 }
             }
         )
@@ -471,7 +481,7 @@ class PlaybackService : MediaLibraryService() {
                 }
                 p = chosen
             }
-            tone.profile = p
+            tone.profile = Phones.now?.let { p.copy(worn = it.levels, wornRoom = it.preamp) } ?: p
             effects?.apply(p)
             tone.even = levelling(id)
             player.skipSilenceEnabled = kind == Sound.Kind.PODCASTS && p.skipSilence
@@ -501,6 +511,7 @@ class PlaybackService : MediaLibraryService() {
             }
         )
         Sound.onChange = { apply() }
+        Phones.onChange = { apply() }
     }
 
     /**

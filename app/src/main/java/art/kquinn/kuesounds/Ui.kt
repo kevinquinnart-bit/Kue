@@ -1,4 +1,4 @@
-// v2026.12.30.3
+// v2026.12.31.3
 package art.kquinn.kuesounds
 
 import android.speech.RecognizerIntent
@@ -306,6 +306,17 @@ sealed class Screen {
 
     /** Most played songs, artists and genres. */
     data object Stats : Screen()
+
+    /** Music to someone's own steps; a quiz of their songs; learning one; the songs of their years; their headphones. */
+    data object Step : Screen()
+
+    data object Tunes : Screen()
+
+    data object Practice : Screen()
+
+    data object Young : Screen()
+
+    data object Headphones : Screen()
 
     /** Everything played lately, from Home's Recently played See all. */
     data object Recent : Screen()
@@ -861,7 +872,8 @@ object Ui {
 
         // These have the whole screen: no small player and no bar under them.
         val top = stack.last()
-        val whole = top == Screen.NowPlaying || top is Screen.Reader || top == Screen.Car || top == Screen.AudibleCar
+        // The quiz too: the small player would give the answer away.
+        val whole = top == Screen.NowPlaying || top == Screen.Tunes || top is Screen.Reader || top == Screen.Car || top == Screen.AudibleCar
         Column(Modifier.fillMaxSize().imePadding()) {
             KueMotion.Stack(stack, K.Page, Modifier.weight(1f), paint = K.Back) { s ->
                 when (s) {
@@ -893,6 +905,11 @@ object Ui {
                     Screen.AudibleCar -> AudiblePlayer.Car(back)
                     is Screen.Reader -> BookUi.Reader(s.id, s.aloud, back)
                     Screen.Stats -> StatsUi.Page(back, go)
+                    Screen.Step -> FunUi.Step(back)
+                    Screen.Tunes -> FunUi.Tunes(back)
+                    Screen.Practice -> FunUi.Practice(back)
+                    Screen.Young -> FunUi.Young(back, go)
+                    Screen.Headphones -> FunUi.Headphones(back)
                     Screen.Mood -> MoodUi.Page(back, go)
                     Screen.Recent -> {
                         val all =
@@ -1222,6 +1239,7 @@ object Ui {
             KueSettings.Place("account", "Accounts and sources", "OneDrive", "Add a OneDrive account"),
             KueSettings.Place("account", "Accounts and sources", "Spotify", "Spotify Client ID"),
             KueSettings.Place("account", "Accounts and sources", "AcoustID", "AcoustID key"),
+            KueSettings.Place("account", "Accounts and sources", "ListenBrainz", "ListenBrainz key"),
             KueSettings.Place("account", "Accounts and sources", "Discogs", "Discogs key for covers"),
             KueSettings.Place(
                 "account",

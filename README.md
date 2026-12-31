@@ -1,4 +1,4 @@
-<!-- v2026.12.24 -->
+<!-- v2026.12.31 -->
 # KueSounds
 
 A music player for Android phones (and, later, Android TV). It plays the music kept in a Google Drive, straight from the Drive. A sister app to KueTV, in the same colours and font.
@@ -13,6 +13,10 @@ A music player for Android phones (and, later, Android TV). It plays the music k
 - `HomeUi.kt`, `ListsUi.kt`, `AlbumUi.kt`, `SearchUi.kt`, `MoreUi.kt`, `PlayerUi.kt`, `SoundUi.kt`, `SettingsUi.kt`, `WelcomeUi.kt`: the pages
 - `PopUpsUi.kt`: the menus and questions; `FixFilesUi.kt`, `SortUi.kt`: putting the music files right
 - `KueMotion.kt`, `Motion.kt`: how things move, and for how long
+- `Beat.kt`, `InStep.kt`: the beat of each song, learnt as it plays, and music fitted to someone's own steps
+- `Quiz.kt`, `Practise.kt`, `FunUi.kt`: name that tune from their own songs; a part of a song slower, in another key, again and again; the songs of their years
+- `Phones.kt`: headphones' own faults evened out from published measurements (AutoEq), kept for each pair
+- `Listens.kt`: what is played, kept at ListenBrainz when a key is put in
 - `Updates.kt`: checking for a newer KueSounds each time it opens
 - `app/src/test`: checks against pretend Drive listings
 

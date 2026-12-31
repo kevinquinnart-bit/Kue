@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2026.12.31
 package art.kquinn.kuesounds
 
 import android.content.ComponentName
@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
@@ -148,7 +149,7 @@ object Playing {
         c.shuffleModeEnabled = false
         relaxRepeat = -1
         c.repeatMode = Player.REPEAT_MODE_OFF
-        c.setPlaybackSpeed(1f)
+        c.playbackParameters = PlaybackParameters.DEFAULT
         c.setMediaItem(
             MediaItem.Builder()
                 .setMediaId("radio:" + s.id)
@@ -339,7 +340,7 @@ object Playing {
         addedWaiting = 0
         originalIds = list.map { it.id }
         // Music always plays at its own speed: a podcast's faster speed stays with podcasts.
-        c.setPlaybackSpeed(1f)
+        c.playbackParameters = PlaybackParameters.DEFAULT
         val first = if (shuffled) list.indices.random() else start.coerceIn(0, list.size - 1)
         val order = if (on) listOf(list[first]) + list.filterIndexed { i, _ -> i != first }.shuffled() else list
         c.setMediaItems(order.map { item(it) }, if (on) 0 else first, 0L)
@@ -520,7 +521,7 @@ object Playing {
         val at = if (Podcasts.isPlayed(chosen.id)) 0L else Podcasts.position(chosen.id)
         if (Podcasts.isPlayed(chosen.id)) Podcasts.setPlayed(chosen.id, false)
         c.setMediaItems(list.map { episodeItem(it) }, start.coerceIn(0, list.size - 1), at)
-        c.setPlaybackSpeed(Podcasts.speed())
+        c.playbackParameters = PlaybackParameters(Podcasts.speed())
         c.prepare()
         c.play()
     }
@@ -540,7 +541,7 @@ object Playing {
         c.shuffleModeEnabled = false
         c.repeatMode = Player.REPEAT_MODE_OFF
         c.setMediaItems(listOf(episodeItem(e)), 0, startMs)
-        c.setPlaybackSpeed(1f)
+        c.playbackParameters = PlaybackParameters.DEFAULT
         c.prepare()
         c.play()
         clipEnd = endMs
@@ -578,6 +579,13 @@ object Playing {
         c.seekTo(if (c.duration > 0) to.coerceAtMost(c.duration - 1_000) else to)
     }
 
+    /** A song quicker or slower ([InStep], [Practise]), at its own pitch or [semitones] from it. Songs only. */
+    fun tune(speed: Float, semitones: Float) {
+        val c = controller ?: return
+        if (isBook || isPodcast || isRelax || currentId.startsWith("radio:")) return
+        c.playbackParameters = PlaybackParameters(speed.coerceIn(0.25f, 2f), Practise.pitch(semitones))
+    }
+
     /** The next podcast speed along: 0.8, 1, 1.2, 1.5, 1.75, 2, 2.5, 3, then round again. A book keeps its own. */
     fun nextSpeed() {
         val c = controller ?: return
@@ -604,7 +612,7 @@ object Playing {
         val c = controller ?: return
         if (!isRelax && relaxRepeat < 0) relaxRepeat = c.repeatMode
         c.shuffleModeEnabled = false
-        c.setPlaybackSpeed(1f)
+        c.playbackParameters = PlaybackParameters.DEFAULT
         c.volume = 1f
         c.setMediaItem(
             MediaItem.Builder()
@@ -737,7 +745,7 @@ object Playing {
         c.shuffleModeEnabled = false
         relaxRepeat = -1
         c.repeatMode = Player.REPEAT_MODE_OFF
-        c.setPlaybackSpeed(left.speed)
+        c.playbackParameters = PlaybackParameters(left.speed)
         c.setMediaItems(b.parts.indices.map { bookItem(b, it) }, startPart, startMs)
         c.prepare()
         c.play()

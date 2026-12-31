@@ -1,4 +1,4 @@
-// v2026.12.30.2
+// v2026.12.31.2
 package art.kquinn.kuesounds
 
 import android.app.Activity
@@ -779,6 +779,32 @@ internal fun Ui.Settings(back: () -> Unit, go: (Screen) -> Unit) {
                         }
                         Words(if (soundKey.isBlank()) "No key: Shazam only." else "Key saved.", 13, K.Soft)
                     }
+                    var listensKey by remember { mutableStateOf(Listens.key) }
+                    KueSettings.Section(
+                        "ListenBrainz",
+                        sectionOpen("account|ListenBrainz"),
+                        look,
+                        filled = Listens.name.ifEmpty { null },
+                        typed = listensKey,
+                    ) {
+                        Words(
+                            "Keep a list of what you play at ListenBrainz, free and open: each song goes there once you've heard half of it. The key is on its settings page. Optional.",
+                            13,
+                            K.Soft,
+                        )
+                        EditField(listensKey) {
+                            listensKey = it.trim()
+                            Listens.key = listensKey
+                        }
+                        Words(
+                            Listens.said.ifEmpty {
+                                if (listensKey.isBlank()) "No key: nothing is sent."
+                                else if (Listens.name.isEmpty()) "Trying the key" else "Songs go to " + Listens.name + "'s page."
+                            },
+                            13,
+                            K.Soft,
+                        )
+                    }
                 }
             }
 
@@ -1372,7 +1398,7 @@ internal fun Ui.Settings(back: () -> Unit, go: (Screen) -> Unit) {
                             "Your songs stay in your Google Drive. Album and song names go to the MusicBrainz music catalogue and its cover " +
                                 "library to look them up. The podcasts, radio stations and videos you choose are fetched from where they are " +
                                 "published. Tapping i on a cover asks Wikipedia about that song or album, and an artist's page asks about the artist. " +
-                                "Book names go to Google Books and Open Library for their covers. KueSounds checks GitHub for new versions. Nothing else.",
+                                "Book names go to Google Books and Open Library for their covers. KueSounds checks GitHub for new versions, and fetches the list of headphones from there when you open it. What you play goes to ListenBrainz only if you put in your own key. Your steps are felt on this phone and go nowhere. Nothing else.",
                             look,
                         )
                     }

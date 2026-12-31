@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuesounds
 
 import android.widget.Toast
@@ -205,6 +205,17 @@ internal fun Ui.Home(albums: List<Album>, artists: List<Artist>, songs: List<Tra
                                                 go(Screen.LyricsFind)
                                             }
                                             Line("Most played", icon = MoreIcons.CHART) { go(Screen.Stats) }
+                                        }
+                                        Group("Do More With It", MoreIcons.SPARKLE) {
+                                            Line("In step", icon = MoreIcons.SPEED, below = "Music to your own steps") {
+                                                go(Screen.Step)
+                                            }
+                                            Line("Name that tune", icon = KueSettings.Icons.HELP) { go(Screen.Tunes) }
+                                            Line("Practise", icon = MoreIcons.HISTORY, below = "Slower, another key, again") {
+                                                go(Screen.Practice)
+                                            }
+                                            Line("When you were young", icon = MoreIcons.SUN) { go(Screen.Young) }
+                                            Line("Your headphones", icon = MoreIcons.HEADPHONES) { go(Screen.Headphones) }
                                         }
                                         Group("Other Services", KueSettings.Icons.OPEN) {
                                             Line("Spotify", icon = KueSettings.Icons.MUSIC) { enter(Tab.SPOTIFY) }

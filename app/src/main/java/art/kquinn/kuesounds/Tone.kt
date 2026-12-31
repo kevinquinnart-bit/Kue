@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuesounds
 
 import androidx.media3.common.C
@@ -182,7 +182,7 @@ class Tone : BaseAudioProcessor() {
         val p = profile
         if (fadeLeft > 0 || p == builtFor) return
         // Louder goes up to 8 decibels. The first two it and the pre-amp add never squash a peak; beyond that they may.
-        val boost = (if (p.eqOn) p.preamp.toDouble() else 0.0) + p.louder.coerceIn(0, 100) * 0.08
+        val boost = (if (p.eqOn) p.preamp.toDouble() else 0.0) + p.wornRoom + p.louder.coerceIn(0, 100) * 0.08
         val next =
             Chain(
                 bells(p, rate),
@@ -326,6 +326,7 @@ class Tone : BaseAudioProcessor() {
                 for (k in p.peaks) if (k.gain != 0f && k.hz < rate * 0.45)
                     add(Bell(k.hz.toDouble(), k.gain.toDouble(), k.width.toDouble().coerceIn(0.1, 6.0), rate))
             } else if (p.eqOn && p.levels.any { it != 0f }) addAll(bars(p.levels, rate))
+            if (p.worn.size == Sound.bands.size && p.worn.any { it != 0f }) addAll(bars(p.worn, rate))
             if (p.voiceBoost > 0) {
                 // Voices lifted where the ear picks out words, low rumble taken down.
                 val v = p.voiceBoost.coerceIn(0, 100) / 100.0
