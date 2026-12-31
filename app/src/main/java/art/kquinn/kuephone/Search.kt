@@ -1,7 +1,6 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuephone
 
-import android.app.WallpaperManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -9,12 +8,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import okhttp3.Request
 import org.json.JSONArray
-import org.json.JSONObject
 
 /** Web search: the search engine, the browser searches open in, suggestions as you type, and recent searches. */
 object Search {
@@ -142,38 +137,4 @@ object Search {
 
     /** Every browser on the phone, for "Default search browser". */
     fun browsers(): List<AppEntry> = Apps.all.filter { it.browser && !it.otherProfile }
-}
-
-/** A new wallpaper every day: Bing's picture of the day. */
-object Daily {
-    private fun today(): String = SimpleDateFormat("yyyy-MM-dd", Locale.UK).format(Date())
-
-    /** Sets today's picture if it hasn't been set today (or straight away with [now]). Off the main thread. */
-    fun run(context: Context, now: Boolean = false): Boolean {
-        if (!now && (!Phone.dailyWallpaper || Phone.wallpaperDay() == today())) return false
-        return runCatching {
-            val info =
-                Net.http
-                    .newCall(
-                        Request.Builder()
-                            .url("https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=1&mkt=en-GB")
-                            .build()
-                    )
-                    .execute()
-                    .use { JSONObject(it.body.string()) }
-            val path = info.getJSONArray("images").getJSONObject(0).getString("url")
-            val picture = if (path.startsWith("http")) path else "https://www.bing.com$path"
-            Net.http.newCall(Request.Builder().url(picture).build()).execute().use { r ->
-                if (!r.isSuccessful) error("picture " + r.code)
-                r.body.byteStream().use { WallpaperManager.getInstance(context).setStream(it) }
-            }
-            Phone.markWallpaperDay(today())
-            Report.note("daily wallpaper set: $picture")
-            true
-        }
-            .getOrElse {
-                Report.note("daily wallpaper: " + it.message)
-                false
-            }
-    }
 }

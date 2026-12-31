@@ -14,3 +14,7 @@ https://github.com/kevinquinnart-bit/Kue/releases/download/kuephone/KuePhone.apk
 
 Weather: based on data from MET Norway (api.met.no), CC BY 4.0, by the terms at api.met.no/doc/TermsOfService (accepted 31
 December 2026).
+
+Daily picture (`app/src/main/assets/pictures.txt`): paintings and prints from the Metropolitan Museum of Art, New York, and
+the Cleveland Museum of Art, whose pictures of them are free for any use, sold apps included (CC0). Each artist died in 1955
+or earlier, or the work is from 1870 or earlier. The museums ask for no credit; the app names the work, artist and museum.

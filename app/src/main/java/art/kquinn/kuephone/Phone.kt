@@ -354,8 +354,16 @@ object Phone {
     var recentSearches by mutableStateOf<List<String>>(emptyList())
         private set
 
-    /** A new wallpaper every day: Bing's picture of the day. */
+    /** A new wallpaper every day: a famous painting (see [Daily]). */
     var dailyWallpaper by mutableStateOf(false)
+        private set
+
+    /** What the daily pictures are of: a place in [Daily.KINDS]. */
+    var dailyKind by mutableIntStateOf(0)
+        private set
+
+    /** The museum's number of the daily picture last set; empty for none. */
+    var dailyPicture by mutableStateOf("")
         private set
 
     /**
@@ -660,6 +668,8 @@ object Phone {
         searchBrowser = p.getString("searchBrowser", null)
         recentSearches = readList(p.getString("recentSearches", "[]"))
         dailyWallpaper = p.getBoolean("dailyWallpaper", false)
+        dailyKind = p.getInt("dailyKind", 0).coerceIn(Daily.KINDS.indices)
+        dailyPicture = p.getString("dailyPicture", "") ?: ""
         noDots = p.getStringSet("noDots", emptySet())!!.toSet()
         dotColour =
             p.getString("dotInk", null)?.toLongOrNull()
@@ -1148,6 +1158,19 @@ object Phone {
         save { putBoolean("dailyWallpaper", on) }
     }
 
+    fun chooseDailyKind(kind: Int) {
+        dailyKind = kind
+        save { putInt("dailyKind", kind) }
+    }
+
+    /** How many times another daily picture has been asked for; each moves every later day on by one too. */
+    fun pictureStep(): Int = prefs?.getInt("pictureStep", 0) ?: 0
+
+    fun movePictures() {
+        val next = pictureStep() + 1
+        save { putInt("pictureStep", next) }
+    }
+
     fun chooseNoDots(pkg: String, off: Boolean) {
         noDots = if (off) noDots + pkg else noDots - pkg
         save { putStringSet("noDots", noDots) }
@@ -1197,7 +1220,10 @@ object Phone {
     /** The day (yyyy-MM-dd) the daily wallpaper was last set. */
     fun wallpaperDay(): String = prefs?.getString("wallpaperDay", "") ?: ""
 
-    fun markWallpaperDay(day: String) = save { putString("wallpaperDay", day) }
+    fun markWallpaperDay(day: String, picture: String) {
+        dailyPicture = picture
+        save { putString("wallpaperDay", day).putString("dailyPicture", picture) }
+    }
 
     /** Recently opened apps, newest first. */
     fun recent(): List<String> = recentOpened

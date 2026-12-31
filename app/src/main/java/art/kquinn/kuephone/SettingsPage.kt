@@ -55,6 +55,7 @@ object SettingsPage {
             KueSettings.Place("app", "KuePhone", "Feed", "Feed page"),
             KueSettings.Place("look", "Look and feel", null, "Theme"),
             KueSettings.Place("look", "Look and feel", "Wallpaper", "Wallpaper"),
+            KueSettings.Place("look", "Look and feel", "Wallpaper", "New wallpaper every day"),
             KueSettings.Place("look", "Look and feel", null, "Screensaver"),
             KueSettings.Place("app", "KuePhone", null, "Voice"),
             KueSettings.Place("app", "KuePhone", null, "Calls and messages"),
@@ -543,14 +544,23 @@ object SettingsPage {
                     ) {
                         KueSettings.Toggle(
                             "New wallpaper every day",
-                            "Bing's picture of the day",
+                            "A famous painting or print each day, fetched on Wi-Fi.",
                             Phone.dailyWallpaper,
                             look,
                         ) {
                             Phone.chooseDailyWallpaper(it)
-                            if (it) Host.wallpaperNow()
+                            if (it) Host.wallpaperNow(false)
                         }
-                        KueSettings.Go("Set today's picture now", "", look) { Host.wallpaperNow() }
+                        KueSettings.Choices("Pictures of", Daily.KINDS.map { it.second }, Phone.dailyKind, look) {
+                            Phone.chooseDailyKind(it)
+                            if (Phone.dailyWallpaper) Host.wallpaperNow(false)
+                        }
+                        KueSettings.Go("Set today's picture now", "", look) { Host.wallpaperNow(false) }
+                        Daily.shown(context)?.let { p ->
+                            KueSettings.Go("Show another picture", "", look) { Host.wallpaperNow(true) }
+                            KueSettings.Go("About this picture", "", look) { Daily.about(context, p) }
+                            KueSettings.Note(p.line, look)
+                        }
                         KueSettings.Go("Choose a wallpaper", "", look) {
                             runCatching {
                                 context.startActivity(
@@ -662,7 +672,7 @@ object SettingsPage {
                     { toggle("privacy") },
                 ) {
                     KueSettings.Note(
-                        "No KuePhone server, ads or tracking. It goes online for the weather (with your rough location or chosen place), web search suggestions, wallpapers, app look-ups and updates. What you say to Voice goes to the phone's own speech service, which is Google's on most phones.",
+                        "No KuePhone server, ads or tracking. It goes online for the weather (with your rough location or chosen place), web search suggestions, the daily picture (from two museums), app look-ups and updates. What you say to Voice goes to the phone's own speech service, which is Google's on most phones.",
                         look,
                     )
                     PrivacyCentre(dotsAllowed, accessOn)

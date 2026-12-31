@@ -1,0 +1,360 @@
+# v2026.12.31
+# KuePhone's picture of the day: paintings and prints whose pictures the Metropolitan Museum of Art (M) and the Cleveland
+# Museum of Art (C) give away for any use, sold apps included (CC0, no rights reserved). Each artist died in 1955 or earlier, or
+# (unknown) the work is from 1870 or earlier, so the works themselves are out of copyright too. Each was looked at.
+# kind (L land, S sea, F flowers and fruit, J Japan), season (w s u a, or -), title, artist, year, museum, its number there,
+# file, then: left, top, right, bottom without its edges (thousandths) and where to crop for a phone (hundredths).
+L	-	Landscape at Sunset	Aert van der Neer	1650s	M	437191	ep/original/DP146446.jpg	18,14,989,986,40,50
+F	-	Still Life with Apples and Pitcher	Camille Pissarro	1872	M	437317	ep/original/DP-21958-001.jpg	16,20,984,980,36,50
+L	-	German Landscape with View toward a Broad Valley	Fritz Petzholdt	about 1829–30	M	440727	ep/original/DP212416.jpg	11,14,989,986,44,50
+J	s	Flowers and Birds in a Spring Landscape	Kano Motonobu	1500s	C	1970.6.1		10,14,990,986,71,50
+S	-	Harbor Scene: An English Ship with Sails Loosened Firing a Gun	Peter Monamy		M	437103	ep/original/DP169404.jpg	10,14,990,986,72,50
+J	-	Azuma Bridge from Komagatado Temple	Utagawa Hiroshige	1857	M	37282	as/original/DP121530.jpg	25,36,980,964,53,50
+F	s	Apple Blossoms	Charles-François Daubigny	1873	M	436085	ep/original/DT2145.jpg	13,15,987,985,42,50
+J	-	The Weir at Senju in Musashi Province	Katsushika Hokusai	early 1830s	C	1924.964		20,36,980,964,59,50
+S	u	On the Beach, No. 3	Maurice Prendergast	about 1915–18	C	1926.1653		10,14,990,986,61,50
+L	-	Lake Squam from Red Hill	William Trost Richards	1874	M	11897	ad/original/DT4564.jpg	11,14,989,986,55,50
+L	-	Cader Idris, with the Mawddach River	Richard Wilson	about 1774	C	1989.52		10,14,990,986,55,50
+J	-	Kajikazawa in Kai Province	Katsushika Hokusai	about 1830–32	M	56727	as/original/DP140973.jpg	23,36,977,964,51,50
+L	-	On Bos'n's Hill	Edmund C. Tarbell	1901	C	1992.398		10,14,990,986,39,50
+S	-	View of the Seine	Georges Seurat	1882–83	M	437659	ep/original/DP-19197-001.jpg	30,38,972,948,62,50
+L	-	Across the Campagna	George Inness	1872	M	11225	ad/original/APS2410.jpg	10,14,989,986,63,50
+L	-	View of the Village of Eemnes	Jordanus Hoorn	1778	C	1915.717		10,14,990,986,48,50
+S	-	Beach Scene	James Hamilton	about 1865	M	10983	ad/original/ap66.142.jpg	10,14,990,986,46,50
+L	-	View of La Crescenza	Claude Lorrain	1648–50	M	435909	ep/original/DP-27909-001.jpg	59,88,945,908,35,50
+L	-	Campo Sant'Angelo, Venice	Canaletto	1730s	M	438103	ep/original/DP-19650-001.jpg	23,27,977,973,95,50
+S	-	Natural Bridge, Bermuda	Winslow Homer	about 1901	M	11129	ad/original/DP-21452-001.jpg	18,25,980,963,33,50
+J	-	Pine Tree at Karasaki	Utagawa Hiroshige	1857	M	56411	as/original/DP121556.jpg	25,36,978,964,63,50
+L	-	Gudvangen	Thomas Fearnley	1839	M	839044	ep/original/DP-19487-001.jpg	25,31,974,972,38,50
+L	-	A Lock, a Column, and a Church beside a Lagoon	Canaletto		M	438105	ep/original/Wrightsman20.jpg	10,14,938,986,80,50
+J	-	Ommayagashi, Sumida River	Utagawa Hiroshige	about 1857	M	55712	as/original/DP122113.jpg	57,36,971,964,56,50
+L	-	The Dance	Hubert Robert	1777–79	M	437476	ep/original/DP264494.jpg	10,14,989,986,57,50
+F	-	Irises	Vincent van Gogh	1890	M	436528	ep/original/DP346474.jpg	10,14,990,986,42,50
+L	-	The Titan's Goblet	Thomas Cole	1833	M	10499	ad/original/DP-12799-001.jpg	10,14,990,986,48,50
+F	-	The Brioche	Édouard Manet	1870	M	436946	ep/original/DP-13655-001.jpg	21,22,977,978,59,50
+L	-	Campo Santa Maria Zobenigo, Venice	Canaletto	1730s	M	438101	ep/original/DT274230.jpg	10,14,989,986,84,50
+S	-	The Fishing Boat	Gustave Courbet	1865	M	436012	ep/original/DP-14936-031.jpg	92,67,915,936,77,50
+L	-	Orchard	Édouard Vuillard	1897	C	2020.120		10,14,990,986,52,50
+L	a	Autumn Meadows	George Inness	1869	M	11226	ad/original/DT10714.jpg	10,14,990,986,66,50
+L	-	View of Schroon Mountain, Essex County, New York, After a Storm	Thomas Cole	1838	C	1917.1335		10,14,990,891,79,50
+F	-	Peonies	Édouard Manet	1864–65	M	436961	ep/original/DP123836.jpg	10,14,990,974,52,50
+J	-	Red Fuji	Katsushika Hokusai	about 1830–32	M	36490	as/original/DP141062.jpg	37,36,963,964,30,50
+F	-	Basket of Flowers	Eugène Delacroix	1848–49	M	436175	ep/original/DP-14347-001.jpg	16,19,984,981,57,50
+L	-	Carmel Hills	Guy Rose	about 1918–20	C	1938.38		10,14,990,986,68,50
+L	-	Cypresses	Vincent van Gogh	1889	M	437980	ep/original/DP130999.jpg	12,14,988,986,35,50
+L	-	Sunset near Arbonne	Théodore Rousseau	about 1860–65	M	437520	ep/original/DT229696.jpg	10,14,990,986,21,50
+S	-	Sea Cove	Albert Bierstadt	about 1880–90	M	10155	ad/original/DT9508.jpg	13,17,987,985,32,50
+L	-	Castle by a River	Jan van Goyen	1647	M	436559	ep/original/DP145936.jpg	16,15,982,982,75,50
+L	-	Ponte San Rocco and Waterfalls, Tivoli	François Marius Granet	about 1810–20	M	437973	ep/original/DP-23367-001.jpg	21,19,977,982,63,50
+F	-	Sunflowers	Vincent van Gogh	1887	M	436524	ep/original/DP-41223-001.jpg	11,14,987,985,44,50
+L	-	The Windmill	Jules Dupré	late 1850s	C	1916.1042		10,14,990,986,40,50
+J	-	Evening Glow at Seta	Utagawa Hiroshige	1857	C	1985.316		26,36,977,964,49,50
+F	-	Still Life with Apples and a Pot of Primroses	Paul Cézanne	about 1890	M	435882	ep/original/DT47.jpg	11,14,989,986,75,50
+L	-	A Study of Trap Rock	John Henry Hill	1863	M	11088	ad/original/DP239559.jpg	10,14,990,986,48,50
+F	-	A Basket of Flowers	Jan Brueghel the Younger	probably 1620s	M	435814	ep/original/DT2134.jpg	10,14,990,980,53,50
+L	-	Heroic Landscape with Rainbow	Joseph Anton Koch	1824	M	439844	ep/original/DP224123.jpg	22,14,981,976,19,50
+L	-	Pompton Plains, New Jersey	Jasper Francis Cropsey	1867	M	10584	ad/original/DT214222.jpg	10,14,989,986,61,50
+J	-	Peonies	Shibata Zeshin	1882	M	57193	as/original/DP205532.jpg	10,14,990,986,48,50
+J	-	Fujikawa, Scene at the Border	Utagawa Hiroshige	about 1833–34	M	56906	as/original/DP123209.jpg	20,36,980,964,22,50
+L	-	The Farm at Les Collettes, Cagnes	Auguste Renoir	1908–14	M	437433	ep/original/DP-22988-001.jpg	39,34,961,964,46,50
+L	-	Military Camp	John Singer Sargent	1918	M	12135	ad/original/DT355154.jpg	18,14,977,986,47,50
+L	-	The Pool at Jas de Bouffan	Paul Cézanne	about 1885–86	M	435879	ep/original/DT1492.jpg	15,14,989,986,57,50
+J	-	A Black-Naped Oriole on a Stem of Rose Mallow	Utagawa Hiroshige	about 1834	M	56796	as/original/DP121540.jpg	26,36,965,964,50,50
+J	-	The Great Wave	Katsushika Hokusai	about 1830–32	M	45434	as/original/DP130155.jpg	20,89,980,964,30,50
+L	-	Wheat Field with Cypresses	Vincent van Gogh	1889	M	436535	ep/original/DP-42549-001.jpg	30,54,963,967,55,50
+J	a	Paulownias and Chrysanthemums	Sakai Hōitsu	early 1800s	C	1964.386		45,37,950,964,60,50
+L	-	In the Forest	Célestin François Nanteuil	1841	C	1977.125		10,14,990,986,44,50
+L	-	Ferry near Gorinchem	Salomon van Ruysdael	1646	M	437589	ep/original/DP146477.jpg	10,14,989,986,26,50
+L	-	Garden near Lucca	John Singer Sargent	about 1910	M	12098	ad/original/ap50.130.81i.jpg	10,14,990,986,69,50
+L	s	The Flowering Orchard	Vincent van Gogh	1888	M	436527	ep/original/DP-14936-045.jpg	46,34,958,962,52,50
+S	u	Beach Scene	Eugène Boudin	about 1865–1867	C	1917.63		10,14,990,986,38,50
+F	-	Still Life with a Vase of Flowers, Melon, Peaches, and Grapes	Charlotte Eustache Sophie de Fuligny Damas, marquise de Grollier	1780	M	888924	ep/original/DP-25141-001.jpg	30,24,972,974,43,50
+F	-	Oleanders	Vincent van Gogh	1888	M	436530	ep/original/DT1494.jpg	11,14,989,986,45,50
+L	-	Landscape near Granby, Connecticut	Hendrik Dirk Kruseman van Elten	1870s	C	1915.690		10,14,990,986,32,50
+F	-	Roses in a Vase	Auguste Renoir	about 1890	C	1941.14		10,14,990,986,31,50
+F	-	Still Life with Jar, Cup, and Apples	Paul Cézanne	about 1877	M	435884	ep/original/DP130322.jpg	15,14,985,986,37,50
+J	w	Snowy Gorge	Utagawa Hiroshige		M	56683	as/original/DP146846.jpg	35,36,956,964,50,50
+F	-	Still Life with Peaches	Auguste Renoir	1881	M	437429	ep/original/DT1140.jpg	15,16,984,984,51,50
+L	-	Piazza San Marco	Francesco Guardi	late 1760s	M	436597	ep/original/DT1384.jpg	11,14,987,986,55,50
+F	-	Still Life with Pansies	Henri Fantin-Latour	1874	M	436294	ep/original/DT1576.jpg	10,14,989,986,38,50
+S	-	The Island of San Michele, Venice	Francesco Guardi	1770s	M	438117	ep/original/Wrightsman23.jpg	10,14,990,974,50,50
+L	-	Landscape with the Flight into Egypt	Aelbert Cuyp	about 1650	M	436061	ep/original/DP143208.jpg	13,14,987,944,70,50
+J	-	The Tenryu River at Mitsuke	Utagawa Hiroshige	about 1834	M	36518	as/original/DP122195.jpg	20,40,980,964,47,50
+J	-	Full Moon over Takanawa	Utagawa Hiroshige	about 1831	C	1930.187		20,36,980,964,58,50
+J	-	Night Rain at Karasaki	Utagawa Hiroshige	about 1835	M	36531	as/original/DP122118.jpg	21,36,977,964,79,50
+L	-	At the Edge of the Forest	August Heinrich	about 1820	M	439346	ep/original/DP-34307-001.jpg	23,25,975,975,72,50
+L	-	Landscape with Cattle	Jacob van Strij	about 1800	M	437760	ep/original/DP143202.jpg	11,14,989,986,41,50
+L	-	View of Florence	Thomas Cole	1837	C	1961.39		10,14,990,986,63,50
+L	-	Weaning the Calves	Rosa Bonheur	1879	M	435703	ep/original/DT2579.jpg	10,14,990,986,55,50
+F	-	Windflowers	Ruger Donoho	1912	M	10767	ad/original/DP161216.jpg	10,14,990,986,59,50
+S	-	The "Kearsarge" at Boulogne	Édouard Manet	1864	M	438144	ep/original/DP-25464-001.jpg	39,33,963,967,29,50
+L	a	Autumn Scene in the Adirondacks	William Hart	1877	C	1915.685		10,14,990,986,51,50
+L	-	Gardener's House at Antibes	Claude Monet	1888	C	1916.1044		10,14,990,986,63,50
+L	-	The Villa Loredan, Paese	Francesco Guardi	early 1780s	M	438116	ep/original/Wrightsman24.jpg	10,14,990,961,65,50
+F	-	Roses in a Bowl	Henri Fantin-Latour	1883	M	437995	ep/original/DT10260.jpg	11,14,989,986,34,50
+L	-	Man and Pool, Florida	John Singer Sargent	1917	M	12078	ad/original/DT243231.jpg	10,14,990,986,42,50
+L	-	The Outer Harbor of Brest	Henri Joseph van Blarenberghe	1773	M	435673	ep/original/DP316906.jpg	11,14,990,986,87,50
+S	-	The Grand Canal, Venice, Looking South toward the Rialto Bridge	Canaletto	1730s	M	438100	ep/original/Wrightsman16.jpg	10,14,945,986,2,50
+L	a	Autumn in the Catskills	Jervis McEntee	1873	C	1915.692		10,14,990,986,60,50
+S	-	Hills around the Bay of Moulin Huet, Guernsey	Auguste Renoir	1883	M	437431	ep/original/DP-20338-001.jpg	25,31,975,971,57,50
+L	w	January: Cernay, near Rambouillet	Léon-Germain Pelouse		M	437269	ep/original/DP-23368-001.jpg	21,25,979,975,33,50
+J	w	Kinkakuji seen in Falling Snow	Hasegawa Sadanobu		M	55417	as/original/DP130165.jpg	28,40,970,964,64,50
+L	-	Peace and Plenty	George Inness	1865	M	11232	ad/original/DP159755.jpg	10,14,990,986,49,50
+F	-	A Bouquet of Flowers in a Crystal Vase	Nicolaes van Veerendael	1662	M	437867	ep/original/DT202022.jpg	12,14,988,986,41,50
+S	-	The Aegean Sea	Frederic Edwin Church	about 1877	M	10480	ad/original/ap02.23.jpg	10,14,990,986,67,50
+L	a	View on the Catskill, Early Autumn	Thomas Cole	1836–37	M	10501	ad/original/DT2639.jpg	10,14,990,986,88,50
+F	-	Etruscan Vase with Flowers	Odilon Redon	1900–1910	M	437381	ep/original/DT323419.jpg	25,14,990,986,49,50
+L	s	Spring on the Hillside	Charles Harold Davis	about 1920	C	1938.132		10,14,990,986,72,50
+S	-	Newport Rocks	John Frederick Kensett	1872	M	11316	ad/original/ap74.6.jpg	10,160,990,986,62,50
+L	-	Drying the Linen	Maurice Denis	1894	C	2020.109		10,14,990,986,49,50
+F	-	Still Life with Teapot and Fruit	Paul Gauguin	1896	M	437999	ep/original/DT1027.jpg	10,14,990,986,18,50
+J	-	Scattered Pine Trees by the Tone River	Utagawa Hiroshige		C	1921.338		20,36,980,964,41,50
+S	-	Harbor Scene with a Grotto and Fishermen Hauling in Nets	Joseph Vernet		M	437886	ep/original/DP312862.jpg	18,26,980,974,45,50
+L	-	Poplars, Eragny	Camille Pissarro	1895	M	437307	ep/original/DT1866.jpg	15,14,990,986,49,50
+J	-	Symbols of Longevity: Deer under Peach and Pine	Toda Tadanaka	1801	C	2015.86.2		10,14,990,986,50,50
+L	-	Warwick Castle	Canaletto	1748	M	438106	ep/original/Wrightsman21.jpg	10,14,990,986,49,50
+S	-	Venice: The Dogana and Santa Maria della Salute	Francesco Guardi		M	436600	ep/original/DT8847.jpg	10,14,990,986,74,50
+J	-	Hodogaya on the Tōkaidō	Katsushika Hokusai	about 1830–32	M	55458	as/original/DP141025.jpg	26,36,972,964,58,50
+S	u	At the Seaside	William Merritt Chase	about 1892	M	10464	ad/original/DT95.jpg	10,14,990,986,70,50
+J	-	Peonies and Iris	Yanagawa Shigemasa		M	55090	as/original/DP138391.jpg	20,36,980,964,67,50
+J	-	A Peacock Perched on a Maple Tree	Utagawa Hiroshige	about 1833	M	36741	as/original/DP121522.jpg	44,36,965,964,50,50
+J	-	Symbols of Longevity: Deer under Peach and Pine	Toda Tadanaka	1801	C	2015.86.1		10,14,990,986,50,50
+L	-	Imaginary Landscape with the Palatine Hill from Campo Vaccino	François Boucher	early 1730s	M	435737	ep/original/DP-409-001.jpg	23,14,990,986,63,50
+J	-	Beauties Harvesting Bracken	Ōgata Gekkō	about 1886–1899	C	2017.69		20,36,980,964,50,50
+F	-	Asters and Fruit on a Table	Henri Fantin-Latour	1868	M	437997	ep/original/DT9199.jpg	10,14,990,986,43,50
+S	-	Fort George Island, Florida	Thomas Moran	1878	C	1915.689		10,14,990,986,59,50
+J	-	Noboto Bay	Katsushika Hokusai	about 1830–32	M	56216	as/original/DP141051.jpg	20,36,979,964,56,50
+L	-	Tivoli	Sanford Robinson Gifford	1870	M	10947	ad/original/DT1549.jpg	13,18,989,986,92,50
+L	-	The Valley of Wyoming	Jasper Francis Cropsey	1865	M	10586	ad/original/DT4598.jpg	11,14,989,986,80,50
+J	a	Persimmon Tree	Sakai Hōitsu	1816	M	45392	as/original/DT966.jpg	20,36,980,964,20,50
+L	-	Delaware Water Gap	George Inness	1861	M	11229	ad/original/DT2892.jpg	13,14,989,986,42,50
+J	-	Nihonbashi in Edo	Katsushika Hokusai	about 1830–32	M	55237	as/original/DP141003.jpg	20,36,980,964,60,50
+L	-	Sand Bank with Willows, Magnolia	William Morris Hunt	1877	M	11182	ad/original/ap38.153.jpg	10,14,990,986,65,50
+L	-	Looking for a Monastery in the Misty Mountains	Chen Chun	1500–1544	C	1979.28		10,14,990,986,50,50
+S	-	Venice: The Rialto	Francesco Guardi		M	436601	ep/original/DT8848.jpg	10,14,990,986,97,50
+L	-	Evening: Landscape with an Aqueduct	Théodore Géricault	1818	M	436455	ep/original/DT2138.jpg	15,14,987,986,32,50
+L	-	Landscape with Rider on White Horse	Jean Achille Benouville	1846	C	2010.19		10,14,990,986,40,50
+F	-	Bouquet of Chrysanthemums	Auguste Renoir	1881	M	438012	ep/original/DT1877.jpg	14,14,988,986,50,50
+L	-	Isola Bella in Lago Maggiore	Sanford Robinson Gifford	1871	M	10945	ad/original/DT1550.jpg	13,14,987,986,21,50
+L	-	Tahitian Landscape	Paul Gauguin	1892	M	436451	ep/original/DP-14936-043.jpg	10,30,960,978,49,50
+J	-	A View of the Great Bridge at Senju in Musashi Province	Shōtei Hokuju	about 1820s	C	1916.946		20,36,980,964,88,50
+L	-	Young Herdsmen with Cows	Aelbert Cuyp	about 1655–60	M	436064	ep/original/DP146445.jpg	10,14,989,986,63,50
+J	w	Famous Places of Edo: Shiba Shinmei	Utagawa Hiroshige II	19th century	M	55987	as/original/DP144020.jpg	20,36,980,964,39,50
+J	-	The Waterfall Where Yoshitsune Washed His Horse	Katsushika Hokusai	about 1832	M	56142	as/original/DP141259.jpg	20,36,978,964,47,50
+L	-	The Harvesters	Pieter Bruegel the Elder	1565	M	435809	ep/original/DP119115.jpg	11,14,989,986,70,50
+F	-	Roses	Vincent van Gogh	1890	M	436534	ep/original/DP346475.jpg	10,14,990,986,44,50
+L	-	The Brook in the Woods	Worthington Whittredge	about 1885–86	M	16875	ad/original/DT5642.jpg	13,14,987,986,63,50
+S	-	Boats on the Seacoast at Etaples	Charles-François Daubigny	1871	M	436084	ep/original/DT1981.jpg	10,14,990,986,63,50
+L	-	In the Housatonic Valley	Homer Dodge Martin	late 1850s	C	1927.392		10,78,990,986,36,50
+J	-	Nakahara in Sagami Province	Katsushika Hokusai	about 1830–32	M	56384	as/original/DP141073.jpg	20,36,980,964,63,50
+S	u	An Arctic Summer: Boring Through the Pack in Melville Bay	William Bradford	1871	M	10207	ad/original/DT2101.jpg	11,14,989,986,36,50
+J	-	Banana Garden at Nakashima	Katsushika Hokusai	about 1832	M	49935	as/original/DP141122.jpg	20,36,979,964,26,50
+L	-	A Gorge in the Mountains	Sanford Robinson Gifford	1862	M	10946	ad/original/DT81.jpg	14,14,990,986,17,50
+J	w	Kinryūsan Temple at Asakusa	Utagawa Hiroshige	1856	M	56689	as/original/DP121552.jpg	66,36,980,964,53,50
+L	-	The Forest at Pontaubert	Georges Seurat	1881	M	437655	ep/original/DT2165.jpg	16,14,986,986,67,50
+L	-	Crane, pine, and rock	Chen Zhaofeng	late 19th century	M	784285	as/original/DP-16225-003.jpg	42,34,956,971,64,50
+L	w	Valley of the Sédelle at Pont Charraud: White Frost	Armand Guillaumin	about 1903–1911	C	1964.282		10,14,990,986,92,50
+S	-	Boating	Édouard Manet	1874	M	436947	ep/original/DP-25466-001.jpg	26,32,975,970,43,50
+L	-	Nini in the Garden	Auguste Renoir	1876	M	438010	ep/original/DT1874.jpg	14,18,988,986,47,50
+J	-	Rough Waves	Ogata Kōrin	about 1704–9	M	44918	as/original/DT1615.jpg	20,36,979,964,44,50
+L	-	Midnight	Jean-Charles Cazin	1891	C	1923.602		10,14,990,986,74,50
+L	-	Mount Vesuvius at Midnight	Albert Bierstadt	1868	C	1949.541		10,14,990,986,37,50
+L	-	Landscape with a Plowed Field and a Village	Georges Michel	probably after 1827	M	437079	ep/original/DP-15730-001.jpg	47,73,956,944,38,50
+J	-	Gathering Shellfish at Low Tide at Susaki	Utagawa Hiroshige	mid-1830s	C	1985.315		20,36,980,964,53,50
+F	-	Still Life with Flowers and Fruit	Henri Fantin-Latour	1866	M	436293	ep/original/DT1980.jpg	16,14,980,986,56,50
+S	-	Saltash with the Water Ferry, Cornwall	J. M. W. Turner	1811	M	437852	ep/original/DP169566.jpg	10,14,990,986,82,50
+L	-	Landscape, Scene from "Thanatopsis"	Asher Brown Durand	1850	M	10793	ad/original/DT1539.jpg	11,14,990,986,84,50
+L	-	View of the Town of Alkmaar	Salomon van Ruysdael		M	437590	ep/original/DP145944.jpg	13,24,989,981,17,50
+L	-	Lake George	John William Casilear	1857	M	18447	ad/original/ap15.30.64.jpg	10,14,990,986,27,50
+L	-	A View of Naples through a Window	Franz Ludwig Catel	1824	C	1994.198		143,14,908,986,50,50
+S	-	An Incident of Whaling	William Bradford	1880s	M	13452	ad/original/DT6474.jpg	13,16,989,986,32,50
+L	-	Cedars of Lebanon	Antoine-Alphonse Montfort	1837	M	926221	ep/original/DP-41689-001.jpg	39,37,974,961,52,50
+J	u	Summer Flowers	Kitagawa Sōsetsu	mid-1600s	C	1992.383		10,14,984,986,50,50
+L	-	Cows Crossing a Ford	Jules Dupré	1836	M	436241	ep/original/DP232030.jpg	10,14,990,986,39,50
+L	-	The Huis ten Bosch at The Hague and Its Formal Garden	Jan van der Heyden	about 1668–70	M	436647	ep/original/DP145408.jpg	11,14,987,986,71,50
+L	w	Winter Scene in Moonlight	Henry Farrer	1869	M	16577	ad/original/DT1541.jpg	13,14,989,986,73,50
+F	-	Bouquet in a Chinese Vase	Odilon Redon	about 1912–14	M	437378	ep/original/DP240599.jpg	16,14,984,986,53,50
+L	u	An Early Summer Morning in the Forest of Fontainebleau	Théodore Rousseau	probably 1861	M	437517	ep/original/DT240033.jpg	16,16,987,986,59,50
+S	-	New York Harbor with Brooklyn Bridge	G. Baker	after 1869	M	10087	ad/original/DP156439.jpg	10,14,989,986,57,50
+L	-	The Public Garden at Pontoise	Camille Pissarro	1874	M	437301	ep/original/DT1868.jpg	11,16,990,982,47,50
+L	-	The Monet Family in Their Garden at Argenteuil	Édouard Manet	1874	M	436965	ep/original/DP-25465-001.jpg	30,54,963,943,61,50
+L	-	Bayside, New Rochelle, New York	David Johnson	1886	M	11253	ad/original/ap15.30.65.jpg	10,14,990,986,53,50
+L	-	The Hillsides of Méry-sur-Oise, Opposite Auvers	Charles-François Daubigny	1873	C	1916.1048		10,14,990,986,22,50
+F	-	Still Life: Flowers and Fruit	Severin Roesen	1850–55	M	11938	ad/original/DT2133.jpg	11,16,985,986,28,50
+F	s	Apple Blossoms	Martin Johnson Heade	1873	C	1915.687		10,37,990,927,44,50
+L	-	The Repast of the Lion	Henri Rousseau	about 1907	M	438822	ep/original/DT50.jpg	11,14,987,986,19,50
+S	-	Sunset after a Storm on the Coast of Sicily	Andreas Achenbach	1853	M	437975	ep/original/DP-34962-001.jpg	30,34,970,966,46,50
+J	a	Autumn Moon at Emonzaka, Yoshiwara	Utagawa Hiroshige	about 1836	M	36526	as/original/DP123240.jpg	40,36,978,964,50,50
+S	-	The Bay of Naples	Auguste Renoir	1881	M	437427	ep/original/DT1878.jpg	13,14,989,986,26,50
+L	-	The Beeches	Asher Brown Durand	1845	M	10786	ad/original/DT75.jpg	10,14,988,986,71,50
+L	-	The Umbrian Valley, Italy	Frederick Gottwald	1914	C	1915.88		10,14,990,986,37,50
+L	-	Niagara Falls	Augustin Satra	about 1906–9	C	1919.32		10,14,990,986,68,50
+S	-	Beaulieu: The Bay of Fourmis	Eugène Boudin	1892	M	435750	ep/original/DP-17451-001.jpg	30,32,972,968,26,50
+L	-	Sunrise	Claude Lorrain	possibly 1646–47	M	435907	ep/original/DP-14936-013.jpg	35,30,974,977,53,50
+L	-	Red Sunset	Arkhyp Kuindzhi	1905–8	M	436833	ep/original/DT2557.jpg	15,24,987,981,38,50
+J	w	A Distant View of Snow on the Sumida River in Edo	Ikeda Eisen	early 1830s	C	1985.300		20,36,980,964,22,50
+S	-	The Calm Sea	Gustave Courbet	1869	M	436005	ep/original/DT1973.jpg	10,14,990,986,56,50
+L	-	The River Loire at Nevers	Henri Joseph Harpignies	1901	C	1944.84		10,14,990,986,47,50
+J	-	Fujimigahara in Owari Province	Katsushika Hokusai	about 1830–32	M	56214	as/original/DP141049.jpg	20,36,977,964,41,50
+F	s	Hummingbird and Apple Blossoms	Martin Johnson Heade	1875	M	11051	ad/original/DT9511.jpg	10,14,990,986,61,50
+F	-	Fruit and Flowers	Orsola Maddalena Caccia	about 1630	M	816523	ep/original/DP-19715-001.jpg	26,29,975,971,39,50
+F	-	Potted Pansies	Henri Fantin-Latour	1883	M	629928	ep/original/DP318075(a).jpg	15,16,984,986,50,50
+L	-	Under the Trees	Édouard Vuillard	1894	C	1953.212		10,14,990,986,0,50
+L	-	The Belated Party on Mansfield Mountain	Jerome B. Thompson	1858	M	12800	ad/original/DT2098.jpg	10,14,990,986,72,50
+J	s	Cherry and Maple Trees	Sakai Hōitsu	early 1820s	M	765976	as/original/DP-15500-007.jpg	20,36,977,964,68,50
+L	-	Landscape	George Inness	1888	C	1929.464		10,14,990,986,83,50
+L	-	Castle on a River	Salomon van Ruysdael	1644	C	1973.2		10,14,990,986,25,50
+L	-	View of Marly-le-Roi from Coeur-Volant	Alfred Sisley	1876	M	437682	ep/original/DP130325.jpg	10,14,990,986,0,50
+F	-	Rose Hedge	Wilhelm Trübner	1910	M	437848	ep/original/DP355176.jpg	10,18,990,986,62,50
+L	-	Sunrise	George Inness	1887	M	11235	ad/original/DP232470.jpg	10,14,990,986,58,50
+J	-	Tsukudajima in Musashi Province	Katsushika Hokusai	about 1830–32	M	55741	as/original/DP141089.jpg	20,36,979,964,40,50
+F	-	Hummingbird and Passionflowers	Martin Johnson Heade	about 1875–85	M	11052	ad/original/DP-40687-001.jpg	60,37,947,962,54,50
+S	-	A State Yacht and Other Craft in Calm Water	Jan van de Cappelle	about 1660	M	435842	ep/original/DP143157.jpg	11,14,989,986,53,50
+L	-	Flower Garden and Bungalow, Bermuda	Winslow Homer	1899	M	11121	ad/original/DP-21451-001.jpg	21,20,982,980,24,50
+L	-	Alpine Landscape: The Handegg, Switzerland	Jean-Léon Gérôme	1850s	C	1980.262		10,14,990,986,54,50
+L	-	Sky, Northern Cuba	Charles Dewolf Brownell	about 1853–66	M	816789	ad/original/DP-23090-001.jpg	18,24,980,976,28,50
+L	-	A Country Road	Salomon van Ruysdael	1648	M	437586	ep/original/DP143152.jpg	11,14,989,986,34,50
+F	-	Dish of Apples	Paul Cézanne	about 1876–77	M	437989	ep/original/DT1939.jpg	21,18,975,982,68,50
+L	-	Lake George, Free Study	John Frederick Kensett	1872	M	11314	ad/original/ap74.20.jpg	10,14,990,986,48,50
+F	u	Summer Flowers	Henri Fantin-Latour	1880	M	438031	ep/original/DT4204.jpg	10,14,989,986,39,50
+L	-	A River in a Meadow	Théodore Rousseau	about 1840	M	437518	ep/original/DP-15888-001.jpg	39,53,961,939,43,50
+S	-	Kynance	John Brett	1888	M	435775	ep/original/DP169651.jpg	11,14,989,986,45,50
+L	s	Spring Morning	James Tissot	about 1875	M	440729	ep/original/DP232138.jpg	10,14,988,986,51,50
+L	-	A View near Tivoli	Thomas Cole	1832	M	10500	ad/original/DT208249.jpg	10,18,989,974,92,50
+F	-	A Woman Seated beside a Vase of Flowers	Edgar Degas	1865	M	436121	ep/original/DP-25460-001.jpg	47,57,958,937,47,50
+L	-	Landscape with a Sunlit Stream	Charles-François Daubigny	about 1877	M	436090	ep/original/DP-23369-001.jpg	35,27,961,968,46,50
+L	-	View near Rouen	Richard Parkes Bonington	about 1825	M	438449	ep/original/DT4937.jpg	16,14,985,984,38,50
+J	-	Fuji Seen from Kanaya on the Tōkaidō	Katsushika Hokusai	about 1830–32	M	56365	as/original/DP141070.jpg	20,36,980,964,54,50
+S	-	Santa Maria della Salute, Sunset	William Stanley Haseltine	1870–85	M	11020	ad/original/DT229630.jpg	16,16,985,984,40,50
+L	-	View from Mount Holyoke after a Thunderstorm	Thomas Cole	1836	M	10497	ad/original/DP-12550-001.jpg	15,15,987,985,44,50
+S	-	Barges at Pontoise	Camille Pissarro	1876	M	437302	ep/original/DP-21954-001.jpg	42,36,960,964,45,50
+J	-	Storm below Mount Fuji	Katsushika Hokusai	about 1830–32	M	56229	as/original/DP141054.jpg	21,36,977,964,62,50
+L	-	A Mountain Stream	Julie H. Beers	1870	C	2025.199		10,14,990,986,42,50
+L	-	Sleeping Peasants near Fields	Simon de Vlieger	1650–53	C	1975.76		10,14,990,986,34,50
+L	-	Sahurs Meadows in Morning Sun	Alfred Sisley	1894	M	437683	ep/original/DP-20336-001.jpg	30,31,972,967,12,50
+F	-	Roses and Lilies	Henri Fantin-Latour	1888	M	437996	ep/original/DT9200.jpg	12,14,990,986,47,50
+L	-	Sunset on the River Oise	Charles-François Daubigny	1866	C	1964.289		10,14,990,986,49,50
+L	-	Rushing Brook	John Singer Sargent	about 1904–11	M	12169	ad/original/ap50.130.80i.jpg	10,14,990,986,45,50
+F	-	Side of a Greenhouse	George Cochran Lambdin	1870–80	M	11393	ad/original/DT9510.jpg	18,14,982,986,58,50
+L	-	Lake Nemi and Genzano from the Terrace of the Capuchin Monastery	Richard Wilson	about 1756–57	M	437941	ep/original/DP169563.jpg	11,16,989,986,85,50
+S	-	View of the Seacoast near Wargemont in Normandy	Auguste Renoir	1880	M	437426	ep/original/DP136266.jpg	10,14,990,986,37,50
+J	-	The Night-Weeping Stone at Sayo no Nakayama	Utagawa Hiroshige	about 1848–50	C	1985.323		20,36,980,964,85,50
+L	s	The Garden of the Tuileries on a Spring Morning	Camille Pissarro	1899	M	437313	ep/original/DT1042.jpg	11,18,989,986,55,50
+L	s	Spring Woods	Henry Ward Ranger	about 1895–1900	M	11853	ad/original/ap06.1293.jpg	10,14,990,986,56,50
+L	-	A Woodland Road with Travelers	Jan Brueghel the Elder	1607	M	435810	ep/original/DP-19631-001.jpg	28,58,972,942,41,50
+L	w	A Winter Sky	George Inness	1866	C	1927.388		10,14,990,986,44,50
+F	-	Still Life with a Ginger Jar and Eggplants	Paul Cézanne	1893–94	M	435881	ep/original/DP-20100-001.jpg	23,21,979,975,48,50
+L	-	The Monastery of San Pedro	Frederic Edwin Church	1879	C	1915.684		10,14,990,986,74,50
+S	-	Gray Weather, Grande Jatte	Georges Seurat	about 1886–88	M	438015	ep/original/DT1945.jpg	16,16,987,984,67,50
+L	-	The Wheat Field	George Inness	about 1875–77	C	1978.74		10,14,990,986,51,50
+L	-	The Banks of the Oise	Charles-François Daubigny	1863	M	436080	ep/original/DP-19019-001.jpg	25,40,972,945,25,50
+S	-	The Grand Canal, Venice, Looking Southeast	Canaletto	1730s	M	438102	ep/original/Wrightsman18.jpg	10,14,960,986,23,50
+L	-	Brook and Meadow	John Singer Sargent	about 1907	M	12053	ad/original/DT235921.jpg	10,14,990,986,44,50
+S	-	Stage Fort across Gloucester Harbor	Fitz Henry Lane	1862	M	11396	ad/original/DT5586.jpg	11,14,989,986,34,50
+S	-	The Cliff at Étretat	Gustave Courbet	after 1872	C	1929.465		10,14,990,986,41,50
+J	-	Sudden Shower over Shin-Ōhashi Bridge and Atake	Utagawa Hiroshige	1857	M	55433	as/original/DP130156.jpg	59,36,978,964,51,50
+S	-	Off Greenland, Whaler Seeking Open Water	William Bradford		M	13453	ad/original/ap1990.197.2.jpg	10,14,990,986,84,50
+L	-	A Meadow Bordered by Trees	Théodore Rousseau	about 1845–60	M	437515	ep/original/DP-19627-001.jpg	23,28,975,970,59,50
+J	-	Night Rain at Ōyama	Utagawa Toyokuni II	about 1830	M	51086	as/original/DP135541.jpg	20,36,980,964,46,50
+J	-	The Suijin Temple Grove, Uchikawa, and the Village of Sekiya	Utagawa Hiroshige	1857	M	36543	as/original/DP121514.jpg	22,36,975,964,83,50
+S	-	View of Niagara Falls	John Frederick Kensett	about 1851–52	C	1999.210		10,14,990,986,65,50
+L	-	White Clouds and Red Trees	Li Jian	1788	C	1972.42		10,18,990,986,50,50
+L	a	Autumn Landscape, Sugar Loaf Mountain, Orange County, New York	Jasper Francis Cropsey	about 1870–75	M	10578	ad/original/ap61.262.jpg	10,14,990,986,40,50
+J	-	The Musashiya Restaurant, Ushijima	Utagawa Hiroshige	about 1838–40	M	55053	as/original/DP123301.jpg	20,36,980,964,51,50
+F	-	Flowers in a Blue Vase	Adolphe Monticelli	1879–1883	M	437148	ep/original/DT2791.jpg	17,14,990,986,54,50
+L	a	Canal in Autumn	Henri Le Sidaner	1913	C	2011.73		10,14,990,986,44,50
+L	-	Sunset Sky	John Frederick Kensett	1872	M	11326	ad/original/ap74.30.jpg	10,14,990,986,39,50
+L	-	The Bridge at Villeneuve-la-Garenne	Alfred Sisley	1872	M	437680	ep/original/DP-14936-041.jpg	52,28,974,972,24,50
+L	-	Corn Fields	Félix Vallotton	1900	C	2020.115		10,14,990,986,49,50
+L	-	The River	Maxime Maufra	1902	C	1981.64		10,14,990,986,61,50
+L	-	A Cowherd at Valhermeil, Auvers-sur-Oise	Camille Pissarro	1874	M	437300	ep/original/DT1556.jpg	11,14,989,986,95,50
+S	u	On the Beach, Sunset	Eugène Boudin	1865	M	438551	ep/original/DT1031.jpg	10,14,990,986,28,50
+L	-	The Pond at the Entrance of the Woods	Camille Corot	about 1860–75	C	1951.330		10,14,990,986,58,50
+F	-	Still Life of Fruit and Nuts	Giuseppe Ruoppolo	about 1660–69	M	816520	ep/original/DP-19777-001.jpg	26,35,975,965,72,50
+F	-	Flowers in a Glass	Ambrosius Bosschaert	1606	C	1960.108		10,14,990,986,43,50
+J	-	Evening Bell in Kamakura	Utagawa Toyokuni II	early 1830s	C	1985.357		20,36,980,964,45,50
+L	-	Landscape with a Cave	Théodore Caruelle d'Aligny		M	435857	ep/original/DT6102.jpg	12,14,988,986,60,50
+L	-	Piazza San Marco	Canaletto	late 1720s	M	435839	ep/original/DP-14286-009.jpg	10,14,989,986,49,50
+L	a	Autumn Meadows	Albert Pinkham Ryder	1912–17	M	12856	ad/original/ap32.67.1.jpg	10,14,990,986,47,50
+J	-	The Monkey Bridge	Katsushika Taito II	early 1830s	C	1921.413		20,36,980,964,57,50
+L	a	Autumn	Adolphe Monticelli	about 1867–1869	C	1951.328		10,14,990,986,64,50
+F	-	Bouquet of Flowers in a Roemer	Ambrosius Bosschaert the Elder	about 1620	M	922227	ep/original/DP-41727-001.jpg	59,52,944,948,51,50
+L	-	The Mouth of a Cave	Hubert Robert	1784	M	437470	ep/original/DP264464.jpg	11,14,990,986,100,50
+F	-	Still Life with Roses and Fruit	Henri Fantin-Latour	1863	M	436292	ep/original/DT8649.jpg	10,18,989,984,32,50
+J	-	Sound of the Lake at Rinkai	Katsushika Hokusai	about 1832	M	49938	as/original/DP141125.jpg	20,36,980,964,87,50
+J	-	True View of Benten at Inokashira	Ōgata Gekkō	about 1886–1899	C	2017.70		20,36,980,964,50,50
+J	-	Sunshower at Nihonbashi	Utagawa Hiroshige	1833–34	M	36977	as/original/DP123275.jpg	20,57,975,964,71,50
+F	-	Chrysanthemums in the Garden at Petit-Gennevilliers	Gustave Caillebotte	1893	M	671456	ep/original/DP341200.jpg	10,14,989,986,50,50
+L	-	The Brook	Paul Cézanne	about 1895–1900	C	1958.20		10,14,990,986,48,50
+J	-	Morning Glories	Suzuki Kiitsu	early 19th century	M	48982	as/original/DT1588.jpg	23,55,975,964,55,50
+L	-	Bridge over the Cours de Vincennes	Paul Désiré Trouillebert	1888	C	1980.289		10,14,990,986,50,50
+L	-	The Pink Cloud	Henri-Edmond Cross	about 1896	C	2020.106		10,14,990,986,53,50
+L	-	Olive Trees	Vincent van Gogh	1889	M	437998	ep/original/DT1946.jpg	15,16,987,982,45,50
+L	-	Landscape with a Peasant and His Flock	Alexander Joseph Daiwaille	about 1850–59	C	1966.384		10,14,990,986,54,50
+L	-	Mill Dam in Traunstein	William Stanley Haseltine	1894	M	11017	ad/original/APS2408.jpg	11,15,989,982,71,50
+F	-	Still Life with Flowers and Prickly Pears	Auguste Renoir	about 1885	M	441104	ep/original/DP257756.jpg	10,14,990,986,50,50
+L	-	Pine Grove of the Barberini Villa	George Inness	1876	M	11233	ad/original/ap98.16.jpg	10,14,990,986,62,50
+F	-	Vase of Flowers	Odilon Redon	about 1906	M	437382	ep/original/DT2159.jpg	14,14,990,986,46,50
+L	s	Early Spring, California	Edward B. Butler	1918	C	1920.262		10,14,990,986,80,50
+L	-	The Old Road to the Sea	William Merritt Chase	about 1893	C	1938.333		10,14,990,986,30,50
+L	-	The Seine at Bougival	Alfred Sisley	1876	M	901617	ep/original/DP323410.jpg	10,14,989,986,70,50
+L	-	Sunset on the Rhine	Barend Cornelis Koekkoek	1853	M	436827	ep/original/DP143198.jpg	11,14,989,986,26,50
+L	-	Edge of the Woods	John Semon	about 1890s	C	1916.930		10,14,990,986,57,50
+S	-	Palm Tree, Nassau	Winslow Homer	1898	M	11131	ad/original/DP-21448-001.jpg	17,16,981,984,63,50
+L	-	A Foggy Sky	John Frederick Kensett	1872	M	11308	ad/original/APS530.jpg	30,40,961,938,13,50
+J	-	Dye House at Konya-cho, Kanda	Utagawa Hiroshige	1857	M	56692	as/original/DP121472.jpg	20,36,939,964,35,50
+J	-	Otomo	Utagawa Hiroshige	about 1836	M	36511	as/original/DP120436.jpg	20,36,980,964,63,50
+L	-	Pastoral Landscape: The Roman Campagna	Claude Lorrain	about 1639	M	435906	ep/original/DP-17628-001.jpg	16,24,984,981,32,50
+L	-	The Rocky Mountains, Lander's Peak	Albert Bierstadt	1863	M	10154	ad/original/DT82.jpg	10,14,990,986,59,50
+F	-	Still Life with Peaches and Grapes	Auguste Renoir	1881	M	437428	ep/original/DP-23203-001.jpg	39,38,963,962,46,50
+J	-	The Yodo River	Utagawa Hiroshige	about 1834	M	36517	as/original/DP120464.jpg	20,36,980,964,60,50
+L	-	Tottenham Church	A British painter		M	435793	ep/original/DP167130.jpg	10,14,987,986,52,50
+J	-	Mishima Pass in Kai Province	Katsushika Hokusai	about 1830–32	M	56346	as/original/DP141065.jpg	20,36,980,964,67,50
+J	-	Ri Haku	Katsushika Hokusai	about 1832	M	44900	as/original/DP-34294-001.jpg	43,36,960,964,0,50
+J	-	Yase	Utagawa Hiroshige	about 1834	M	36516	as/original/DP120463.jpg	20,36,980,964,42,50
+L	-	The Large Tree	Paul Gauguin	1891	C	1975.263		10,14,990,986,62,50
+L	-	A Farm in Brittany	Paul Gauguin	about 1894	M	436448	ep/original/DP123847.jpg	11,14,990,986,66,50
+L	a	Indian Summer	William Trost Richards	1875	M	11894	ad/original/DT276257.jpg	10,14,990,986,57,50
+J	-	Paulownia Trees at Akasaka in the Evening Rain	Utagawa Hiroshige II	1859	M	36708	as/original/DP123555.jpg	35,36,980,964,62,50
+L	-	Pirna: The Obertor from the South	Bernardo Bellotto	about 1755	M	435646	ep/original/DT4602.jpg	13,16,987,984,76,50
+L	-	Breton Landscape	Jan Verkade	1891–92	C	2020.117		10,14,990,986,53,50
+J	s	Cherry Blossoms at Arashiyama	Utagawa Hiroshige	about 1834	M	36515	as/original/DP120462.jpg	20,36,980,964,61,50
+L	-	The Farm at the Entrance of the Wood	Rosa Bonheur	1860–80	C	1978.73		10,14,990,986,12,50
+J	s	Cherry Blossoms at Yoshino	Katsushika Hokusai	about 1833	M	56138	as/original/DP141242.jpg	20,36,980,964,23,50
+L	-	Tennessee	Alexander H. Wyant	1866	M	13356	ad/original/DT279076.jpg	10,14,990,986,26,50
+L	-	Sketch for View from Mount Holyoke	Thomas Cole	1836	M	20639	ad/original/DP325433.jpg	30,40,970,945,45,50
+J	-	The Kawachirō Restaurant, Shitaya Hirokōji	Utagawa Hiroshige	about 1838–40	M	45314	as/original/DP123294.jpg	26,87,945,964,56,50
+L	-	Evening in the Woods	Worthington Whittredge	1876	M	13313	ad/original/APS2208.jpg	10,14,990,986,50,50
+L	-	The Cascade	Jean-Honoré Fragonard	about 1775	M	436319	ep/original/DP-1015-001.jpg	53,68,956,940,39,50
+L	-	Evening	Hugh Huntington Howard		C	1918.175		10,14,990,986,44,50
+S	-	The Golden State Entering New York Harbor	Fitz Henry Lane	1854	M	11395	ad/original/DT1548.jpg	11,17,989,986,66,50
+L	w	Sports on a Frozen River	Aert van der Neer	about 1660	M	437192	ep/original/DP146485.jpg	10,14,990,986,1,50
+F	-	Still Life	Paul Gauguin		M	436450	ep/original/DT1501.jpg	11,14,989,986,64,50
+L	a	Sunny Autumn Day	George Inness	1892	C	1956.578		10,14,990,986,54,50
+J	-	Twilight Moon at Ryōgoku Bridge	Utagawa Hiroshige		M	45294	as/original/DP123224.jpg	20,36,980,964,43,50
+F	-	Roses in a Vase	Henri Fantin-Latour	1878	C	1979.137		10,14,990,986,54,50
+L	-	Côte des Grouettes, near Pontoise	Camille Pissarro	probably 1878	M	437316	ep/original/DT1043.jpg	16,14,986,986,51,50
+L	-	Evening at Medfield, Massachusetts	George Inness	1875	M	11230	ad/original/DT11918.jpg	10,14,990,986,67,50
+F	-	Still Life with Apples and Pears	Paul Cézanne	about 1891–92	M	435883	ep/original/DP-14936-049.jpg	40,55,956,943,66,50
+L	-	Heart of the Andes	Frederic Edwin Church	1859	M	10481	ad/original/DT78.jpg	10,14,990,986,84,50
+F	-	Flowers in a Grotesque Vase	Orsola Maddalena Caccia	about 1635	M	816522	ep/original/DP-19714-001.jpg	49,34,953,963,71,50
+L	-	The Mountain Ford	Thomas Cole	1846	M	10496	ad/original/DT216681.jpg	11,14,989,985,90,50
+L	-	Temple of Bacchus, Baalbek	John Singer Sargent	1906	M	12168	ad/original/DT235912.jpg	10,14,990,986,64,50
+J	-	Rooster, Hen and Chicken with Spiderwort	Katsushika Hokusai	about 1832	M	54305	as/original/DP141265.jpg	20,36,980,964,54,50
+F	-	Still Life with a Glass and Oysters	Jan Davidsz de Heem	about 1640	M	436636	ep/original/DP147903.jpg	10,14,988,986,52,50
+F	-	Vase of Flowers	Odilon Redon	about 1905	C	1935.233		10,14,990,986,42,50
+S	-	Natural Bridge, Sorrento	William Stanley Haseltine	1856	C	1961.228		10,14,990,986,34,50
+J	-	Sail Boats	Utagawa Hiroshige II		C	1916.938		20,36,980,964,45,50
+L	-	Sunrise on the Matterhorn	Albert Bierstadt	after 1875	M	10158	ad/original/DT218107.jpg	10,14,990,986,36,50
+L	-	The Parthenon	Frederic Edwin Church	1871	M	10482	ad/original/DT1540.jpg	10,14,989,986,49,50
+L	-	Imaginary View of Arnhem	George Andries Roth	late 1830s	C	1938.2958		10,14,990,986,82,50
+L	-	The Garden of the Rousseau Family	James Ensor	1885	C	1950.582		10,14,990,986,32,50
+L	a	Autumn, a Wood Path	Sanford Robinson Gifford	1876	C	1922.220		10,14,990,986,57,50
+J	-	Reflection in Lake at Misaka in Kai Province	Katsushika Hokusai	about 1830–32	M	54868	as/original/DP141064.jpg	20,36,980,964,47,50
+L	-	Haystacks, Morning, Eragny	Camille Pissarro	1899	M	438738	ep/original/DP-20613-001.jpg	21,25,977,977,58,50
+F	-	The Afternoon Meal	Luis Meléndez	about 1772	M	437053	ep/original/DT1570.jpg	10,14,990,986,61,50
+S	-	Market by the Seashore	Salomon van Ruysdael	1637	M	437585	ep/original/DP143181.jpg	11,16,989,986,54,50
+L	-	Merced River, Yosemite Valley	Albert Bierstadt	1866	M	10150	ad/original/DT2961.jpg	11,14,989,986,58,50
+J	-	The Moon-Viewing Promontory	Utagawa Hiroshige	1857	C	1985.320		23,36,974,964,66,50
+L	-	Blind Orion Searching for the Rising Sun	Nicolas Poussin	1658	M	437326	ep/original/DP148490.jpg	25,14,990,986,49,50
+L	-	Path Near the Pond of Vipers, Fontainebleau Forest	Narcisse Diaz de la Peña	about 1860s	C	1916.1053		10,14,990,986,74,50

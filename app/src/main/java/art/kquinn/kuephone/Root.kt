@@ -1315,8 +1315,8 @@ object Host {
     var askCalendar: () -> Unit = {}
     /** Shows or hides the status bar and lets the screen turn, as set. */
     var applyWindow: () -> Unit = {}
-    /** Sets today's Bing picture as the wallpaper now. */
-    var wallpaperNow: () -> Unit = {}
+    /** Sets today's painting as the wallpaper now; another one when told to. */
+    var wallpaperNow: (another: Boolean) -> Unit = {}
     /** Starts KuePhone again from the beginning (asked first). */
     var reset: () -> Unit = {}
     /** Opens the phone's page for choosing another home screen app. */

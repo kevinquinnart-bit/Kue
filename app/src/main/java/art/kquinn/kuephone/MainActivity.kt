@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2026.12.31
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -394,14 +394,15 @@ class MainActivity : ComponentActivity() {
         Host.askAll = { p -> runCatching { askSome.launch(p.toTypedArray()) } }
         Host.askSteps = { runCatching { askSteps.launch(Health.permissions) }.onFailure { Steps.open(this) } }
         Host.applyWindow = ::applyWindow
-        Host.wallpaperNow = {
-            Ui.say("Setting today's picture")
+        Host.wallpaperNow = { another ->
+            Ui.say(if (another) "Getting another picture" else "Getting today's picture")
             lifecycleScope.launch {
-                val done = withContext(Dispatchers.IO) { Daily.run(applicationContext, now = true) }
+                val done = withContext(Dispatchers.IO) { Daily.run(applicationContext, now = true, another = another) }
                 Ui.say(
-                    if (done) "Today's picture is your wallpaper"
-                    else "Couldn't get today's picture. Check the internet and try again."
+                    if (done) Daily.shown(applicationContext)?.title ?: "Today's picture is your wallpaper"
+                    else "Couldn't get the picture. Check the internet and try again."
                 )
+                if (done) readWallpaperColour()
             }
         }
         Host.reset = ::resetAll

@@ -1,12 +1,12 @@
-// v2026.12.24
+// v2026.12.31
 package art.kquinn.kuephone
 
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 
 /**
- * The one web connection KuePhone uses: checking for a newer KuePhone, search suggestions, and the daily Bing wallpaper
- * when chosen.
+ * The one web connection KuePhone uses: checking for a newer KuePhone, search suggestions, and the daily painting when
+ * chosen.
  */
 object Net {
     val http: OkHttpClient =
