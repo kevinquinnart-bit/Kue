@@ -13,8 +13,12 @@
   All
 * Favourites
   Favourites
-* More: Popular
-  More: Popular
-  0 movies · press and hold for more
-* Sort: Newest added  ▾
-* Watched: shown
+* Test films
+  Test films
+  Choose together
+  2 of 6
+  Test film five
+* Yes, Yes
+  Yes
+* No, No
+  No

@@ -1,0 +1,22 @@
+  KueTV
+* TV Guide
+  TV Guide
+* Catch-up
+  Catch-up
+* Movies
+  Movies
+* Series
+  Series
+* Search
+  Search
+* All
+  All
+* Favourites
+  Favourites
+* Test films
+  Test films
+  Choose together
+  First, number 1
+  Everybody else, look away.
+* I'm ready, I'm ready
+  I'm ready

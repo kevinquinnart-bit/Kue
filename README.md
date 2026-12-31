@@ -12,7 +12,7 @@ Went through its pages. Builds for a real iPhone.
 
 Went through its pages. Builds for a real iPhone.
 
-<img src="kuetv/light.png" width="24%" alt="KueTV"> <img src="kuetv/6-card-playing.png" width="24%" alt="KueTV"> <img src="kuetv/10-settings.png" width="24%" alt="KueTV"> <img src="kuetv/28-4-catch-up.png" width="24%" alt="KueTV">
+<img src="kuetv/light.png" width="24%" alt="KueTV"> <img src="kuetv/film-3-first.png" width="24%" alt="KueTV"> <img src="kuetv/film-7-playing.png" width="24%" alt="KueTV"> <img src="kuetv/59-1-search.png" width="24%" alt="KueTV">
 
 ## [KuePhone](kuephone)
 
