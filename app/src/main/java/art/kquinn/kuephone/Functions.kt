@@ -264,6 +264,11 @@ object Functions {
 
     fun behind(key: String?): Behind? =
         when {
+            People.idOf(key) != null ->
+                People.idOf(key)?.let { id ->
+                    val name = People.name(key.orEmpty()).orEmpty()
+                    Behind("Calls and ringtone", Calls.nameOf(Calls.byOf(id)), PhoneIcons.CALL, Sheet.Person(id, name), "Calls")
+                }
             key == AI ->
                 Behind(
                     "Which AI",

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A stand-in with WhatsApp's name: it takes the call a contact's entry asks for, as the real one does, and writes down which. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.whatsapp">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
+  <application android:label="WhatsApp">
+    <activity android:name=".Main" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+    <activity android:name=".Call" android:exported="true" android:permission="android.permission.CALL_PHONE"><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="vnd.android.cursor.item/vnd.com.whatsapp.voip.call"/></intent-filter></activity>
+  </application>
+</manifest>

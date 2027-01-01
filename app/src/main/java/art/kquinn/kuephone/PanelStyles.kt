@@ -263,7 +263,8 @@ object Styles {
      */
     @Composable
     internal fun Fitted(text: String, size: Float, room: Float, colour: Color) {
-        val fit = minOf(size, room / wide(text).coerceAtLeast(0.1f)).coerceAtLeast(9f)
+        // A hair under the room: letters are set to whole dots, which can come out a little wider than measured.
+        val fit = minOf(size, room * 0.97f / wide(text).coerceAtLeast(0.1f)).coerceAtLeast(9f)
         Text(
             text,
             Modifier.widthIn(max = room.dp),
