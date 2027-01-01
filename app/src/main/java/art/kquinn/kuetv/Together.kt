@@ -281,7 +281,7 @@ object Together {
 object Nod {
     data class Spot(val key: String, val name: String, val ms: Long, val at: Long)
 
-    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences(Profiles.scoped(c, "nod"), Context.MODE_PRIVATE)
+    private fun prefs(c: Context) = Safe.prefs(c, Profiles.scoped(c, "nod"))
 
     /** A button pressed, or the picture touched, [ms] into [key]. */
     fun touched(c: Context, key: String, name: String, ms: Long, now: Long = System.currentTimeMillis()) {

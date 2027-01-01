@@ -24,7 +24,7 @@ object AddOnChannels {
     /** Goes up when a channel is left out or let back in, so Live TV reads the add-ons' channels again. */
     var changes by mutableIntStateOf(0)
 
-    private fun prefs(context: Context) = context.getSharedPreferences("addon-channels", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "addon-channels")
 
     /** Every channel left out, written "<add-on base>|<the add-on's id for the channel>". */
     fun hidden(context: Context): Set<String> = prefs(context).getStringSet("hidden", emptySet()).orEmpty()

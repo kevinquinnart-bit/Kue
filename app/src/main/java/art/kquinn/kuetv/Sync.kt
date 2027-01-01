@@ -13,7 +13,6 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.ServerSocket
 import java.net.Socket
-import java.security.SecureRandom
 import kotlin.concurrent.thread
 
 /**
@@ -22,6 +21,9 @@ import kotlin.concurrent.thread
  * Sync with other device: on by itself. Two KueTVs on the same Wi-Fi with Sync on find each other and agree a secret
  * key between them, the lower of their two, with no code. From then on, whenever KueTV is open on both, each asks the
  * other every minute what it has, and takes whatever is newer.
+ *
+ * The sign-ins are in what they tell each other, so it is sealed with that key ([Sealed]), and the key itself is only
+ * ever sent sealed with a secret the two come to first ([Meeting]): nobody listening on the Wi-Fi can read either.
  *
  * What is kept in step is split into parts (provider details, favourites, add-ons, and so on). Each part carries the
  * time it was last changed, and for each part the newer one wins. So a favourite added on the phone and an add-on added
@@ -86,23 +88,41 @@ object Sync {
     /** What this device answers with when a paired device asks. Refreshed every few seconds while the app is open. */
     @Volatile var published: String = ""
 
-    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("sync", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "sync")
 
     /** The secret key shared by paired devices; empty when this one isn't paired. */
-    fun key(context: Context): String = prefs(context).getString("key", "").orEmpty()
+    @Synchronized
+    fun key(context: Context): String {
+        val p = prefs(context)
+        // One from when it was sent as it is, for anybody to have heard: another in its place, agreed again unheard.
+        if (p.contains("key")) {
+            val on = !p.getString("key", "").isNullOrEmpty()
+            p.edit().remove("key").remove("lastKey").putString(KEY, if (on) newKey() else "").apply()
+        }
+        return p.getString(KEY, "").orEmpty()
+    }
 
     fun setKey(context: Context, key: String) {
-        val edit = prefs(context).edit().putString("key", key)
-        // Stopping keeps the key aside, so keep in step can be turned back on with a press.
         val was = key(context)
-        if (key.isEmpty() && was.isNotEmpty()) edit.putString("lastKey", was)
+        val edit = prefs(context).edit().putString(KEY, key)
+        // Stopping keeps the key aside, so keep in step can be turned back on with a press.
+        if (key.isEmpty() && was.isNotEmpty()) edit.putString(LAST, was)
         edit.apply()
         changes++
     }
 
+    private const val KEY = "secret"
+    private const val LAST = "lastSecret"
+
+    private fun newKey() = Sealed.bytes(16).joinToString("") { "%02x".format(it) }
+
+    /** The other device is there, with a KueTV from before what they tell each other was sealed. */
+    var otherIsOld by mutableStateOf(false)
+        private set
+
     /** Turns keep in step back on with the key it had before it was stopped. False when there was none. */
     fun resume(context: Context): Boolean {
-        val last = prefs(context).getString("lastKey", "").orEmpty()
+        val last = prefs(context).getString(LAST, "").orEmpty()
         if (last.isEmpty()) return false
         setKey(context, last)
         return true
@@ -159,8 +179,7 @@ object Sync {
             ?.let {
                 return it
             }
-        val bytes = ByteArray(16).also { SecureRandom().nextBytes(it) }
-        return bytes.joinToString("") { "%02x".format(it) }.also { setKey(context, it) }
+        return newKey().also { setKey(context, it) }
     }
 
     fun pack(parts: Map<String, Part>): String =
@@ -239,24 +258,18 @@ object Sync {
         val mine = PhoneSetup.localAddress() ?: return emptyList()
         val p = prefs(context)
         val known = p.getString("peers", "").orEmpty().split('\n').filter { it.isNotBlank() && it != mine }
+        var old = false
         val ask: (String) -> Map<String, Part>? = { host ->
-            val r = Neighbours.ask(host, PORT, "/sync?key=$key", 2_000)
-            when {
-                r?.first == 200 -> unpack(r.second)
+            val said = answerOf(host, key)
+            if (said is Said.Old) old = true
+            when (said) {
+                is Said.Parts -> said.parts
                 // A KueTV with Sync on but another key: the two agree one, with no code.
-                r?.first == 403 -> {
-                    val agreed =
-                        Neighbours.ask(host, PORT, "/pair?key=$key", 2_000)
-                            ?.takeIf { it.first == 200 }
-                            ?.second
-                            ?.trim()
-                            .orEmpty()
+                Said.OtherKey -> {
+                    val agreed = meet(host, key)
                     when {
                         agreed.isEmpty() -> null
-                        agreed == key ->
-                            Neighbours.ask(host, PORT, "/sync?key=$key", 2_000)
-                                ?.takeIf { it.first == 200 }
-                                ?.let { unpack(it.second) }
+                        agreed == key -> (answerOf(host, key) as? Said.Parts)?.parts
                         // Their key is the one kept: taken here, and the next round syncs with it.
                         agree(context, agreed) == agreed -> {
                             setKey(context, agreed)
@@ -278,16 +291,70 @@ object Sync {
             got = found.mapNotNull(ask)
         }
         if (got.isNotEmpty()) lastMetMs = now
+        otherIsOld = old && got.isEmpty()
         return got
+    }
+
+    /** What a device on the Wi-Fi said when asked what it has. */
+    internal sealed interface Said {
+        class Parts(val parts: Map<String, Part>) : Said
+
+        data object OtherKey : Said
+
+        data object Old : Said
+
+        data object Nothing : Said
+    }
+
+    /** Asks [host] what it has. The question has a number of its own, which its answer is sealed with. */
+    internal fun answerOf(host: String, key: String, port: Int = PORT): Said {
+        val number = Sealed.written(Sealed.bytes(12))
+        val r = Neighbours.ask(host, port, "/what?n=$number", 2_000) ?: return Said.Nothing
+        return when (r.first) {
+            200 ->
+                Sealed.open(key, r.second, about(number))?.let { unpack(it) }?.let { Said.Parts(it) } ?: Said.OtherKey
+            403 -> Said.Old
+            else -> Said.Nothing
+        }
+    }
+
+    internal fun about(number: String) = "what it has, asked $number"
+
+    /**
+     * Agrees a key with [host], whose own is another: the lower of the two. Empty when it came to nothing. Each key is
+     * sent only sealed with the secret the two have just come to.
+     */
+    internal fun meet(host: String, key: String, port: Int = PORT): String {
+        val meeting = Meeting()
+        val r = Neighbours.ask(host, port, "/meet?h=" + meeting.mine, 3_000)?.takeIf { it.first == 200 } ?: return ""
+        val (half, sealed) = r.second.trim().split('.').takeIf { it.size == 2 } ?: return ""
+        val secret = meeting.secret(half, asked = meeting.mine) ?: return ""
+        val theirs = Sealed.open(secret, sealed, "the key here") ?: return ""
+        if (theirs <= key) return theirs
+        val said =
+            Neighbours.ask(
+                host,
+                port,
+                "/agree?h=" + meeting.mine + "&k=" + Sealed.seal(secret, key, "the key there"),
+                3_000,
+            )
+        return if (said?.first == 200) key else ""
     }
 }
 
 /** Answers paired devices that ask what this one has. Runs only while KueTV is on screen. */
-class SyncServer(private val key: String, private val onAgree: (String) -> String = { "" }) {
+class SyncServer(
+    private val key: String,
+    private val port: Int = Sync.PORT,
+    private val onAgree: (String) -> String = { "" },
+) {
     @Volatile private var socket: ServerSocket? = null
 
+    /** This device's half of every secret it comes to while it answers. */
+    private val meeting by lazy { Meeting() }
+
     fun start(): Boolean {
-        val server = runCatching { ServerSocket(Sync.PORT) }.getOrNull() ?: return false
+        val server = runCatching { ServerSocket(port) }.getOrNull() ?: return false
         socket = server
         thread(isDaemon = true, name = "kuetv-in-step") {
             while (!server.isClosed) {
@@ -312,12 +379,26 @@ class SyncServer(private val key: String, private val onAgree: (String) -> Strin
         val path = first.split(' ').getOrNull(1).orEmpty()
         when {
             path == "/hello" -> send(client, 200, Sync.HELLO)
-            // Only a device holding the same key is answered.
-            path == "/sync?key=$key" && Sync.published.isNotEmpty() -> send(client, 200, Sync.published)
-            // Another KueTV with Sync on, asking to agree a key.
-            path.startsWith("/pair?key=") -> {
-                val agreed = onAgree(path.removePrefix("/pair?key="))
-                send(client, if (agreed.isEmpty()) 403 else 200, agreed.ifEmpty { "no" })
+            // Said to whoever asks, but only a device with the same key can read it.
+            path.startsWith("/what?n=") ->
+                if (Sync.published.isEmpty()) send(client, 503, "not yet")
+                else send(client, 200, Sealed.seal(key, Sync.published, Sync.about(path.removePrefix("/what?n="))))
+            // Another KueTV with Sync on, to agree a key: this one's half of a secret, and the key here sealed with it.
+            path.startsWith("/meet?h=") -> {
+                val theirs = path.removePrefix("/meet?h=")
+                val secret = meeting.secret(theirs, asked = theirs)
+                if (secret == null || onAgree(key).isEmpty()) send(client, 403, "no")
+                else send(client, 200, meeting.mine + "." + Sealed.seal(secret, key, "the key here"))
+            }
+            // Its own key, the lower of the two.
+            path.startsWith("/agree?h=") -> {
+                val theirs = path.removePrefix("/agree?h=").substringBefore('&')
+                val lower =
+                    meeting.secret(theirs, asked = theirs)?.let {
+                        Sealed.open(it, path.substringAfter("&k=", ""), "the key there")
+                    }
+                val agreed = lower?.let(onAgree).orEmpty()
+                send(client, if (agreed.isEmpty()) 403 else 200, if (agreed.isEmpty()) "no" else "yes")
             }
             else -> send(client, 403, "no")
         }

@@ -1245,3 +1245,23 @@ It's from a locked channel, so it can't be played.
 The recorder no longer has it.
 The recorder didn't answer. Try again.
 Save to Recordings
+TV remote
+Find something for the TV
+Looking for the TV…
+Another app is on the TV
+KueTV is on the TV
+Tap for its episodes
+Next to watch
+Nothing is called "{}". These are close:
+Turn on Sync with other device first.
+TV not found. Is it on?
+The TV didn't answer.
+Not synced with the TV yet. Keep KueTV open on both for a minute.
+Update KueTV on the TV first.
+Update KueTV on the phone first.
+Volume
+Mute
+Channel
+Sleep
+Season {#}
+Loading the episodes…
