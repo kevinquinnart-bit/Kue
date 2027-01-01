@@ -12,8 +12,7 @@ object AddOnStore {
     var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences("addons", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "addons")
 
     fun all(context: Context): List<AddOn> =
         prefs(context)
