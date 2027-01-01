@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2027.01.01
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -25,7 +25,7 @@ object Updates {
 
     fun isNewer(it: Latest, than: Int): Boolean = it.code > than
 
-    fun checkAndFetch(context: Context) {}
+    fun checkAndFetch(context: Context, byHand: Boolean = false) {}
 
     fun installIfReady(context: Context) {}
 

@@ -1,4 +1,4 @@
-// v2026.12.30
+// v2027.01.01
 package android.graphics
 
 import android.os.Parcelable
@@ -41,12 +41,15 @@ import platform.CoreGraphics.CGColorSpaceCreateDeviceRGB
 import platform.CoreGraphics.CGColorSpaceRelease
 import platform.CoreGraphics.CGContextDrawImage
 import platform.CoreGraphics.CGContextRelease
+import platform.CoreGraphics.CGContextSetInterpolationQuality
 import platform.CoreGraphics.CGImageAlphaInfo
+import platform.CoreGraphics.CGImageCreateWithImageInRect
 import platform.CoreGraphics.CGImageGetHeight
 import platform.CoreGraphics.CGImageGetWidth
 import platform.CoreGraphics.CGImageRef
 import platform.CoreGraphics.CGImageRelease
 import platform.CoreGraphics.CGRectMake
+import platform.CoreGraphics.kCGInterpolationHigh
 import platform.Foundation.CFBridgingRelease
 import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSNumber
@@ -508,10 +511,22 @@ object BitmapFactory {
         }
     }
 
-    /** One of the iPhone's own pictures as this kind. */
-    fun drawn(image: CGImageRef): Bitmap {
-        val w = CGImageGetWidth(image).toInt()
-        val h = CGImageGetHeight(image).toInt()
+    /** A picture ready to be looked at, or cut up, without all of it being opened first. */
+    internal fun whole(bytes: ByteArray): CGImageRef? {
+        val held = CFBridgingRetain(bytes.toNSData())
+        @Suppress("UNCHECKED_CAST")
+        val source = CGImageSourceCreateWithData(held as platform.CoreFoundation.CFDataRef?, null)
+        return source
+            ?.let { s -> CGImageSourceCreateImageAtIndex(s, 0u, null).also { CFRelease(s) } }
+            .also { CFRelease(held) }
+    }
+
+    /** One of the iPhone's own pictures as this kind, made [w] by [h]: its own size unless told otherwise. */
+    fun drawn(
+        image: CGImageRef,
+        w: Int = CGImageGetWidth(image).toInt(),
+        h: Int = CGImageGetHeight(image).toInt(),
+    ): Bitmap {
         val room = ByteArray(w * h * 4)
         val colours = CGColorSpaceCreateDeviceRGB()
         room.usePinned {
@@ -525,6 +540,7 @@ object BitmapFactory {
                     colours,
                     CGImageAlphaInfo.kCGImageAlphaPremultipliedLast.value,
                 )
+            CGContextSetInterpolationQuality(c, kCGInterpolationHigh)
             CGContextDrawImage(c, CGRectMake(0.0, 0.0, w.toDouble(), h.toDouble()), image)
             CGContextRelease(c)
         }
@@ -534,6 +550,43 @@ object BitmapFactory {
         out.allocPixels(info)
         out.installPixels(info, room, w * 4)
         return Bitmap(out)
+    }
+}
+
+/** One part of a large picture at a time, so that the whole of it never has to be held. */
+class BitmapRegionDecoder private constructor(private var from: CGImageRef?) {
+    val width: Int
+        get() = CGImageGetWidth(from).toInt()
+
+    val height: Int
+        get() = CGImageGetHeight(from).toInt()
+
+    val isRecycled: Boolean
+        get() = from == null
+
+    /** What of [part] is inside the picture, smaller by how's inSampleSize; null when none of it is. */
+    fun decodeRegion(part: Rect, how: BitmapFactory.Options?): Bitmap? {
+        val at =
+            CGRectMake(part.left.toDouble(), part.top.toDouble(), part.width().toDouble(), part.height().toDouble())
+        val piece = CGImageCreateWithImageInRect(from, at) ?: return null
+        val less = (how?.inSampleSize ?: 1).coerceAtLeast(1)
+        val w = (CGImageGetWidth(piece).toInt() / less).coerceAtLeast(1)
+        val h = (CGImageGetHeight(piece).toInt() / less).coerceAtLeast(1)
+        return BitmapFactory.drawn(piece, w, h).also { CGImageRelease(piece) }
+    }
+
+    fun recycle() {
+        from?.let { CGImageRelease(it) }
+        from = null
+    }
+
+    companion object {
+        fun newInstance(path: String): BitmapRegionDecoder = newInstance(path, false)
+
+        fun newInstance(path: String, shared: Boolean): BitmapRegionDecoder =
+            BitmapRegionDecoder(
+                BitmapFactory.whole(File(path).readBytes()) ?: throw java.io.IOException("Image format not supported")
+            )
     }
 }
 

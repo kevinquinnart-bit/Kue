@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2027.01.01
 package kue.base
 
 import android.app.PendingIntent
@@ -76,7 +76,13 @@ object Doors {
             "content" -> look(at)
             "geo" -> maps(at)
             "google.navigation" -> guide(at)
-            "market" -> throw ActivityNotFoundException("no such shop here")
+            // Google's shop isn't here. What is looked for in it by name is looked for in the App Store.
+            "market" -> {
+                val name = at.getQueryParameter("q").orEmpty()
+                if (at.host != "search" || name.isEmpty()) throw ActivityNotFoundException("no such shop here")
+                go(SHOP + Uri.encode(name))
+            }
+            "itms-apps",
             "tel",
             "mailto",
             "http",
@@ -94,6 +100,9 @@ object Doors {
             }
         }
     }
+
+    private const val SHOP =
+        "itms-apps://search.itunes.apple.com/WebObjects/MZSearch.woa/wa/search?media=software&term="
 
     private fun go(address: String) {
         if (!Phone.open(address)) throw ActivityNotFoundException("No Activity found to handle $address")

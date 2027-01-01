@@ -1,4 +1,4 @@
-# v2026.12.31
+# v2027.01.01
 import re
 
 name = 'KueSounds'
@@ -65,6 +65,10 @@ edits = {
          '                            }\n'
          '                            m4bChapters(read, f.length())\n'
          '                        }\n'),
+    ],
+    'FrontUi.kt': [
+        # Nor does it know what was begun in Audible.
+        (cut('        Audible.started().firstOrNull()?.let { b ->\n', '        val last = remember('), ''),
     ],
     'InfoUi.kt': [
         # Audible's own player isn't worked from here.

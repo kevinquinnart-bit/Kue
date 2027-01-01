@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2027.01.01
 import XCTest
 
 /// Opens the app on a simulated iPhone, goes through the steps in steps.json and keeps a picture of each page.
@@ -14,6 +14,8 @@ final class Checks: XCTestCase {
         var swipe: String?
         var shot: String?
         var wait: Double?
+        /// Words to wait for, four minutes at most: a Mac pretending to be an iPhone can be slow to have them.
+        var until: String?
         var see: String?
         var gone: String?
         var again: Bool?
@@ -36,8 +38,19 @@ final class Checks: XCTestCase {
         .deletingLastPathComponent()
     private let phone = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
+    /// What the phone's questions are answered with.
+    private static let yes = ["Allow", "Allow While Using App", "OK", "Allow Full Access", "Allow Access to All Photos", "Continue"]
+
     override func setUp() {
         continueAfterFailure = true
+        // A question that comes up late, as something under it is tapped: left to itself the check says no to it.
+        addUIInterruptionMonitor(withDescription: "a question") { asked in
+            for word in Checks.yes where asked.buttons[word].exists {
+                asked.buttons[word].tap()
+                return true
+            }
+            return false
+        }
     }
 
     func testPages() throws {
@@ -54,8 +67,7 @@ final class Checks: XCTestCase {
     /// Says yes to anything the phone asks.
     private func allow() {
         for _ in 0..<4 {
-            let words = ["Allow", "Allow While Using App", "OK", "Allow Full Access", "Allow Access to All Photos", "Continue"]
-            let yes = phone.buttons.matching(NSPredicate(format: "label IN %@", words)).allElementsBoundByIndex.last
+            let yes = phone.buttons.matching(NSPredicate(format: "label IN %@", Checks.yes)).allElementsBoundByIndex.last
             guard let yes else { break }
             yes.tap()
             sleep(2)
@@ -258,6 +270,12 @@ final class Checks: XCTestCase {
         return app.coordinate(withNormalizedOffset: CGVector(dx: n[0], dy: n[1]))
     }
 
+    /// Whether these words are on the page, typed or said.
+    private func shows(_ text: String) -> Bool {
+        let said = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return page().contains { $0.label.contains(said) || ($0.value as? String ?? "").contains(said) }
+    }
+
     private func goBack() {
         let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.0, dy: 0.5))
         from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
@@ -295,22 +313,45 @@ final class Checks: XCTestCase {
             usleep(900_000)
         }
         if let text = s.type.map(timed) {
-            if let name = s.into {
-                for _ in 0..<3 {
-                    if let e = find(name) { e.tap() } else { missing(name) }
+            var keys = false
+            for turn in 0..<3 {
+                if let name = s.into {
+                    if let e = find(name) { e.tap() } else if turn == 0 { missing(name) }
                     // From one box to another the keyboard stays up, and the page needs a moment to follow the finger.
                     usleep(900_000)
-                    if app.keyboards.firstMatch.waitForExistence(timeout: 12) { break }
                 }
+                // A slow phone can show its keyboard and take it away again.
+                keys = app.keyboards.firstMatch.waitForExistence(timeout: 12)
+                if keys {
+                    lesson()
+                    keys = app.keyboards.count > 0
+                }
+                if keys || s.into == nil { break }
             }
-            lesson()
-            if app.keyboards.count == 0 {
+            if keys {
+                app.typeText(text)
+            } else {
                 // A simulated iPhone sometimes keeps its keyboard away though the box is ready for it: a picture says so.
                 keep("no-keyboard-\(i)")
                 let ready = app.descendants(matching: .any).matching(NSPredicate(format: "hasKeyboardFocus == true"))
-                if ready.count > 0 { app.typeText(text) } else { missing("a keyboard for " + text) }
-            } else {
-                app.typeText(text)
+                if ready.count > 0 { app.typeText(text) }
+                if !shows(text) {
+                    // On the first page the app is opened again, and asks for its keyboard afresh.
+                    var box: XCUIElement?
+                    if i < 4, let name = s.into {
+                        app.terminate()
+                        app.launch()
+                        sleep(8)
+                        allow()
+                        box = find(name, 30)
+                        box?.tap()
+                    }
+                    if box != nil && app.keyboards.firstMatch.waitForExistence(timeout: 30) {
+                        app.typeText(text)
+                    } else {
+                        missing("a keyboard for " + text)
+                    }
+                }
             }
             usleep(500_000)
         }
@@ -359,6 +400,18 @@ final class Checks: XCTestCase {
         if let look = s.look {
             XCUIDevice.shared.appearance = look == "light" ? .light : .dark
             sleep(2)
+        }
+        if let words = s.until {
+            let end = Date().addingTimeInterval(240)
+            var there = false
+            while !there && Date() < end {
+                there = shows(words)
+                if !there {
+                    allow()
+                    usleep(500_000)
+                }
+            }
+            if !there { missing(words) }
         }
         if let n = s.wait { usleep(UInt32(n * 1_000_000)) }
         allow()

@@ -1,7 +1,9 @@
-// v2026.12.25
+// v2027.01.01
 package android.app
 
 import android.content.Context
+import android.graphics.Bitmap
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import kue.base.readBytes
 
@@ -11,6 +13,13 @@ class WallpaperManager private constructor() {
     /** An iPhone's wallpaper is the person's own to change, so the picture goes to the app's own page. */
     fun setStream(from: InputStream) {
         takes?.invoke(from.readBytes())
+    }
+
+    fun setBitmap(picture: Bitmap): Int {
+        val out = ByteArrayOutputStream()
+        picture.compress(Bitmap.CompressFormat.JPEG, 92, out)
+        takes?.invoke(out.toByteArray())
+        return FLAG_SYSTEM
     }
 
     companion object {

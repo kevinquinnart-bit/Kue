@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# v2026.12.31
+# v2027.01.01
 """port.py APP SOURCE
 
 Makes a Kue app's own code ready to build for the iPhone. APP is the app's short name (kuecar) and SOURCE a copy of its
@@ -45,6 +45,8 @@ WORDS = [
     ("Lock with fingerprint, face or PIN", "Lock with Face ID, Touch ID or passcode"),
     ("Your phone's own PIN always works too.", "Your passcode always works too."),
     ("Set up a fingerprint, face or screen lock on the phone first", "Set a passcode on the iPhone first"),
+    # The App Store brings new versions, so a search of the settings finds nothing about fetching them.
+    (re.compile(r'\n *KueSettings\.Place\("help", "Help and about", "Version and updates", "(?:Check for updates|Auto update)"\),'), ''),
 ]
 
 
@@ -200,7 +202,7 @@ def settings(app):
     """What apps/APP/app.py says about the app."""
     said = dict(name=app, page=0xFF0E1626, light=False, skip=[], edits={}, saved=[], unkept=[], notices='', parts=[], plist={}, colour='#0E1626',
                 activity='MainActivity', application=None, everywhere=[], keep=[], background=[], schemes=[], queries=[],
-                frameworks=[], libraries=[], entitlements={}, files=[], swift=[], packages=[], fetched={}, given=[],
+                frameworks=[], libraries=[], entitlements={}, files=[], swift=[], packages=[], fetched={}, given=[], unpacked=[],
                 cut=cut, drop=drop, without=without, instead=instead, gone=gone, re=re)
     path = os.path.join(HERE, 'apps', app, 'app.py')
     if os.path.exists(path):
@@ -575,7 +577,8 @@ def main():
         setup.append(f'Res.strings[{number}] = ' + json.dumps(text, ensure_ascii=False).replace('$', '\\$'))
         number += 1
     if os.path.isdir(os.path.join(main_, 'assets')):
-        shutil.copytree(os.path.join(main_, 'assets'), os.path.join(kept, 'assets'))
+        # All but what an iPhone has no use for.
+        shutil.copytree(os.path.join(main_, 'assets'), os.path.join(kept, 'assets'), ignore=lambda _, names: set(names) & set(said['unpacked']))
     r = ['package ' + pkg, '', 'object R {']
     for kind, names in ids.items():
         r += ['    object ' + kind + ' {'] + [f'        const val {n} = {i}' for n, i in names.items()] + ['    }']

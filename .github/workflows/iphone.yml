@@ -1,4 +1,4 @@
-# v2026.12.31
+# v2027.01.01
 # Builds the apps for the iPhone on one of GitHub's Macs, free because this project is public, runs each on a simulated
 # iPhone, goes through its pages and keeps a picture of each on the ios-report branch. No Apple account is needed: the
 # app for a real iPhone is built too, unsigned.
@@ -173,7 +173,7 @@ jobs:
 
       - name: Through the pages
         if: needs.which.outputs.pages == 'true'
-        timeout-minutes: 45
+        timeout-minutes: 75
         run: |
           # What the app is doing every few seconds, to see afterwards where one that stopped answering was stuck.
           # A pretend house of Wi-Fi lights for KueHome to find and to talk to.
@@ -187,21 +187,27 @@ jobs:
              [ -n "$p" ] && sample "$p" 1 -file "stuck-$(date +%H%M%S).txt" > /dev/null 2>&1
            done) &
           WATCH=$!
-          # Again when the simulated phone was too slow for the check to begin, or stopped answering it.
+          # What the app itself says from the first page to the last.
+          xcrun simctl spawn "$UDID" log stream --style compact \
+            --predicate "process == '$NAME' AND (eventMessage CONTAINS 'Kue' OR eventMessage CONTAINS 'Calendars: ')" > said.log 2>/dev/null &
+          SAID=$!
+          # Again when the simulated phone was too slow for the check to begin, or stopped answering it: while there is time.
           for turn in 1 2 3; do
+            [ $turn -gt 1 ] && [ $SECONDS -gt 1500 ] && break
             rm -rf checks.xcresult
             xcodebuild -project "made/$APP/$NAME.xcodeproj" -scheme "$NAME" -destination "id=$UDID" \
               -derivedDataPath build -resultBundlePath checks.xcresult CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- test-without-building > checks.log 2>&1 || true
             grep -oE "Timed out while[^:]*|.{60}busy for [0-9.]+s.*" checks.log | sort | uniq -c | sort -rn | head -5 || true
             grep -q "Test Case" checks.log && ! grep -qE "Timed out while|busy for [0-9.]+s" checks.log && break
           done
-          kill $WATCH || true
+          kill $WATCH $SAID || true
           grep -E "error:|Test Case|TEST EXECUTE" checks.log | tail -40 | tee "report/$APP/checks.txt" || true
           # What the phone itself wrote while the pages were gone through, and the whole of a check that never got going.
           xcrun simctl spawn "$UDID" log show --last 20m --style compact --predicate "process == '$NAME' OR (process == 'tccd' AND eventMessage CONTAINS 'art.kquinn')" \
             2>/dev/null | grep -vE "canOpenURL|CFNetwork|boringssl" > phone.log || true
           echo "--- the phone's log"; grep -iE "error|denied|deny|fault|entitle|kTCC|usage" phone.log | cut -c1-260 | awk '!s[substr($0,40)]++' | tail -50 || true
-          grep -E "KueBack|KueStopped|KueReport|Kue[A-Z][a-z]+: |Calendars: " phone.log | grep -v "xctest" | cut -c1-240 | tail -60 || true
+          grep -hE "KueBack|KueStopped|KueReport|Kue[A-Z][a-z]+: |Calendars: " said.log phone.log | grep -v "xctest" | cut -c1-400 | awk '!s[$0]++' | tail -80 \
+            | tee "report/$APP/said.txt" || true
           echo "--- the app's own code, by how often it was found at work"
           grep -ohE "kfun:(art|kue|android|androidx.activity|java)[^(]*" stuck-*.txt | sort | uniq -c | sort -rn | head -25 || true
           grep -q "Test Case.*passed" "report/$APP/checks.txt" || {
@@ -257,6 +263,7 @@ jobs:
             build.log
             checks.log
             phone.log
+            said.log
             run.log
           if-no-files-found: ignore
 

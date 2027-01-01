@@ -1,4 +1,4 @@
-# v2026.12.31
+# v2027.01.01
 name = 'KuePhone'
 page = 0xFF0B1020
 parts = ['health', 'calendar', 'place', 'speech', 'microphone', 'senses', 'photos', 'lock', 'people', 'phone']
@@ -158,15 +158,16 @@ edits = {
         ('PrivacyCentre(dotsAllowed: Boolean, accessOn: Boolean)', 'PrivacyCentre()'),
         gone('if (!Nav.isHome) Button("Make KuePhone your home screen"', 'KueSettings.Go("Phone settings"', 'KueSettings.Go("SIM card"',
              'KueSettings.Toggle("Turn with the phone"',
-             'KueSettings.Toggle("Look up apps it can\'t place"', 'KueSettings.Go("Screensaver"', 'KueSettings.Go("Choose a wallpaper"',
+             'KueSettings.Toggle("Look up apps it can\'t place"', 'KueSettings.Go("Screensaver"',
              'DotsSetting(dotsAllowed)', 'row("Notification access"', 'row("Notifications", "When a new KuePhone is on"', 'row("Usage access"',
              'row("Accessibility"', 'row("Display over other apps"', 'row("Install updates"',
              'KueSettings.Toggle("Hide notification words", "Says there is one, not what it says", Phone.hideWords, look)',
              'Button("Switch to another home screen")'),
         (re.compile(r'                        if \(!accessOn\) \{\n.*?\} else KueSettings\.Fact\("Accessibility", "On", look\)\n', re.S), ''),
-        ('                        KueSettings.Go("Set today\'s picture now", "", look) { Host.wallpaperNow() }\n',
-         '                        KueSettings.Go("Set today\'s picture now", "", look) { Host.wallpaperNow() }\n'
+        (re.compile(r'                        KueSettings\.Go\("Choose a wallpaper", "", look\) \{\n.*?\n                        \}\n', re.S),
          '                        KueSettings.Go("Choose a picture", "", look) { Wall.choose(context) }\n'),
+        # An iPhone's own wallpaper is the person's alone to change.
+        ('"A famous painting or print each day, fetched on Wi-Fi."', '"A famous painting or print behind KuePhone\'s page each day, fetched on Wi-Fi."'),
         # Its notices on Android are calls, texts for later and a new one of it: an iPhone has none of them.
         (re.compile(r'                val allowed =\n.*?\n(?=                KueSettings\.Group\(\n                    KueSettings\.Icons\.NOTICES)', re.S), ''),
         (re.compile(r'                    "Update notice: " \+\n                        \(if \(allowed\) "on" else "off"\) \+\n.*?\n(?=                    open == "notices")', re.S),
@@ -176,8 +177,8 @@ edits = {
         (re.compile(r'            KueSettings\.Place\("(?:app|look|notices)", "[^"]*", (?:null|"[^"]*"), "(?:Make KuePhone your home screen|Screensaver|SIM card|Widgets|Lock the screen|Icon pack|Dot style|Notification dots|Update notice)"\),\n'), ''),
         ('KuePhone needs no sign-in. Your home screen stays on this phone.', 'KuePhone needs no sign-in. Your page stays on this phone.'),
         ('Hold an empty place on the home screen for widgets, wallpaper, pages and settings.', 'Hold an empty place for pages, rows and sizes, and settings.'),
-        (', wallpapers, app look-ups and updates. What you say to Voice goes to the phone\'s own speech service, which is Google\'s on most phones.',
-         ' and wallpapers. What you say to Voice goes to the iPhone\'s own speech service, which is Apple\'s.'),
+        (', the daily picture (from two museums), app look-ups and updates. What you say to Voice goes to the phone\'s own speech service, which is Google\'s on most phones.',
+         ' and the daily picture (from two museums). What you say to Voice goes to the iPhone\'s own speech service, which is Apple\'s.'),
         ('To need your fingerprint, hold the app and tap Lock.', 'To need your face, finger or passcode, hold the app and tap Lock.'),
     ],
     'Functions.kt': [

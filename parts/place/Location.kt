@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2027.01.01
 package android.location
 
 import android.content.Context
@@ -15,12 +15,14 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlinx.cinterop.useContents
 import kue.base.Phone
+import kue.base.Watched
 import kue.base.nowMillis
 import kue.parts.PlaceDoor
 import platform.CoreLocation.CLGeocoder
 import platform.CoreLocation.CLLocation
 import platform.CoreLocation.CLLocationManager
 import platform.CoreLocation.CLPlacemark
+import platform.Foundation.NSError
 import platform.Foundation.NSLocale
 import platform.Foundation.NSThread
 import platform.Foundation.timeIntervalSince1970
@@ -175,18 +177,24 @@ internal constructor(
 }
 
 class Geocoder(context: Context, private val words: Locale = Locale.getDefault()) {
-    private fun ask(how: (CLGeocoder, (List<*>?) -> Unit) -> Unit): List<Address> {
+    /** [how] asks somebody, who is told of what was found or what went wrong, and is held on to until then. */
+    private fun ask(what: String, how: (told: (List<*>?, NSError?) -> Unit) -> Any): List<Address> {
         // The answer comes on the page's own line of work, so it can't be waited for there.
         if (NSThread.isMainThread) return emptyList()
         val gate = dispatch_semaphore_create(0)
         var got: List<*> = emptyList<Any>()
+        var wrong = "no answer in time"
+        var asked: Any? = null
         Phone.onMain {
-            how(CLGeocoder()) {
-                got = it.orEmpty()
+            asked = how { all, error ->
+                got = all.orEmpty()
+                wrong = error?.run { "$domain $code: $localizedDescription" } ?: "nothing there"
                 dispatch_semaphore_signal(gate)
             }
         }
         dispatch_semaphore_wait(gate, dispatch_time(DISPATCH_TIME_NOW, 10L * NSEC_PER_SEC.toLong()))
+        if (got.isEmpty()) Watched.say("KuePlaces", "$what: $wrong")
+        asked = null
         return got.filterIsInstance<CLPlacemark>().map { p ->
             val at = p.location?.coordinate?.useContents { latitude to longitude }
             Address(
@@ -206,23 +214,36 @@ class Geocoder(context: Context, private val words: Locale = Locale.getDefault()
         }
     }
 
-    fun getFromLocation(lat: Double, lon: Double, most: Int): List<Address>? = ask { by, done ->
-        by.reverseGeocodeLocation(CLLocation(lat, lon), NSLocale(words.toLanguageTag())) { all, _ -> done(all) }
-    }
+    fun getFromLocation(lat: Double, lon: Double, most: Int): List<Address>? =
+        ask("what is at $lat, $lon") { told ->
+            CLGeocoder().apply {
+                reverseGeocodeLocation(CLLocation(lat, lon), NSLocale(words.toLanguageTag())) { all, e -> told(all, e) }
+            }
+        }
 
     /** The likeliest first; the map's own search knows the others of the same name. */
     fun getFromLocationName(name: String, most: Int): List<Address>? {
-        val sure = ask { by, done -> by.geocodeAddressString(name) { all, _ -> done(all) } }
-        if (most < 2) return sure
-        val more = ask { _, done ->
-            val what = MKLocalSearchRequest()
-            what.naturalLanguageQuery = name
-            what.resultTypes = MKLocalSearchResultTypeAddress
-            MKLocalSearch(what).startWithCompletionHandler { got, _ ->
-                done(got?.mapItems?.mapNotNull { (it as? MKMapItem)?.placemark })
+        fun sure() =
+            ask("$name by its name") { told ->
+                CLGeocoder().apply { geocodeAddressString(name) { all, e -> told(all, e) } }
             }
-        }
-        return (sure + more).distinctBy { listOf(it.locality ?: it.featureName, it.subAdminArea, it.adminArea, it.countryName) }.take(most)
+        val first = sure()
+        if (most < 2) return first
+        val more =
+            ask("$name on the map") { told ->
+                val what = MKLocalSearchRequest()
+                what.naturalLanguageQuery = name
+                what.resultTypes = MKLocalSearchResultTypeAddress
+                MKLocalSearch(what).apply {
+                    startWithCompletionHandler { got, e ->
+                        told(got?.mapItems?.mapNotNull { (it as? MKMapItem)?.placemark }, e)
+                    }
+                }
+            }
+        // The iPhone's maps can be slow to wake: asked once more when neither knew of it.
+        val all = (first + more).ifEmpty { sure() }
+        Watched.say("KuePlaces", "$name: " + all.joinToString(" | ") { listOfNotNull(it.locality ?: it.featureName, it.adminArea, it.countryName).joinToString() })
+        return all.distinctBy { listOf(it.locality ?: it.featureName, it.subAdminArea, it.adminArea, it.countryName) }.take(most)
     }
 
     companion object {
