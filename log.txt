@@ -1,0 +1,118 @@
+    2  restarting adbd as root
+    7  uid=0(root) gid=0(ro 14 Physical size: 1080x2280 Physical density: 440
+   10  ---- people, a stand-in for WhatsApp, and the version out now
+   13   should be loaded. Notifying the device.
+   88  14 people
+   90  rming Streamed Install
+Success
+   92  nn.kuephone/.MainActivity
+TotalTime: 0
+WaitTime: 74
+Complete
+  176  ['7:47 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  176  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  176  ---- updated to the new one
+  179  rming Streamed Install
+Success
+  179  ['versionName=0.1.9001']
+  188  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  188  PASS the photos fill their places | {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  191  PASS everyone is there, by their whole name | ['7:47 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  191  ---- texts
+  191  com.google.android.apps.messaging
+  191  OK
+  201  PASS the phone tells of it | 
+  209  PASS a tap on Messages says who and what | ['New message', 'M', 'Maeve', 'Messages', '7:47pm', 'Are you coming over later', 'Reply', 'Speak', 'Clear', 'Open Messages']
+  224  FAIL answered from there | ['7:48 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  231  Row: 0 address=07700900106, type=2, body=About six
+Row: 1 address=07700900106, type=1, body=Are you coming over later
+  231  PASS the text went out | Row: 0 address=07700900106, type=2, body=About six
+Row: 1 address=07700900106, type=1, body=Are you coming over later
+  233  PASS nothing new is left, and the card has closed | ['7:48 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  233  OK
+  240  OK
+  257  PASS two, from two people | ['2 new messages', 'T', 'Tom', 'Messages', '7:48pm', 'Ring me when you can', 'Reply', 'Speak', 'Clear', 'S', 'Sinead', 'Messages', '7:48pm', 'Happy new year', 'Reply', 'Speak', 'Clear', 'Clear all', 'Open Messages']
+  265  PASS Clear all: the card closes | ['7:49 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  265  PASS and they are gone from the phone too | 
+  273  PASS with nothing waiting it opens Messages | ['Messages', 'T', 'Tom', '7:48pm', 'Ring me when you can', 'S', 'Sinead', '7:48pm', 'Happy new year', 'M', 'Maeve', '7:48pm', 'About six', "Open the phone's messages app", 'Speak a message', 'Write a message']
+  275  OK
+  296  PASS new at the top of the page too, with its own Reply, Speak and Clear | ['Messages', 'NEW', 'M', 'Maeve', 'Messages', '7:49pm', 'Bring the cake', 'Reply', 'Speak', 'Clear', 'EARLIER', 'T', 'Tom', '7:48pm', 'Ring me when you can', 'S', 'Sinead', '7:48pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message']
+  304  PASS a tap shows it in full, with its day | ['Maeve', 'M', 'Bring the cake', '7:49pm', 'About six', '7:48pm', 'Are you coming over later', '7:47pm', 'Today', 'Speak it', 'Send']
+  305  PASS read there, it is no longer new on the phone | 
+  310  PASS nor on the page | ['Messages', 'M', 'Maeve', '7:49pm', 'Bring the cake', 'T', 'Tom', '7:48pm', 'Ring me when you can', 'S', 'Sinead', '7:48pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message']
+  318  PASS who to write to | ['Write to', 'A', 'Ann', '07700900100', 'C', 'Christopher', '07700900101', 'D', 'Dan', '07700900102', 'E', 'Eva', '07700900103', 'J', 'Joe', '07700900104', 'L', 'Liz', '07700900105', 'M', 'Maeve', '07700900106', 'Max']
+  336     nothing called Ruth ['Write to', 'A', 'Ann', '07700900100', 'C', 'Christopher', '07700900101', 'D', 'Dan', '07700900102', 'E', 'Eva', '07700900103', 'J', 'Joe', '07700900104', 'L', 'Liz', '07700900105', 'M', 'Maeve', '07700900106', 'Max']
+  341  FAIL nobody has written yet: to speak, or to write | ['Write to', 'A', 'Ann', '07700900100', 'C', 'Christopher', '07700900101', 'D', 'Dan', '07700900102', 'E', 'Eva', '07700900103', 'J', 'Joe', '07700900104', 'L', 'Liz', '07700900105', 'M', 'Maeve', '07700900106', 'Max']
+  342  ---- a message said aloud, to a stand-in that hears what it is told to
+  342   should be loaded. Notifying the device.
+  342  <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="whatsapp" value="false" />
+    <boolean name="slow" value="true" />
+    
+    <boolean name="speaks" value="true" />
+    <boolean name="onDevice" value="true" />
+    <boolean name="inDock1" value="true" />
+    <int name="readNew" value="0" />
+<boolean name="onDevice" value="false" /><int name="speed" value="1" /></map>
+  359      2 ['Messages', 'Ring me when you can', 'S', 'Sinead', '7:48pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'Who would you like to message?', 'Listen', 'Stop']
+  362      5 ['Messages', 'Ring me when you can', 'S', 'Sinead', '7:48pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'Who would you like to message?', 'One moment', 'Stop']
+  364      7 ['Messages', 'Ring me when you can', 'S', 'Sinead', '7:48pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', "I can't listen just now. Check the phone is on the internet.", 'Listen', 'Stop']
+  375  --------- beginning of main
+01-01 19:50:34.617  8928  8928 I EAR     : will hear [-, Maeve, yes, I am on my way, no, with the cake, yes, yes]
+  375  FAIL on the screen: Speak now | 
+  375  PASS on the screen: Who would you like to message? | 
+  375  FAIL on the screen: Would you like to send a message to Maeve? | 
+  375  FAIL on the screen: What would you like to say to Maeve? | 
+  375  FAIL on the screen: Is that the full message? | 
+  375  FAIL on the screen: Add more | 
+  375  FAIL on the screen: What would you like to add? | 
+  375  FAIL on the screen: I am on my way with the cake | 
+  375  FAIL on the screen: Are you happy with that? | 
+  375  FAIL on the screen: Sending your message to Maeve now. | 
+  375  FAIL on the screen: Your message has been sent. | 
+  375  PASS it waited through a silence | 0
+  377  FAIL and the whole message went | Row: 0 address=07700900106, type=1, body=Bring the cake
+Row: 1 address=07700900113, type=1, body=Ring me when you can
+Row: 2 address=07700900112, type=1, body=Happy new year
+Row: 3 address=07700900106, type=2, body=About six
+Row: 4 address=07700900106, type=1, body=Are you coming over later
+  382  FAIL back on Messages, with it there | ['Messages', 'M', 'Maeve', '7:49pm', 'Bring the cake', 'T', 'Tom', '7:48pm', 'Ring me when you can', 'S', 'Sinead', '7:48pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message']
+  393      2 ['Maeve', 'M', 'Bring the cake', '7:49pm', 'About six', '7:48pm', 'Are you coming over later', '7:47pm', 'Today', 'Speak it', 'Send', 'M', 'What would you like to say to Maeve?', 'Listen', 'Stop']
+  396      5 ['Maeve', 'M', 'Bring the cake', '7:49pm', 'About six', '7:48pm', 'Are you coming over later', '7:47pm', 'Today', 'Speak it', 'Send', 'M', 'What would you like to say to Maeve?', 'One moment', 'Stop']
+  398      7 ['Maeve', 'M', 'Bring the cake', '7:49pm', 'About six', '7:48pm', 'Are you coming over later', '7:47pm', 'Today', 'Speak it', 'Send', "I can't listen just now. Check the phone is on the internet.", 'Listen', 'Stop']
+  409  --------- beginning of main
+01-01 19:51:08.782  8928  8928 I EAR     : will hear [See you at six, yes, no, no]
+  409  FAIL told no, nothing goes | 
+  430      2 ['7:51 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'T', 'Tom', 'Add', 'Phone', 'Messages', '1', 'T', 'What would you like to say to Tom?', 'Listen', 'Stop']
+  432      5 ['7:51 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'T', 'Tom', 'Add', 'Phone', 'Messages', '1', 'T', 'What would you like to say to Tom?', 'One moment', 'Stop']
+  435      7 ['7:51 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'T', 'Tom', 'Add', 'Phone', 'Messages', '1', "I can't listen just now. Check the phone is on the internet.", 'Listen', 'Stop']
+  446  --------- beginning of main
+01-01 19:51:45.374  8928  8928 I EAR     : will hear [I am home now, yes, yes]
+  447  FAIL a new message answered aloud from its card | 7:51 pm / 100 / Settings / A / Ann / C / Christopher / D / Dan / E / Eva / J / Joe / L / Liz / M / Maeve / M / Max / N / Niamh / O / Oisin / R / Ruth / S / Sam / S / T / Tom / Add / Phone / Messages / 1 / T / What would you like to say to Tom? / Listen / Stop / 7:51 pm / 100 / Settings / A / Ann / C / Christopher / D / Dan / E / Eva / J / Joe / L / Liz / M / Maeve / M / Max / N / Niamh / O / Oisin / R / Ruth / S / Sam / S / T / Tom / Add / Phone / Messages / 1 / T / What would you like to say to Tom? / One moment / Stop / 7:51 pm / 100 / Settings / A / Ann / C / Christopher / D / Dan / E / Eva
+  451  FAIL and it is no longer new | 
+  458      2 ['7:52 pm', '100', 'Settings', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'S', 'Sinead', 'T', 'Add', 'Phone', 'Voice', 'Messages', '1', 'T', 'You have a new message from Tom. Would you like me to read it?', 'Listen', 'No', 'Read']
+  464      9 ['7:52 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'T', 'Tom', 'Add', 'Phone', 'Messages', '1', "I can't listen just now. Check the phone is on the internet.", 'Listen', 'Stop']
+  477  --------- beginning of main
+01-01 19:52:13.123  8928  8928 I EAR     : will hear [call Ann, yes]
+  481  FAIL a call by voice | 7:52 pm / 100 / Settings / L / Liz / M / Maeve / M / Max / N / Niamh / O / Oisin / R / Ruth / S / S / Sinead / T / Add / Phone / Voice / Messages / 1 / T / You have a new message from Tom. Would you like me to read it? / Listen / No / Read / 7:52 pm / 100 / Settings / A / Ann / C / Christopher / D / Dan / E / Eva / J / Joe / L / Liz / M / Maeve / M / Max / N / Niamh / O / Oisin / R / Ruth / S / Sam / S / T / Tom / Add / Phone / Messages / 1 / I can't listen just now. Check the phone is on the internet. / Listen / Stop
+  486  PASS nothing stopped | []
+  486  ==== IN ALL 18 of 36
+  486  NOT RIGHT: answered from there
+  486  NOT RIGHT: nobody has written yet: to speak, or to write
+  486  NOT RIGHT: on the screen: Speak now
+  486  NOT RIGHT: on the screen: Would you like to send a message to Maeve?
+  486  NOT RIGHT: on the screen: What would you like to say to Maeve?
+  486  NOT RIGHT: on the screen: Is that the full message?
+  486  NOT RIGHT: on the screen: Add more
+  486  NOT RIGHT: on the screen: What would you like to add?
+  486  NOT RIGHT: on the screen: I am on my way with the cake
+  486  NOT RIGHT: on the screen: Are you happy with that?
+  486  NOT RIGHT: on the screen: Sending your message to Maeve now.
+  486  NOT RIGHT: on the screen: Your message has been sent.
+  486  NOT RIGHT: and the whole message went
+  486  NOT RIGHT: back on Messages, with it there
+  486  NOT RIGHT: told no, nothing goes
+  486  NOT RIGHT: a new message answered aloud from its card
+  486  NOT RIGHT: and it is no longer new
+  486  NOT RIGHT: a call by voice
