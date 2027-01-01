@@ -1,0 +1,229 @@
+1 Jan 09:48:02  TV remote: listening on 10.0.2.16:8769
+1 Jan 09:48:02  App: its code is worked out as it runs (Android doesn't say)
+1 Jan 09:48:02  App: opened, version 0.1.9000; the TV has been on for 2 min
+1 Jan 09:48:02  Memory: free 1484 MB of 2469 MB; KueTV using 3 MB, plus 3 MB for video and sound, allowed 576 MB
+1 Jan 09:48:02  Report page: open on port 8767
+1 Jan 09:48:02  Storage: free on the TV 5.2 GB; KueTV: Other short-term files 0 MB, Lists, guides and settings 0 MB
+1 Jan 09:48:03  Aerial: channel list: none for this TV (file of 2026-11-26)
+1 Jan 09:48:04  Slow: the screen was stuck for 2159 ms; at the time: AndroidComposeView.<init>:367 < Wrapper_androidKt.setContent:68 < AbstractComposeView.ensureCompositionCreated:335 < AbstractComposeView.attachedToWindow:464 < AbstractComposeView.onAttachedToWindow:440 < View.dispatchAttachedToWindow:20753
+1 Jan 09:48:04  Sync: on: answering the other device
+1 Jan 09:48:04  Provider: reading the kept lists took 0.1 seconds: no file
+1 Jan 09:48:04  VPN: notconnected · step NOPROCESS
+1 Jan 09:48:04  Free channels: 0 channels in all, from 0 lists and the add-ons
+1 Jan 09:48:05  Aerial: no inputs listed
+1 Jan 09:48:10  Aerial: channel list: none for this TV (file of 2026-11-26)
+1 Jan 09:48:11  Opening: played, 60 pictures a second, waited for 17, the screen late 38 times, 43 ms to unpack one
+1 Jan 09:48:40  Provider: loaded: 8427 channels, 21977 films, 6746 series
+1 Jan 09:48:49  Provider: sorting the channels took 8.3 seconds: 2777 rows
+1 Jan 09:48:52  Slow: the screen was stuck for 1645 ms; at the time: HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:456 < ThreadedRenderer.draw:634 < ViewRootImpl.draw:4421 < ViewRootImpl.performDraw:4149 < ViewRootImpl.performTraversals:3309
+1 Jan 09:49:11  Health check: Nothing dead. 2 of 7 to look at
+1 Jan 09:49:12  Free guides: read: 71 of the lists' channels have a free guide
+1 Jan 09:49:26  Slow: the screen was stuck for 1031 ms; at the time: HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:456 < ThreadedRenderer.draw:634 < ViewRootImpl.draw:4421 < ViewRootImpl.performDraw:4149 < ViewRootImpl.performTraversals:3309
+1 Jan 09:49:52  New on TV: Netflix 4, Prime Video 3, BBC iPlayer 4, Disney+ 1, ITVX 4, Apple TV 4, Channel 4 4, Paramount+ 4, 5 3, HBO Max 1
+1 Jan 09:50:05  Slow: the screen was stuck for 862 ms; at the time: HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:456 < ThreadedRenderer.draw:634 < ViewRootImpl.draw:4421 < ViewRootImpl.performDraw:4149 < ViewRootImpl.performTraversals:3309
+1 Jan 09:51:04  App: KueTV's openvpn part last closed at 1 Jan 09:51:01 by Android: it was closed by hand (stop art.kquinn.kuetv due to installPackageLI · using 36 MB)
+1 Jan 09:51:04  App: KueTV last closed at 1 Jan 09:51:01 by Android: it was closed by hand (stop art.kquinn.kuetv due to installPackageLI · using 130 MB)
+1 Jan 09:51:05  TV remote: listening on 10.0.2.16:8769
+1 Jan 09:51:05  App: its code is worked out as it runs (Android doesn't say)
+1 Jan 09:51:05  Updates: update on (Android said so); handed over not by KueTV
+1 Jan 09:51:08  App: opened, version 0.1.9001; the TV has been on for 6 min
+1 Jan 09:51:08  Memory: free 1545 MB of 2469 MB; KueTV using 2 MB, plus 3 MB for video and sound, allowed 576 MB
+1 Jan 09:51:08  Storage: free on the TV 5.1 GB; KueTV: Other short-term files 27 MB, Lists, guides and settings 0 MB
+1 Jan 09:51:08  Report page: open on port 8767
+1 Jan 09:51:10  Aerial: channel list: none for this TV (file of 2026-11-26)
+1 Jan 09:51:10  Sync: on: answering the other device
+1 Jan 09:51:10  Free channels: 0 channels in all, from 0 lists and the add-ons
+1 Jan 09:51:10  Provider: reading the kept lists took 0.1 seconds: found
+1 Jan 09:51:10  Provider: opened on the lists kept here, fetched 2 minutes ago: 8427 channels, 21977 films, 6746 series
+1 Jan 09:51:10  VPN: notconnected · step NOPROCESS
+1 Jan 09:51:10  Aerial: no inputs listed
+1 Jan 09:51:11  Slow: the screen was stuck for 1678 ms; at the time: HardwareRenderer.nSetStopped:-2 < HardwareRenderer.setStopped:497 < ViewRootImpl.performDraw:4183 < ViewRootImpl.performTraversals:3309 < ViewRootImpl.doTraversal:2126 < ViewRootImpl$TraversalRunnable.run:8653
+1 Jan 09:51:17  Opening: played, 60 pictures a second, waited for 35, the screen late 37 times, 29 ms to unpack one
+1 Jan 09:51:25  Provider: sorting the channels took 14.2 seconds: 2777 rows
+1 Jan 09:51:30  Slow: the screen was stuck for 2378 ms; at the time: HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:456 < ThreadedRenderer.draw:634 < ViewRootImpl.draw:4421 < ViewRootImpl.performDraw:4149 < ViewRootImpl.performTraversals:3309
+1 Jan 09:51:48  Free guides: read: 71 of the lists' channels have a free guide
+1 Jan 09:57:07  TV remote: the phone asked for a film or episode
+1 Jan 09:57:08  Sound: Spider-Man (2002) (no list): Film
+1 Jan 09:57:10  Player: Spider-Man (2002): SD 640×360 · 25 a second · 0.5 Mbit/s, sound mp4a-latm, 5 minutes long
+1 Jan 10:01:22  TV remote: the phone asked for a film or episode
+1 Jan 10:01:22  Sound: Peaky Blinders · S1 E2 (no list): Normal
+1 Jan 10:01:23  Skip: Peaky Blinders · S1 E2: recap 2–54 s, intro 15–55 s
+1 Jan 10:01:24  Player: Peaky Blinders · S1 E2: SD 640×360 · 25 a second · 0.5 Mbit/s, sound mp4a-latm, 5 minutes long
+1 Jan 10:02:28  App: closed on leaving
+1 Jan 10:02:39  App: opened, version 0.1.9001; the TV has been on for 17 min
+1 Jan 10:02:39  Memory: free 1495 MB of 2469 MB; KueTV using 24 MB, plus 23 MB for video and sound, allowed 576 MB
+1 Jan 10:02:39  Storage: free on the TV 5.1 GB; KueTV: Other short-term files 39 MB, Lists, guides and settings 0 MB
+1 Jan 10:02:40  Sync: on: answering the other device
+1 Jan 10:02:40  Aerial: no inputs listed
+1 Jan 10:02:40  Free channels: 0 channels in all, from 0 lists and the add-ons
+1 Jan 10:02:41  Aerial: channel list: none for this TV (file of 2026-11-26)
+1 Jan 10:02:41  Provider: reading the kept lists took 1.3 seconds: found
+1 Jan 10:02:41  Provider: opened on the lists kept here, fetched 14 minutes ago: 8427 channels, 21977 films, 6746 series
+1 Jan 10:02:47  Provider: sorting the channels took 5.8 seconds: 2777 rows
+1 Jan 10:05:29  Search: asked from outside KueTV: "shawshenk"
+1 Jan 10:05:30  Search: people for "shawshenk": 0 in 497 ms
+1 Jan 10:05:32  Search: streaming apps: 0 for "shawshenk"
+1 Jan 10:05:37  Search: asked from outside KueTV: "amelie"
+1 Jan 10:05:38  Search: people for "amelie": 8 in 462 ms
+1 Jan 10:05:41  Search: streaming apps: 0 for "amelie"
+1 Jan 10:06:10  Search: asked from outside KueTV: "4seven"
+1 Jan 10:06:11  Search: people for "4seven": 0 in 304 ms
+1 Jan 10:06:13  Search: streaming apps: 0 for "4seven"
+1 Jan 10:08:36  App: KueTV's openvpn part last closed at 1 Jan 10:08:34 by Android: it was closed by hand (stop art.kquinn.kuetv due to from pid 14062 · using 37 MB)
+1 Jan 10:08:36  App: KueTV last closed at 1 Jan 10:08:34 by Android: it was closed by hand (stop art.kquinn.kuetv due to from pid 14062 · using 142 MB)
+1 Jan 10:08:36  TV remote: listening on 10.0.2.16:8769
+1 Jan 10:08:36  App: its code is worked out as it runs (extract)
+1 Jan 10:08:36  App: opened, version 0.1.9001; the TV has been on for 23 min
+1 Jan 10:08:36  Report page: open on port 8767
+1 Jan 10:08:36  Storage: free on the TV 5.1 GB; KueTV: Other short-term files 40 MB, Lists, guides and settings 0 MB
+1 Jan 10:08:37  Aerial: channel list: none for this TV (file of 2026-11-26)
+1 Jan 10:08:37  Slow: the screen was stuck for 753 ms; at the time: HardwareRenderer.nSetStopped:-2 < HardwareRenderer.setStopped:497 < ViewRootImpl.performDraw:4183 < ViewRootImpl.performTraversals:3309 < ViewRootImpl.doTraversal:2126 < ViewRootImpl$TraversalRunnable.run:8653
+1 Jan 10:08:37  Sync: on: answering the other device
+1 Jan 10:08:38  Provider: reading the kept lists took 0.2 seconds: found
+1 Jan 10:08:38  Provider: opened on the lists kept here, fetched 19 minutes ago: 8427 channels, 21977 films, 6746 series
+1 Jan 10:08:38  Free channels: 0 channels in all, from 0 lists and the add-ons
+1 Jan 10:08:38  VPN: notconnected · step NOPROCESS
+1 Jan 10:08:38  Aerial: no inputs listed
+1 Jan 10:08:41  Opening: played, 60 pictures a second, waited for 0, the screen late 23 times, 11 ms to unpack one
+1 Jan 10:08:43  App: KueTV's openvpn part last closed at 1 Jan 10:08:41 by Android: it was closed by hand (stop art.kquinn.kuetv due to from pid 14282 · using 0 MB)
+1 Jan 10:08:43  App: KueTV last closed at 1 Jan 10:08:41 by Android: it was closed by hand (stop art.kquinn.kuetv due to from pid 14282 · using 0 MB)
+1 Jan 10:08:43  TV remote: listening on 10.0.2.16:8769
+1 Jan 10:08:43  App: its code is worked out as it runs (extract)
+1 Jan 10:08:43  App: opened, version 0.1.9001; the TV has been on for 23 min
+1 Jan 10:08:43  Memory: free 1612 MB of 2469 MB; KueTV using 5 MB, plus 3 MB for video and sound, allowed 576 MB
+1 Jan 10:08:43  Report page: open on port 8767
+1 Jan 10:08:43  Storage: free on the TV 5.1 GB; KueTV: Other short-term files 40 MB, Lists, guides and settings 0 MB
+1 Jan 10:08:43  Aerial: channel list: none for this TV (file of 2026-11-26)
+1 Jan 10:08:43  Slow: the screen was stuck for 707 ms; at the time: HardwareRenderer.nSetStopped:-2 < HardwareRenderer.setStopped:497 < ViewRootImpl.performDraw:4183 < ViewRootImpl.performTraversals:3309 < ViewRootImpl.doTraversal:2126 < ViewRootImpl$TraversalRunnable.run:8653
+1 Jan 10:08:44  Sync: on: answering the other device
+1 Jan 10:08:44  Provider: reading the kept lists took 0.1 seconds: found
+1 Jan 10:08:44  Provider: opened on the lists kept here, fetched 20 minutes ago: 8427 channels, 21977 films, 6746 series
+1 Jan 10:08:44  Free channels: 0 channels in all, from 0 lists and the add-ons
+1 Jan 10:08:44  VPN: notconnected · step NOPROCESS
+1 Jan 10:08:44  Aerial: no inputs listed
+1 Jan 10:08:47  Provider: sorting the channels took 2.3 seconds: 2777 rows
+1 Jan 10:08:49  App: KueTV's openvpn part last closed at 1 Jan 10:08:47 by Android: it was closed by hand (stop art.kquinn.kuetv due to from pid 14499 · using 0 MB)
+1 Jan 10:08:49  App: KueTV last closed at 1 Jan 10:08:47 by Android: it was closed by hand (stop art.kquinn.kuetv due to from pid 14499 · using 0 MB)
+1 Jan 10:08:49  TV remote: listening on 10.0.2.16:8769
+1 Jan 10:08:49  App: its code is worked out as it runs (extract)
+1 Jan 10:08:49  App: opened, version 0.1.9001; the TV has been on for 23 min
+1 Jan 10:08:49  Memory: free 1610 MB of 2469 MB; KueTV using 5 MB, plus 3 MB for video and sound, allowed 576 MB
+1 Jan 10:08:49  Report page: open on port 8767
+1 Jan 10:08:49  Storage: free on the TV 5.1 GB; KueTV: Other short-term files 40 MB, Lists, guides and settings 0 MB
+1 Jan 10:08:49  Aerial: channel list: none for this TV (file of 2026-11-26)
+1 Jan 10:08:50  Slow: the screen was stuck for 693 ms; at the time: HardwareRenderer.nSetStopped:-2 < HardwareRenderer.setStopped:497 < ViewRootImpl.performDraw:4183 < ViewRootImpl.performTraversals:3309 < ViewRootImpl.doTraversal:2126 < ViewRootImpl$TraversalRunnable.run:8653
+1 Jan 10:08:50  Sync: on: answering the other device
+1 Jan 10:08:50  VPN: notconnected · step NOPROCESS
+1 Jan 10:08:50  Aerial: no inputs listed
+1 Jan 10:08:50  Provider: reading the kept lists took 0.1 seconds: found
+1 Jan 10:08:50  Provider: opened on the lists kept here, fetched 20 minutes ago: 8427 channels, 21977 films, 6746 series
+1 Jan 10:08:51  Free channels: 0 channels in all, from 0 lists and the add-ons
+1 Jan 10:08:55  App: KueTV's openvpn part last closed at 1 Jan 10:08:54 by Android: it was closed by hand (stop art.kquinn.kuetv due to from pid 14705 · using 0 MB)
+1 Jan 10:08:55  App: KueTV last closed at 1 Jan 10:08:54 by Android: it was closed by hand (stop art.kquinn.kuetv due to from pid 14705 · using 0 MB)
+1 Jan 10:08:55  TV remote: listening on 10.0.2.16:8769
+1 Jan 10:08:55  App: its code is worked out as it runs (extract)
+1 Jan 10:08:55  App: opened, version 0.1.9001; the TV has been on for 23 min
+1 Jan 10:08:55  Memory: free 1608 MB of 2469 MB; KueTV using 5 MB, plus 3 MB for video and sound, allowed 576 MB
+1 Jan 10:08:55  Report page: open on port 8767
+1 Jan 10:08:55  Storage: free on the TV 5.1 GB; KueTV: Other short-term files 40 MB, Lists, guides and settings 0 MB
+1 Jan 10:08:56  Aerial: channel list: none for this TV (file of 2026-11-26)
+1 Jan 10:08:56  Slow: the screen was stuck for 651 ms; at the time: HardwareRenderer.nSetStopped:-2 < HardwareRenderer.setStopped:497 < ViewRootImpl.performDraw:4183 < ViewRootImpl.performTraversals:3309 < ViewRootImpl.doTraversal:2126 < ViewRootImpl$TraversalRunnable.run:8653
+1 Jan 10:08:56  Sync: on: answering the other device
+1 Jan 10:08:56  Aerial: no inputs listed
+1 Jan 10:08:56  Provider: reading the kept lists took 0.1 seconds: found
+1 Jan 10:08:56  Provider: opened on the lists kept here, fetched 20 minutes ago: 8427 channels, 21977 films, 6746 series
+1 Jan 10:08:56  Free channels: 0 channels in all, from 0 lists and the add-ons
+1 Jan 10:08:56  VPN: notconnected · step NOPROCESS
+1 Jan 10:09:00  Provider: sorting the channels took 3.1 seconds: 2777 rows
+1 Jan 10:09:00  Opening: played, 60 pictures a second, waited for 0, the screen late 22 times, 11 ms to unpack one
+1 Jan 10:09:02  App: KueTV's openvpn part last closed at 1 Jan 10:09:00 by Android: it was closed by hand (stop art.kquinn.kuetv due to from pid 14915 · using 0 MB)
+1 Jan 10:09:02  TV remote: listening on 10.0.2.16:8769
+1 Jan 10:09:02  App: its code is worked out as it runs (extract)
+1 Jan 10:09:02  App: opened, version 0.1.9001; the TV has been on for 23 min
+1 Jan 10:09:02  Memory: free 1612 MB of 2469 MB; KueTV using 5 MB, plus 3 MB for video and sound, allowed 576 MB
+1 Jan 10:09:02  Report page: open on port 8767
+1 Jan 10:09:02  Storage: free on the TV 5.1 GB; KueTV: Other short-term files 40 MB, Lists, guides and settings 0 MB
+1 Jan 10:09:02  Aerial: channel list: none for this TV (file of 2026-11-26)
+1 Jan 10:09:02  Slow: the screen was stuck for 792 ms; at the time: HardwareRenderer.nSetStopped:-2 < HardwareRenderer.setStopped:497 < ViewRootImpl.performDraw:4183 < ViewRootImpl.performTraversals:3309 < ViewRootImpl.doTraversal:2126 < ViewRootImpl$TraversalRunnable.run:8653
+1 Jan 10:09:03  Sync: on: answering the other device
+1 Jan 10:09:03  Provider: reading the kept lists took 0.0 seconds: found
+1 Jan 10:09:03  Provider: opened on the lists kept here, fetched 20 minutes ago: 8427 channels, 21977 films, 6746 series
+1 Jan 10:09:03  VPN: notconnected · step NOPROCESS
+1 Jan 10:09:03  Aerial: no inputs listed
+1 Jan 10:09:03  Free channels: 0 channels in all, from 0 lists and the add-ons
+1 Jan 10:09:06  Opening: played, 60 pictures a second, waited for 0, the screen late 19 times, 10 ms to unpack one
+1 Jan 10:09:06  Provider: sorting the channels took 3.2 seconds: 2777 rows
+1 Jan 10:09:08  App: KueTV's openvpn part last closed at 1 Jan 10:09:06 by Android: it was closed by hand (stop art.kquinn.kuetv due to from pid 15129 · using 0 MB)
+1 Jan 10:09:08  App: KueTV last closed at 1 Jan 10:09:06 by Android: it was closed by hand (stop art.kquinn.kuetv due to from pid 15129 · using 0 MB)
+1 Jan 10:09:08  TV remote: listening on 10.0.2.16:8769
+1 Jan 10:09:08  App: its code is worked out as it runs (extract)
+1 Jan 10:09:08  App: opened, version 0.1.9001; the TV has been on for 24 min
+1 Jan 10:09:08  Memory: free 1612 MB of 2469 MB; KueTV using 5 MB, plus 3 MB for video and sound, allowed 576 MB
+1 Jan 10:09:08  Report page: open on port 8767
+1 Jan 10:09:08  Storage: free on the TV 5.1 GB; KueTV: Other short-term files 40 MB, Lists, guides and settings 0 MB
+1 Jan 10:09:08  Aerial: channel list: none for this TV (file of 2026-11-26)
+1 Jan 10:09:09  Slow: the screen was stuck for 703 ms; at the time: HardwareRenderer.nSetStopped:-2 < HardwareRenderer.setStopped:497 < ViewRootImpl.performDraw:4183 < ViewRootImpl.performTraversals:3309 < ViewRootImpl.doTraversal:2126 < ViewRootImpl$TraversalRunnable.run:8653
+1 Jan 10:09:09  Sync: on: answering the other device
+1 Jan 10:09:09  VPN: notconnected · step NOPROCESS
+1 Jan 10:09:09  Provider: reading the kept lists took 0.0 seconds: found
+1 Jan 10:09:09  Provider: opened on the lists kept here, fetched 20 minutes ago: 8427 channels, 21977 films, 6746 series
+1 Jan 10:09:09  Aerial: no inputs listed
+1 Jan 10:09:09  Free channels: 0 channels in all, from 0 lists and the add-ons
+1 Jan 10:09:13  Opening: played, 60 pictures a second, waited for 0, the screen late 20 times, 9 ms to unpack one
+1 Jan 10:09:14  App: KueTV's openvpn part last closed at 1 Jan 10:09:13 by Android: it was closed by hand (stop art.kquinn.kuetv due to from pid 15342 · using 0 MB)
+1 Jan 10:09:14  App: KueTV last closed at 1 Jan 10:09:13 by Android: it was closed by hand (stop art.kquinn.kuetv due to from pid 15342 · using 0 MB)
+1 Jan 10:09:14  TV remote: listening on 10.0.2.16:8769
+1 Jan 10:09:14  App: its code is worked out as it runs (extract)
+1 Jan 10:09:14  App: opened, version 0.1.9001; the TV has been on for 24 min
+1 Jan 10:09:14  Memory: free 1609 MB of 2469 MB; KueTV using 5 MB, plus 3 MB for video and sound, allowed 576 MB
+1 Jan 10:09:15  Report page: open on port 8767
+1 Jan 10:09:15  Storage: free on the TV 5.1 GB; KueTV: Other short-term files 40 MB, Lists, guides and settings 0 MB
+1 Jan 10:09:15  Aerial: channel list: none for this TV (file of 2026-11-26)
+1 Jan 10:09:15  Slow: the screen was stuck for 788 ms; at the time: HardwareRenderer.nSetStopped:-2 < HardwareRenderer.setStopped:497 < ViewRootImpl.performDraw:4183 < ViewRootImpl.performTraversals:3309 < ViewRootImpl.doTraversal:2126 < ViewRootImpl$TraversalRunnable.run:8653
+1 Jan 10:09:16  Sync: on: answering the other device
+1 Jan 10:09:16  Provider: reading the kept lists took 0.0 seconds: found
+1 Jan 10:09:16  Provider: opened on the lists kept here, fetched 20 minutes ago: 8427 channels, 21977 films, 6746 series
+1 Jan 10:09:16  VPN: notconnected · step NOPROCESS
+1 Jan 10:09:16  Aerial: no inputs listed
+1 Jan 10:09:16  Free channels: 0 channels in all, from 0 lists and the add-ons
+1 Jan 10:09:19  Opening: played, 60 pictures a second, waited for 0, the screen late 18 times, 10 ms to unpack one
+1 Jan 10:09:21  App: KueTV's openvpn part last closed at 1 Jan 10:09:19 by Android: it was closed by hand (stop art.kquinn.kuetv due to from pid 15549 · using 0 MB)
+1 Jan 10:09:21  App: KueTV last closed at 1 Jan 10:09:19 by Android: it was closed by hand (stop art.kquinn.kuetv due to from pid 15549 · using 0 MB)
+1 Jan 10:09:21  TV remote: listening on 10.0.2.16:8769
+1 Jan 10:09:21  App: opened, version 0.1.9001; the TV has been on for 24 min
+1 Jan 10:09:21  Memory: free 1610 MB of 2469 MB; KueTV using 4 MB, plus 3 MB for video and sound, allowed 576 MB
+1 Jan 10:09:21  Report page: open on port 8767
+1 Jan 10:09:21  App: its code is worked out as it runs (extract)
+1 Jan 10:09:21  Storage: free on the TV 5.1 GB; KueTV: Other short-term files 40 MB, Lists, guides and settings 0 MB
+1 Jan 10:09:21  Aerial: channel list: none for this TV (file of 2026-11-26)
+1 Jan 10:09:22  Slow: the screen was stuck for 768 ms; at the time: HardwareRenderer.nSetStopped:-2 < HardwareRenderer.setStopped:497 < ViewRootImpl.performDraw:4183 < ViewRootImpl.performTraversals:3309 < ViewRootImpl.doTraversal:2126 < ViewRootImpl$TraversalRunnable.run:8653
+1 Jan 10:09:22  Sync: on: answering the other device
+1 Jan 10:09:22  Provider: reading the kept lists took 0.0 seconds: found
+1 Jan 10:09:22  Provider: opened on the lists kept here, fetched 20 minutes ago: 8427 channels, 21977 films, 6746 series
+1 Jan 10:09:22  VPN: notconnected · step NOPROCESS
+1 Jan 10:09:22  Aerial: no inputs listed
+1 Jan 10:09:22  Free channels: 0 channels in all, from 0 lists and the add-ons
+1 Jan 10:09:25  Opening: played, 60 pictures a second, waited for 0, the screen late 19 times, 13 ms to unpack one
+1 Jan 10:09:26  Provider: sorting the channels took 4.0 seconds: 2777 rows
+1 Jan 10:09:28  Slow: the screen was stuck for 1119 ms; at the time: HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:456 < ThreadedRenderer.draw:634 < ViewRootImpl.draw:4421 < ViewRootImpl.performDraw:4149 < ViewRootImpl.performTraversals:3309
+1 Jan 10:09:31  RTÉ catch-up: Failed to connect to feed.entertainment.tv.theplatform.eu/3.167.99.119:443
+1 Jan 10:09:31  Internet: gone
+1 Jan 10:10:05  TV remote: listening on 10.0.2.16:8769
+1 Jan 10:10:05  Home: the TV started up (Android's start-up message); Home button watcher not running yet
+1 Jan 10:10:05  App: its code is worked out as it runs (extract)
+1 Jan 10:10:05  Home: the TV started up; KueTV isn't set to open with the TV
+1 Jan 10:10:17  App: opened, version 0.1.9001; the TV has been on for 0 min
+1 Jan 10:10:17  Memory: free 1573 MB of 2469 MB; KueTV using 2 MB, plus 3 MB for video and sound, allowed 576 MB
+1 Jan 10:10:17  Report page: open on port 8767
+1 Jan 10:10:17  Storage: free on the TV 5.1 GB; KueTV: Other short-term files 40 MB, Lists, guides and settings 0 MB
+1 Jan 10:10:18  Aerial: channel list: none for this TV (file of 2026-11-26)
+1 Jan 10:10:18  Sync: on: answering the other device
+1 Jan 10:10:18  Provider: reading the kept lists took 0.0 seconds: found
+1 Jan 10:10:18  Provider: opened on the lists kept here, fetched 21 minutes ago: 8427 channels, 21977 films, 6746 series
+1 Jan 10:10:18  VPN: notconnected · step NOPROCESS
+1 Jan 10:10:18  Aerial: no inputs listed
+1 Jan 10:10:18  Free channels: 0 channels in all, from 0 lists and the add-ons
+1 Jan 10:10:22  Opening: played, 60 pictures a second, waited for 0, the screen late 23 times, 19 ms to unpack one
+1 Jan 10:10:24  Provider: sorting the channels took 6.0 seconds: 2777 rows
+1 Jan 10:10:26  Slow: the screen was stuck for 708 ms; at the time: PlayerKt.AutoScrollText-1vCVg1Y:0 < HomePageKt.TrendingBanner$lambda$13$0$0$0$1:1288 < HomePageKt.$r8$lambda$MwUysdK-e0P4fqgdGGdJbutd1pM:0 < HomePageKt$$ExternalSyntheticLambda58.invoke:0
+1 Jan 10:10:42  Free guides: read: 71 of the lists' channels have a free guide
