@@ -1,0 +1,44 @@
+    1  
+    6  uid=0(root) gid=0(ro 14 Physical size: 1080x2280 Physical density: 440
+    8  ---- people, a stand-in for WhatsApp, and the version out now
+    9   should be loaded. Notifying the device.
+   75  14 people
+   76  rming Streamed Install
+Success
+   76  nn.kuephone/.MainActivity
+TotalTime: 0
+WaitTime: 22
+Complete
+  154  ['8:23 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  154  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  154  ---- updated to the new one
+  157  rming Streamed Install
+Success
+  157  ['versionName=0.1.9001']
+  165  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  165  PASS the photos fill their places | {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  167  PASS everyone is there, by their whole name | ['8:23 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  167  ---- an ordinary call, and the other side hangs up, with KuePhone as the phone's calling app
+  174  
+  176  calling app: art.kquinn.kuephone
+  197  topResumedActivity=ActivityRecord{3ec1011 u0 art.kquinn.kuephone/.CallActivity t129}
+Failed to write while dumping service activity: Broken pipe ['D', 'Dan', '07700900102', '0:06', 'Remember for next time', 'Mute', 'Keypad', 'Speaker', 'Hold', 'Add call', 'End']
+  197  PASS a call answered here is on KuePhone's page, with its time | ['D', 'Dan', '07700900102', '0:06', 'Remember for next time', 'Mute', 'Keypad', 'Speaker', 'Hold', 'Add call', 'End']
+  199  PASS 97-in: the page is gone as they hang up | 1.5 s, then topResumedActivity=ActivityRecord{ba4ac2 u0 art.kquinn.kuephone/.MainActivity t128}
+Failed to write while dumping service activity: Broken pipe
+  203  PASS 97-in: the home screen is there | ['8:24 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan']
+  219  topResumedActivity=ActivityRecord{4fbcb76 u0 art.kquinn.kuephone/.CallActivity t131}
+Failed to write while dumping service activity: Broken pipe ['A', 'Ann', '07700900100', '0:05', 'Remember for next time', 'Mute', 'Keypad', 'Speaker', 'Hold', 'Add call', 'End']
+  219  PASS a call made here is on KuePhone's page, and says how it is going | ['A', 'Ann', '07700900100', '0:05', 'Remember for next time', 'Mute', 'Keypad', 'Speaker', 'Hold', 'Add call', 'End']
+  219  OK OK
+  235  FAIL 96-out: the page is gone as they hang up | 15.1 s, then topResumedActivity=ActivityRecord{4fbcb76 u0 art.kquinn.kuephone/.CallActivity t131}
+  239  FAIL 96-out: the home screen is there | ['A', 'Ann', '07700900100', '0:25', 'Remember for next time', 'Mute', 'Keypad', 'Speaker', 'Hold', 'Add call', 'End']
+  239  OK
+  241  with the phone's own calling app
+  243  com.google.android.dialer
+  259  topResumedActivity=ActivityRecord{2c7dde0 u0 art.kquinn.kuephone/.CallActivity t133} ['Ann, on hold', 'Swap', 'A', 'Ann', '07700900100', '0:06', 'Remember for next time', 'Mute', 'Keypad', 'Speaker', 'Join calls', 'End']
+  260  its own page was gone after 0.0 s: topResumedActivity=ActivityRecord{2c7dde0 u0 art.kquinn.kuephone/.CallActivity t133}
+  261  PASS nothing stopped | []
+  261  ==== IN ALL 7 of 9
+  261  NOT RIGHT: 96-out: the page is gone as they hang up
+  261  NOT RIGHT: 96-out: the home screen is there
