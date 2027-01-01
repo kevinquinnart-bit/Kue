@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- v2027.1.1 -->
+<!-- v2027.1.1.1 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
@@ -142,6 +142,7 @@
              without it is never offered it. -->
         <activity
             android:name=".DiallerActivity"
+            android:theme="@style/KueTheme.Page"
             android:enabled="false"
             android:exported="true"
             android:launchMode="singleTask"
@@ -165,6 +166,7 @@
         </activity>
         <activity
             android:name=".CallActivity"
+            android:theme="@style/KueTheme.Page"
             android:enabled="false"
             android:exported="false"
             android:launchMode="singleTask"
@@ -208,6 +210,7 @@
         <receiver android:name=".EarCode" android:exported="false" />
         <activity
             android:name=".TextsActivity"
+            android:theme="@style/KueTheme.Page"
             android:exported="false"
             android:launchMode="singleTask"
             android:taskAffinity="art.kquinn.kuephone.texts"
