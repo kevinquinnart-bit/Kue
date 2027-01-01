@@ -1,4 +1,4 @@
-// v2027.1.1
+// v2027.1.1.2
 package art.kquinn.kuephone
 
 import android.app.role.RoleManager
@@ -200,6 +200,9 @@ sealed class Sheet {
     data object CallsTexts : Sheet()
 
     data object SpamCalls : Sheet()
+
+    /** Whether calls by WhatsApp stay in KuePhone, and what that needs. */
+    data object StayCalls : Sheet()
 
     /** Recording calls: setting it up, one step at a time, and how it is done. */
     data object CallTape : Sheet()
@@ -1448,6 +1451,7 @@ object Ui {
                 Setup.Show()
                 Sheets.Show()
                 DragLayer()
+                AppCall.Back()
                 Voice.Panel()
                 Calls.Check()
                 Sos.Panel()

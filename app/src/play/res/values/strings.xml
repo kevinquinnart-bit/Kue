@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The store's KuePhone keeps no calls: its helper is for the gestures alone. -->
+    <string name="access_about">Lets KuePhone\'s home screen gestures lock the screen, open recent apps, take a screenshot or show the power menu. KuePhone reads nothing on your screen.</string>
+</resources>

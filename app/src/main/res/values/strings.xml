@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">KuePhone</string>
     <string name="screensaver_name">KuePhone clock</string>
-    <string name="access_about">Lets KuePhone\'s home screen gestures lock the screen, open recent apps, take a screenshot or show the power menu. KuePhone reads nothing on your screen.</string>
+    <string name="access_about">Keeps your WhatsApp calls in KuePhone: for a call you start there, KuePhone looks at WhatsApp\'s screen to press its Voice call, Mute, Speaker and End buttons for you. It looks at no other app, and at no other time. It also lets home screen gestures lock the screen, open recent apps, take a screenshot or show the power menu.</string>
 </resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A stand-in for the phone's speech service: it hears what the trial tells it to, one line each time it is asked to listen. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="my.ear">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34"/>
+  <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+  <application android:label="Ear">
+    <service android:name=".Ear" android:exported="true"><intent-filter><action android:name="android.speech.RecognitionService"/><category android:name="android.intent.category.DEFAULT"/></intent-filter></service>
+    <receiver android:name=".Say" android:exported="true"/>
+  </application>
+</manifest>

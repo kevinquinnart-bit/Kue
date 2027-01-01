@@ -1,4 +1,4 @@
-// v2026.12.31.5
+// v2027.1.1
 package art.kquinn.kuephone
 
 import android.annotation.SuppressLint
@@ -252,13 +252,7 @@ object InCall {
         }
         Spacer(Modifier.height(20.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            Big(
-                "Decline",
-                K.CallRed,
-                "M4 14.5c0-3 3.6-5 8-5s8 2 8 5v1.5l-4.5-.8-.6-2.7a12 12 0 0 0-5.8 0l-.6 2.7L4 16z",
-            ) {
-                end(o)
-            }
+            Big("Decline", K.CallRed, DOWN) { end(o) }
             Big("Answer", K.CallGreen, PhoneIcons.CALL) { answer(o) }
         }
         Spacer(Modifier.height(12.dp))
@@ -365,7 +359,7 @@ object InCall {
                 Small(PhoneIcons.APPS, if (pad) "Hide keypad" else "Keypad", pad) { pad = !pad }
                 val more = routes and (CallAudioState.ROUTE_BLUETOOTH or CallAudioState.ROUTE_WIRED_HEADSET) != 0
                 Small(
-                    "M5 9v6h3.5l5 4.5V4.5L8.5 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11",
+                    SOUND,
                     if (more) ROUTES.firstOrNull { it.first == route }?.second ?: "Sound" else "Speaker",
                     route != CallAudioState.ROUTE_EARPIECE,
                 ) {
@@ -408,9 +402,7 @@ object InCall {
                 }
         }
         Spacer(Modifier.height(16.dp))
-        Big("End", K.CallRed, "M4 14.5c0-3 3.6-5 8-5s8 2 8 5v1.5l-4.5-.8-.6-2.7a12 12 0 0 0-5.8 0l-.6 2.7L4 16z") {
-            end(o)
-        }
+        Big("End", K.CallRed, DOWN) { end(o) }
         Spacer(Modifier.height(8.dp))
     }
 
@@ -490,8 +482,13 @@ object InCall {
         Big("End", K.CallRed, KueSettings.Icons.CROSS) { end(o) }
     }
 
+    /** A loudspeaker, and a telephone put down. */
+    internal const val SOUND = "M5 9v6h3.5l5 4.5V4.5L8.5 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"
+    internal const val DOWN =
+        "M4 14.5c0-3 3.6-5 8-5s8 2 8 5v1.5l-4.5-.8-.6-2.7a12 12 0 0 0-5.8 0l-.6 2.7L4 16z"
+
     @Composable
-    private fun Small(icon: String, word: String, lit: Boolean, does: String = word, onTap: () -> Unit) {
+    internal fun Small(icon: String, word: String, lit: Boolean, does: String = word, onTap: () -> Unit) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.size(width = 96.dp, height = 84.dp),
@@ -511,7 +508,7 @@ object InCall {
     }
 
     @Composable
-    private fun Big(word: String, colour: Color, icon: String, onTap: () -> Unit) {
+    internal fun Big(word: String, colour: Color, icon: String, onTap: () -> Unit) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 Modifier.size(80.dp)
@@ -747,17 +744,25 @@ class CallActivity : ComponentActivity() {
             near = p.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "kuephone:call")
         setContent {
             val none = InCall.calls.isEmpty()
-            LaunchedEffect(none) {
-                if (none) {
+            // A call by WhatsApp that is kept here, when there is no other.
+            val theirs = AppCall.now
+            LaunchedEffect(none, theirs == null) {
+                if (none && theirs == null) {
                     delay(300)
-                    if (InCall.calls.isEmpty()) finishAndRemoveTask()
+                    if (InCall.calls.isEmpty() && AppCall.now == null) finishAndRemoveTask()
                 }
             }
             val ear =
-                InCall.route == CallAudioState.ROUTE_EARPIECE &&
-                    InCall.front?.let { !it.ringing && it.state != Call.STATE_DISCONNECTED } == true
+                if (none) theirs != null && !theirs.loud && theirs.stage != AppCall.Stage.ENDED
+                else
+                    InCall.route == CallAudioState.ROUTE_EARPIECE &&
+                        InCall.front?.let { !it.ringing && it.state != Call.STATE_DISCONNECTED } == true
             LaunchedEffect(ear) { hold(ear) }
-            InCall.Page { moveTaskToBack(true) }
+            if (none && theirs != null) {
+                // The app's own page is what stands behind this one: back is to the home screen.
+                BackHandler { AppCall.home(applicationContext) }
+                AppCall.Page(theirs)
+            } else InCall.Page { moveTaskToBack(true) }
         }
     }
 
