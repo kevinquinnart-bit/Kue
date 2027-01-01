@@ -1,4 +1,4 @@
-<!-- v2026.12.31 -->
+<!-- v2027.1.1 -->
 # KuePhone
 
 The Kue family's home screen for Android phones: Android widgets at the top, apps and folders in a grid, a dock, a
@@ -8,6 +8,13 @@ app on an app to make a folder, notification dots, hidden and renamed apps, and 
 Between calls (`Between.kt`): something to remember for the next time you speak, shown as they ring; being told to ring
 back; a text sent later; who it has been a while since; the time where a foreign number is; and a breath before an app
 that is opened too often.
+
+Quick dial (`Dial.kt`, `Calls.kt`): each person is called by phone or by an app such as WhatsApp, as set for them, or the
+question before a call offers each way. A tap on the count on a button (`Waiting.kt`) shows who rang or wrote, to ring back
+or clear.
+
+Ringtones (`Ringtones.kt`, `app/src/main/res/raw`): eight, worked out note by note for KuePhone, with no recordings and no
+tunes of anybody else's in them.
 
 Every push to the `kuephone` branch builds the app and publishes it as `KuePhone.apk` on the `kuephone` download:
 https://github.com/kevinquinnart-bit/Kue/releases/download/kuephone/KuePhone.apk

@@ -1,4 +1,4 @@
-// v2026.12.31.5
+// v2027.1.1
 package art.kquinn.kuephone
 
 import android.app.role.RoleManager
@@ -141,7 +141,16 @@ sealed class Sheet {
     data class CallPeople(val pkg: String) : Sheet()
 
     /** The ways to ring one person. */
-    data class CallWays(val person: Long, val name: String, val number: String?) : Sheet()
+    data class DialWays(val dial: Int) : Sheet()
+
+    /** What is person [id]'s own: how they are called, and their ringtone. */
+    data class Person(val id: Long, val name: String) : Sheet()
+
+    /** What is behind the count on button [key]. */
+    data class Waiting(val key: String) : Sheet()
+
+    /** The ringtones, for the phone; or for when [person], called [name], rings. */
+    data class Ringtone(val person: Long? = null, val name: String = "") : Sheet()
 
     data object WidgetPicker : Sheet()
 
@@ -269,8 +278,8 @@ sealed class Sheet {
     /** Asked before the website or shortcut [key] is deleted from everywhere on the home screen. */
     data class DeletePin(val key: String) : Sheet()
 
-    /** Asked before [name] ([person]) comes off quick dial [id]. */
-    data class DialRemove(val id: Int, val person: Long, val name: String) : Sheet()
+    /** [name] ([person]), held on quick dial [id]. */
+    data class DialHeld(val id: Int, val person: Long, val name: String) : Sheet()
 
     /**
      * Where the app [key] should be filed: the folder suggested, another, or left as it is; then the next in [queue].

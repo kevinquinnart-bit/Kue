@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2027.1.1
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -329,7 +329,7 @@ object Setup {
                     if (SimpleLayout.on)
                         listOf(
                             "Tap a photo to ring that person.",
-                            "Hold a photo to take that person off.",
+                            "Hold a photo to choose how they are called, or take them off.",
                             "Nothing on the home screen moves by accident: it is locked.",
                             "To change anything, swipe up, then Settings.",
                         )
