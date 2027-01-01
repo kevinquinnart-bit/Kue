@@ -1,0 +1,95 @@
+    2  
+    6  uid=0(root) gid=0(ro 14 Physical size: 1080x2280 Physical density: 440
+    8  ---- people, a stand-in for WhatsApp, and the version out now
+   13   should be loaded. Notifying the device.
+   88  14 people
+   89  rming Streamed Install
+Success
+   90  nn.kuephone/.MainActivity
+TotalTime: 0
+WaitTime: 31
+Complete
+  171  ['5:56 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  171  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:3}'}
+  171  ---- what happened on his: three across tried, then five again
+  196  {'dialx': '{&quot;-1004&quot;:3}', 'dialp': '{&quot;-1004&quot;:0}'}
+  218  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:0}'}
+  218  ---- updated to the new one
+  221  rming Streamed Install
+Success
+  221  ['versionName=0.1.9001']
+  230  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  230  PASS the photos fill their places | {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  232  PASS everyone is there, by their whole name | ['5:57 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  279  PASS and still do after three across and back | {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  279  ---- calling
+  285  PASS asks which | ['5:58 pm', 'Settings', 'Sam', 'Phone', 'Voice', 'Messages', 'M', 'Call Maeve?', 'No', 'Phone', 'WhatsApp']
+  290  PASS rings by WhatsApp | (['content://com.android.contacts/data/16'], 'topResumedActivity=ActivityRecord{8e4d677 u0 com.whatsapp/.Call t126}')
+  297  PASS one only on the phone has the plain question | ['5:58 pm', 'Settings', 'R', 'Ruth', 'S', 'Sinead', 'Add', 'Phone', 'Voice', 'Messages', 'A', 'Call Ann?', 'No', 'Call']
+  305  PASS rings by phone | topResumedActivity=ActivityRecord{aff88 u0 com.google.android.dialer/com.android.incallui.LegacyInCallActivity t128}
+Failed to write while dumping service activity: Broken pipe
+  316  PASS held: how they are called, ringtone, size, off | ['Maeve', 'CALL BY', 'Ask', 'Phone', 'WhatsApp', 'Ringtone', "The phone's", 'Put their photo on this page', 'Photo and name size', 'Take off quick dial']
+  327  PASS then asks only that, by WhatsApp | ['5:59 pm', 'Settings', 'R', 'Ruth', 'S', 'Sinead', 'Add', 'Phone', 'Voice', 'Messages', 'M', 'Call Maeve?', 'By WhatsApp', 'No', 'Call']
+  332  FAIL and rings by it | []
+  352  FAIL with calls not allowed, Android asks | (['5:59 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages'], 'topResumedActivity=ActivityRecord{9c80ff3 u0 art.kquinn.kuephone/.MainActivity t125}\nFailed to write while dumping service activity: Broken pipe')
+  371     nothing called Allow ['5:59 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  389     nothing called Allow ['6:00 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  399  FAIL and then it rings | []
+  401  ---- who rang
+  418  ['Add', 'Phone', 'Voice', 'Messages']
+  422     corner [{'t': '', 'b': [143, 1076, 239, 1172], 'c': True, 'p': 'art.kquinn.kuephone', 'chk': 'false'}]
+  427  PASS a tap on the count says who and when | ['Missed call', 'S', 'Sinead', '6:00pm', 'Clear', 'Open Phone']
+  427  NotificationRecord(0x08c90265: pkg=com.google.android.dialer user=UserHandle{0} id=1 tag=GroupSummary_MissedCall importance=3 key=0|com.google.android.dialer|1|GroupSummary_MissedCall|10128: Notification(channel=phone_missed_call shortcut=null contentView=null vibrate=null sound=null defaults=0x4 flags=0x219 color=0xffc0c6dd groupKey=MissedCallGroup vis=PRIVATE publicVersion=Notification(channel=phone_missed_call shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x18 color=0xffc0c6dd groupKey=MissedCallGroup vis=PRIVATE)))
+      icon=Icon(typ=RESOURCE pkg=com.google.android.dialer id=0x7f08022d)
+            number=0
+                android.title=String (Missed call)
+                android.text=String (Sinead)
+            number=0
+                android.title=String (Missed call)
+                android.text=null
+    NotificationRecord(0x0c4a2df4: pkg=com.google.android.dialer user=UserHandle{0} id=1 tag=MissedCall_content://call_log/calls/2 importance=3 key=0|com.google.android.dialer|1|MissedCall_content://call_log/calls/2|10128: Notification(channel=phone_missed_call shortcut=0r13-4E3A44322A30 contentView=null vibrate=null sound=null defaults=0x4 flags=0
+  435  PASS Clear takes it away, and the card closes | ['6:00 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  435  PASS from the phone too | NotificationChannel{mId='phone_missed_call', mName=Mis..., mDescription=, mImportance=3, mBypassDnd=false, mLockscreenVisibility=-1000, mSound=null, mLights=true, mLightColor=0, mVibration=null, mUserLockedFields=0, mUserVisibleTaskShown=false, mVibrationEnabled=true, mShowBadge=true, mDeleted=false, mDeletedTimeMs=-1, mGroup='null', mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null, mBlockableSystem=false, mAllowBubbles=-1, mImportanceLockedDefaultApp=true, mOriginalImp=3, mParent=null, mConversationId=null, mDemoted=false, mImportantConvo=false}
+        NotificationChannel{mId='TelecomMissedCalls', mName=Mis..., mDescription=, mImportance=3, mBypassDnd=false, mLockscreenVisibility=-1000, mSound=, mLights=true, mLightColor=0, mVibration=null, mUserLockedFields=0, mUserVisibleTaskShown=false, mVibrationEnabled=true, mShowBadge=true, mDeleted=false, mDeletedTimeMs=-1, mGroup='null', mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null, mBlockableSystem=false, mAllowBubbles=-1, mImportanceLockedDefaultApp=true, mOriginalImp=3, mParent=null, mConversatio
+  476     corner [{'t': '', 'b': [143, 1076, 239, 1172], 'c': True, 'p': 'art.kquinn.kuephone', 'chk': 'false'}]
+  481  PASS three calls from two people | ['3 missed calls', 'S', 'Sinead (2)', '6:01pm', 'T', 'Tom', '6:01pm', 'Clear', 'Open Phone']
+  486  PASS a tap rings them back, asking first | ['T', 'Clear', 'Open Phone', 'T', 'Call Tom?', 'No', 'Call']
+  504  PASS the button itself still opens Phone | (['Call with', 'Phone', 'WhatsApp'], 'topResumedActivity=ActivityRecord{9c80ff3 u0 art.kquinn.kuephone/.MainActivity t125}\nFailed to write while dumping service activity: Broken pipe')
+  506  ---- ringtones
+  507  ('content://media/internal/audio/media/36?title=Flutey%20Phone&canonical=1', 'No result found.')
+  513  ['Settings', "The phone's", "KuePhone's"]
+  532     nothing called KuePhone settings ['Settings', "The phone's", "KuePhone's"]
+  539  ['6:02 pm', '100', 'Settings', 'Home screen style', 'Simple', 'Account', 'No account needed', 'KuePhone', 'Your home screen · 4 across', 'Look and feel', 'Text size 4 of 5', 'Notifications', 'Update notice: on · dots: on', 'Backup and sync', "Kept by Android's own backup", 'Privacy and storage', 'No server, no tracking', 'Your Kue apps', '0 of 12 on this phone']
+  565  PASS the list of them | ['Ringtone', 'Tap one to hear it', 'Flutey Phone', 'Now', 'Low and clear', 'Easiest to hear if high notes are hard', 'Old telephone', 'Two bells, ring ring', 'Marimba', 'Warm and bouncy', 'Harp', 'Running up the strings', 'Jig', 'A tin whistle tune', 'Church bells', 'Six bells in turn']
+  569  PASS Low and clear is heard, as a ringtone | ['  AudioPlaybackConfiguration piid:191 deviceId:2 type:android.media.MediaPlayer u/pid:10193/8979 state:started attr:AudioAttributes: usage=USAGE_NOTIFICATION_RINGTONE content=CONTENT_TYPE_MUSIC flags=0x800 tags= bundle=null sessionId:241 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}']
+  572  PASS Jig is heard, as a ringtone | ['  AudioPlaybackConfiguration piid:199 deviceId:2 type:android.media.MediaPlayer u/pid:10193/8979 state:started attr:AudioAttributes: usage=USAGE_NOTIFICATION_RINGTONE content=CONTENT_TYPE_MUSIC flags=0x800 tags= bundle=null sessionId:249 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x1, sampleRate=44100}']
+  581  ['KuePhone', '0.1.9001', 'Allow modifying system settings', 'This permission allows an app to modify system settings.', 'Navigate up', 'Modify system settings'] topResumedActivity=ActivityRecord{f3b58ca u0 com.android.settings/.spa.SpaActivity t129}
+Failed to write while dumping service activity: Broken pipe
+  593  ('content://0@media/external_primary/audio/media/1000000018', 'Row: 0 _id=1000000018, title=Kue Jig, is_ringtone=1, relative_path=Ringtones/')
+  593  PASS it is the phone's ringtone now | ('content://0@media/external_primary/audio/media/1000000018', 'Row: 0 _id=1000000018, title=Kue Jig, is_ringtone=1, relative_path=Ringtones/')
+  595  ['Ringtone', 'Tap one to hear it', 'Low and clear', 'Easiest to hear if high notes are hard', 'Old telephone', 'Two bells, ring ring', 'Marimba', 'Warm and bouncy', 'Harp', 'Running up the strings', 'Jig', 'A tin whistle tune', 'Church bells', 'Six bells in turn', 'Music box', 'A little waltz']
+  602  PASS the phone rings with it | ['  AudioPlaybackConfiguration piid:263 deviceId:2 type:android.media.MediaPlayer u/pid:1000/523 state:started attr:AudioAttributes: usage=USAGE_NOTIFICATION_RINGTONE content=CONTENT_TYPE_SONIFICATION flags=0x800 tags= bundle=null sessionId:321 mutedState:none  FormatInfo{isSpatialized=false, channelMask=0x0, sampleRate=0}']
+  627  Row: 0 display_name=Ann, custom_ringtone=NULL
+Row: 1 display_name=Christopher, custom_ringtone=NULL
+Row: 2 display_name=Dan, custom_ringtone=NULL
+Row: 3 display_name=Eva, custom_ringtone=NULL
+Row: 4 display_name=Joe, custom_ringtone=NULL
+Row: 5 display_name=Liz, custom_ringtone=NULL
+Row: 6 display_name=Maeve, custom_ringtone=NULL
+Row: 7 display_name=Max, custom_ringtone=NULL
+Row: 8 display_name=Niamh, custom_ringtone=NULL
+Row: 9 display_name=Oisin, custom_ringtone=NULL
+Row: 10 display_name=Ruth, custom_ringtone=content://media/external_primary/audio/media/1000000019
+Row: 11 display_name=Sam, custom_ringtone=NULL
+Row: 12 display_name=Sinead, custom_ringtone=NULL
+Row: 13 display_name=Tom, custom_ringtone=NULL
+  627  PASS Ruth has her own | 
+  629  ---- sizes, and a restart
+  647  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{&quot;-1004&quot;:17}'}
+  647  PASS the names are bigger by themselves | {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{&quot;-1004&quot;:17}'}
+  654  PASS all kept | ({'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{&quot;-1004&quot;:17}'}, ['callWays">{&quot;7&quot;:&quot;com.whatsapp&quot;}</string>'])
+  654  PASS nothing stopped | []
+  654  ==== IN ALL 24 of 27
+  654  NOT RIGHT: and rings by it
+  654  NOT RIGHT: with calls not allowed, Android asks
+  654  NOT RIGHT: and then it rings

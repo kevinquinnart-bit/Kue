@@ -1,0 +1,31 @@
+1 Jan 17:55:05  KuePhone started (0.1.9000)
+1 Jan 17:55:05  Android's record: no new endings since the last look
+1 Jan 17:55:05  Rows of apps put on page 1 with that page's apps in them
+1 Jan 17:55:05  daily backup kept: KuePhone-2027-01-01.json
+1 Jan 17:55:06  starter layout: dock 5, Kue apps 1
+1 Jan 17:55:06  phone folders made one: none found
+1 Jan 17:55:06  misc: moved 0
+1 Jan 17:55:06  new app art.kquinn.kuephone: on your KuePhone home screen
+1 Jan 17:55:06  new app com.whatsapp: in your rows of apps
+1 Jan 17:55:06  filed 20 apps that were in no folder: Calendar in Office, Camera in Photos & Camera, Chrome in Browsers, Clock in Tools, Contacts in Phone & Messages, Drive in Office, Files in Tools, Gmail in Office, Google in Google, KuePhone in Kue, Maps in Travel, Messages in Phone & Messages, Phone in Phone & Messages, Photos in Photos & Camera, Settings in Developer, TMoble in Tools, Voice Search in Google, WhatsApp in Phone & Messages, YouTube in Music & Video, YT Music in Music & Video
+1 Jan 17:55:06  Voice put in the dock
+1 Jan 17:55:06  misc after look-up: moved 0
+1 Jan 17:55:06  sorted 20 apps into 10 folders
+1 Jan 17:55:07  calendar for the dashboard: 0 events today and tomorrow (0 today). Calendars on the phone: none
+1 Jan 17:55:09  calendar for the dashboard: 0 events today and tomorrow (0 today). Calendars on the phone: none
+1 Jan 17:55:15  KuePhone started (0.1.9000)
+1 Jan 17:55:15  Android's record: no new endings since the last look
+1 Jan 17:55:17  misc after look-up: moved 0
+1 Jan 17:55:17  calendar for the dashboard: 0 events today and tomorrow (0 today). Calendars on the phone: none
+1 Jan 17:55:47  profile: Simple (by hand)
+1 Jan 17:57:16  KuePhone started (0.1.9001)
+1 Jan 17:57:16  Android ended KuePhone at 1 Jan 17:57:16: another reason Android didn't name · showing · memory 67 MB · Android says: [INVALID START] [INVALID START] killedByAm=true;No entry in mProcessNames;pendingStart=false;
+1 Jan 17:57:18  misc after look-up: moved 0
+1 Jan 17:59:09  KuePhone started (0.1.9001)
+1 Jan 17:59:09  Android ended KuePhone at 1 Jan 17:59:09: a permission was changed · showing · memory 45 MB · Android says: permissions revoked
+1 Jan 17:59:11  misc after look-up: moved 0
+1 Jan 17:59:21  call by com.whatsapp: Permission Denial: starting Intent { act=android.intent.action.VIEW dat=content://com.android.contacts/... typ=vnd.android.cursor.item/vnd.com.whatsapp.voip.call flg=0x10000000 pkg=com.whatsapp cmp=com.whatsapp/.Call } from ProcessRecord{51ae7ae 8979:art.kquinn.kuephone/u0a193} (pid=8979, uid=10193) requires android.permission.CALL_PHONE
+1 Jan 17:59:22  permission yes: true
+1 Jan 18:04:23  KuePhone started (0.1.9001)
+1 Jan 18:04:23  Android ended KuePhone at 1 Jan 18:04:22: stopped by you (force stop or swiped away) · showing · memory 43 MB · Android says: [FORCE STOP] stop art.kquinn.kuephone due to from pid 11193
+1 Jan 18:04:24  misc after look-up: moved 0
