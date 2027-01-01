@@ -397,10 +397,12 @@ object Styles {
             val usual = minOf(h * 0.5f, 44f, if (line.isNotEmpty()) w * 0.22f else 44f)
             val beside = minOf(usual * by, h)
             val room = if (aside) w - beside * 1.3f - 6f else w - 4f
+            // A bigger icon of its own doesn't make its word smaller than the others in the line, while it fits.
+            val shared = if (aside) w - minOf(usual, beside) * 1.3f - 6f else room
             val most = if (aside) maxOf(usual * 0.62f, 13f) else minOf(h * 0.2f, 20f)
             val text =
                 if (s.asked) minOf(maxOf(most, 11f) * said, room / long).coerceAtLeast(9f)
-                else letters(minOf(most * said, room / long))
+                else letters(minOf(most * said, shared / long, room / across(word, bold = false)))
             // Too small for a word that can be read: the icon alone, filling it. In a narrow one always, so that ones
             // beside each other match whatever their names.
             val says = s.asked || s.word && roomForWord(h, aside) && text > 0f && (!aside || w >= 92f)
