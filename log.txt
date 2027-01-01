@@ -1,0 +1,162 @@
+    1  restarting adbd as root
+    6  uid=0(root) gid=0(ro 14 Physical size: 1080x2280 Physical density: 440
+    8  ---- people, a stand-in for WhatsApp, and the version out now
+   10   should be loaded. Notifying the device.
+   84  14 people
+   85  rming Streamed Install
+Success
+   86  nn.kuephone/.MainActivity
+TotalTime: 0
+WaitTime: 41
+Complete
+  173  ['8:26 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  173  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  173  ---- updated to the new one
+  176  rming Streamed Install
+Success
+  177  ['versionName=0.1.9001']
+  186  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  186  PASS the photos fill their places | {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  188  PASS everyone is there, by their whole name | ['8:26 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  188  ---- a message said aloud, to a stand-in that hears what it is told to
+  188   should be loaded. Notifying the device.
+  188  <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="whatsapp" value="false" />
+    <boolean name="slow" value="true" />
+    
+    <boolean name="speaks" value="true" />
+    <boolean name="onDevice" value="true" />
+    <boolean name="inDock1" value="true" />
+    <int name="readNew" value="0" />
+<boolean name="onDevice" value="false" /><int name="speed" value="1" /></map>
+  205      2 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'Who would you like to message?', 'Listen', 'Stop']
+  207      5 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'Who would you like to message?', 'One moment', 'Stop']
+  210      7 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'Who would you like to message?', 'Speak now', 'Stop']
+  216      13 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'Who would you like to message?', '“Maeve”', 'Speak now', 'Stop']
+  218      16 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'M', 'Would you like to send a message to Maeve?', '“Maeve”', 'Listen', 'No', 'Yes']
+  225      22 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'M', 'Would you like to send a message to Maeve?', 'Speak now', 'No', 'Yes']
+  229      27 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'M', 'Would you like to send a message to Maeve?', '“yes”', 'Speak now', 'No', 'Yes']
+  232      29 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'Yes', 'Listen', 'Stop', 'Done']
+  236      34 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'M', 'What would you like to say to Maeve?', 'Speak now', 'Stop']
+  239      37 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'I', 'Speak now', 'Stop', 'Done']
+  242      39 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'I am on my way', 'Speak now', 'Stop', 'Done']
+  246      44 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'I am on my way', '“I am on my way”', 'Is that the full message?', 'Listen', 'Add more', 'Yes']
+  253      50 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'I am on my way', 'Is that the full message?', 'Speak now', 'Add more', 'Yes']
+  256      53 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'I am on my way', '“no”', 'Is that the full message?', 'Speak now', 'Add more', 'Yes']
+  258      55 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'I am on my way No', 'Listen', 'Stop', 'Done']
+  263      60 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'I am on my way', 'What would you like to add?', 'Speak now', 'Stop']
+  266      63 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'I am on my way With', 'Speak now', 'Stop', 'Done']
+  268      66 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'I am on my way With the cake', 'Speak now', 'Stop', 'Done']
+  273      70 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'I am on my way With the cake', '“With the cake”', 'Is that the full message?', 'Listen', 'Add more', 'Yes']
+  279      77 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'I am on my way With the cake', 'Is that the full message?', 'Speak now', 'Add more', 'Yes']
+  282      80 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'I am on my way With the cake', '“yes”', 'Is that the full message?', 'Speak now', 'Add more', 'Yes']
+  285      82 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'I am on my way With the cake', '“Yes”', 'Are you happy with that?', 'Listen', 'No', 'Change', 'Send']
+  297      95 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'I am on my way With the cake', 'Are you happy with that?', 'Speak now', 'No', 'Change', 'Send']
+  300      98 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'I am on my way With the cake', '“yes”', 'Are you happy with that?', 'Speak now', 'No', 'Change', 'Send']
+  303      100 ['Messages', 'No messages yet', 'Speak a message', 'Write a message', 'I am on my way With the cake', 'Maeve', 'Listen', 'Stop']
+  305      103 ['Messages', 'I am on my way With the cake', 'Speak a message', 'Write a message', 'I am on my way With the cake', 'Maeve', 'Listen', 'Stop']
+  308      105 ['Messages', 'I am on my way With the cake', 'Speak a message', 'Write a message', 'I am on my way With the cake', 'Your message has been sent.']
+  316  --------- beginning of main
+01-01 20:26:32.239  7995  7995 I EAR     : will hear [-, Maeve, yes, I am on my way, -, no, with the cake, -, yes, yes]
+01-01 20:26:39.177  7995  7995 I EAR     : listening, next is -
+01-01 20:26:43.738  7995  7995 I EAR     : listening, next is Maeve
+01-01 20:26:47.241  7995  7995 I EAR     : hears Maeve
+01-01 20:26:55.781  7995  7995 I EAR     : listening, next is yes
+01-01 20:26:59.282  7995  7995 I EAR     : hears yes
+01-01 20:27:06.471  7995  7995 I EAR     : listening, next is I am on my way
+01-01 20:27:09.974  7995  7995 I EAR     : hears I am on my way
+01-01 20:27:12.559  7995  7995 I EAR     : listening, next is -
+01-01 20:27:22.973  7995  7995 I EAR     : listening, next is no
+01-01 20:27:26.477  7995  7995 I EAR     : hears no
+01-01 20:27:33.238  7995  7995 I EAR     : listening, next is with the cake
+01-01 20:27:36.741  7995  7995 I EAR     : hears with the cake
+01-01 20:27:39.310  7995  7995 I EAR     : listening, next is -
+01-01 20:27:49.618  7995  7995 I EAR     : listening, next is yes
+01-01 20:27:53.120  7995  7995 I EAR     : hears yes
+01-01 20:28:07.747  7995  7995 I EAR     : listening, next is yes
+01-01 20:28:11.251  7995  7995 I EAR
+  316  PASS on the screen: Speak now | 
+  316  PASS on the screen: Who would you like to message? | 
+  316  PASS on the screen: Would you like to send a message to Maeve? | 
+  316  PASS on the screen: What would you like to say to Maeve? | 
+  316  PASS on the screen: Is that the full message? | 
+  316  PASS on the screen: Add more | 
+  316  PASS on the screen: What would you like to add? | 
+  316  FAIL on the screen: I am on my way with the cake | 
+  316  PASS on the screen: Are you happy with that? | 
+  316  FAIL on the screen: Sending your message to Maeve now. | 
+  316  PASS on the screen: Your message has been sent. | 
+  316  PASS it waited through a silence | 10
+  318  FAIL and the whole message went | Row: 0 address=07700900106, type=2, body=I am on my way With the cake
+  323  FAIL back on Messages, with it there | ['Messages', 'M', 'Maeve', '8:28pm', 'I am on my way With the cake', "Open the phone's messages app", 'Speak a message', 'Write a message']
+  334      2 ['Maeve', 'M', 'I am on my way With the cake', 'Today', 'Speak it', 'Send', 'M', 'What would you like to say to Maeve?', 'Listen', 'Stop']
+  336      4 ['Maeve', 'M', 'I am on my way With the cake', 'Today', 'Speak it', 'Send', 'M', 'What would you like to say to Maeve?', 'One moment', 'Stop']
+  339      7 ['Maeve', 'M', 'I am on my way With the cake', 'Today', 'Speak it', 'Send', 'M', 'What would you like to say to Maeve?', 'Speak now', 'Stop']
+  341      9 ['Maeve', 'M', 'I am on my way With the cake', 'Today', 'Speak it', 'Send', 'See you at six', 'Speak now', 'Stop', 'Done']
+  348      16 ['Maeve', 'M', 'I am on my way With the cake', 'Today', 'Speak it', 'Send', 'See you at six', '“See you at six”', 'Is that the full message?', 'Listen', 'Add more', 'Yes']
+  354      23 ['Maeve', 'M', 'I am on my way With the cake', 'Today', 'Speak it', 'Send', 'See you at six', 'Is that the full message?', 'Speak now', 'Add more', 'Yes']
+  357      25 ['Maeve', 'M', 'I am on my way With the cake', 'Today', 'Speak it', 'Send', 'See you at six', '“yes”', 'Is that the full message?', 'Speak now', 'Add more', 'Yes']
+  360      28 ['Maeve', 'M', 'I am on my way With the cake', 'Today', 'Speak it', 'Send', 'See you at six', '“Yes”', 'Are you happy with that?', 'Listen', 'No', 'Change', 'Send']
+  370      38 ['Maeve', 'M', 'I am on my way With the cake', 'Today', 'Speak it', 'Send', 'See you at six', 'Are you happy with that?', 'Speak now', 'No', 'Change', 'Send']
+  375      43 ['Maeve', 'M', 'I am on my way With the cake', 'Today', 'Speak it', 'Send', 'See you at six', '“no”', 'Are you happy with that?', 'Speak now', 'No', 'Change', 'Send']
+  377      46 ['Maeve', 'M', 'I am on my way With the cake', 'Today', 'Speak it', 'Send', 'See you at six', '“No”', 'Would you like to say it again?', 'Listen', 'No', 'Yes']
+  382      50 ['Maeve', 'M', 'I am on my way With the cake', 'Today', 'Speak it', 'Send', 'See you at six', 'Would you like to say it again?', 'Speak now', 'No', 'Yes']
+  384      52 ['Maeve', 'M', 'I am on my way With the cake', 'Today', 'Speak it', 'Send', 'See you at six', '“no”', 'Would you like to say it again?', 'Speak now', 'No', 'Yes']
+  387      55 ['Maeve', 'M', 'I am on my way With the cake', 'Today', 'Speak it', 'Send', 'OK. Nothing was sent.', 'Listen', 'Stop']
+  397  --------- beginning of main
+01-01 20:28:41.479  7995  7995 I EAR     : will hear [See you at six, -, yes, no, no]
+01-01 20:28:48.181  7995  7995 I EAR     : listening, next is See you at six
+01-01 20:28:51.682  7995  7995 I EAR     : hears See you at six
+01-01 20:28:54.252  7995  7995 I EAR     : listening, next is -
+01-01 20:29:04.586  7995  7995 I EAR     : listening, next is yes
+01-01 20:29:08.090  7995  7995 I EAR     : hears yes
+01-01 20:29:21.743  7995  7995 I EAR     : listening, next is no
+01-01 20:29:25.246  7995  7995 I EAR     : hears no
+01-01 20:29:32.579  7995  7995 I EAR     : listening, next is no
+01-01 20:29:36.082  7995  7995 I EAR     : hears no
+  398  PASS told no, nothing goes | 
+  419      2 ['8:30 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'T', 'What would you like to say to Tom?', 'Listen', 'Stop']
+  423      7 ['8:30 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'T', 'What would you like to say to Tom?', 'Speak now', 'Stop']
+  426      9 ['8:30 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'I', 'Speak now', 'Stop', 'Done']
+  429      12 ['8:30 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'I am home now', 'Speak now', 'Stop', 'Done']
+  433      17 ['8:30 pm', '100', 'Settings', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'I am home now', '“I am home now”', 'Is that the full message?', 'Listen', 'Add more', 'Yes']
+  438      21 ['8:30 pm', '100', 'Settings', 'L', 'Liz', 'M', 'Maeve', 'M', 'N', 'O', 'R', 'S', 'S', 'T', 'Messages', '1', 'I am home now', 'Is that the full message?', 'One moment', 'Add more', 'Yes']
+  440      23 ['8:30 pm', '100', 'Settings', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'I am home now', 'Is that the full message?', 'Speak now', 'Add more', 'Yes']
+  443      26 ['8:30 pm', '100', 'Settings', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'I am home now', '“yes”', 'Is that the full message?', 'Speak now', 'Add more', 'Yes']
+  445      29 ['8:30 pm', '100', 'Settings', 'Ann', 'Christopher', 'Dan', 'Eva', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'I am home now', '“Yes”', 'Are you happy with that?', 'Listen', 'No', 'Change', 'Send']
+  456      40 ['8:30 pm', '100', 'Settings', 'Ann', 'Christopher', 'Dan', 'Eva', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'I am home now', 'Are you happy with that?', 'Speak now', 'No', 'Change', 'Send']
+  459      42 ['8:30 pm', '100', 'Settings', 'Ann', 'Christopher', 'Dan', 'Eva', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'I am home now', '“yes”', 'Are you happy with that?', 'Speak now', 'No', 'Change', 'Send']
+  462      45 ['8:30 pm', '100', 'Settings', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'I am home now', 'Tom', 'Listen', 'Stop']
+  464      47 ['8:30 pm', '100', 'Settings', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', 'I am home now', 'Tom', 'Listen', 'Stop']
+  466      50 ['8:30 pm', '100', 'Settings', 'Liz', 'Maeve', 'Max', 'Niamh', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages', 'I am home now', 'Your message has been sent.']
+  475  --------- beginning of main
+01-01 20:30:06.383  7995  7995 I EAR     : will hear [I am home now, -, yes, yes]
+01-01 20:30:13.300  7995  7995 I EAR     : listening, next is I am home now
+01-01 20:30:16.805  7995  7995 I EAR     : hears I am home now
+01-01 20:30:19.362  7995  7995 I EAR     : listening, next is -
+01-01 20:30:29.697  7995  7995 I EAR     : listening, next is yes
+01-01 20:30:33.201  7995  7995 I EAR     : hears yes
+01-01 20:30:46.489  7995  7995 I EAR     : listening, next is yes
+01-01 20:30:49.992  7995  7995 I EAR     : hears yes
+  476  PASS a new message answered aloud from its card | 8:30 pm / 100 / Settings / A / Ann / C / Christopher / D / Dan / E / Eva / J / Joe / L / Liz / M / Maeve / M / Max / N / Niamh / O / Oisin / R / S / S / T / Messages / 1 / T / What would you like to say to Tom? / Listen / Stop / 8:30 pm / 100 / Settings / A / Ann / C / Christopher / D / Dan / E / Eva / J / Joe / L / Liz / M / Maeve / M / Max / N / Niamh / O / Oisin / R / S / S / T / Messages / 1 / T / What would you like to say to Tom? / Speak now / Stop / 8:30 pm / 100 / Settings / A / Ann / C / Christopher / D / Dan / E / Eva / J / Joe / L / Liz / M / Maeve / M / Max / N / Niamh / O / Oisin 
+  480  PASS and it is no longer new | 
+  487      2 ['8:31 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', 'Who would you like to call or message?', 'Listen', 'Stop']
+  491      7 ['8:31 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', 'Who would you like to call or message?', 'Speak now', 'Stop']
+  494      10 ['8:31 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', 'Who would you like to call or message?', '“call”', 'Speak now', 'Stop']
+  497      12 ['8:31 pm', '100', 'Settings', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', 'A', 'Would you like to call Ann?', '“Call Ann”', 'Listen', 'No', 'Yes']
+  501      17 ['8:31 pm', '100', 'Settings', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', 'A', 'Would you like to call Ann?', 'Speak now', 'No', 'Yes']
+  504      19 ['8:31 pm', '100', 'Settings', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', 'A', 'Would you like to call Ann?', '“yes”', 'Speak now', 'No', 'Yes']
+  519  --------- beginning of main
+01-01 20:31:14.397  7995  7995 I EAR     : will hear [call Ann, yes]
+01-01 20:31:21.632  7995  7995 I EAR     : listening, next is call Ann
+01-01 20:31:25.136  7995  7995 I EAR     : hears call Ann
+01-01 20:31:32.178  7995  7995 I EAR     : listening, next is yes
+01-01 20:31:35.683  7995  7995 I EAR     : hears yes
+  523  PASS a call by voice | 8:31 pm / 100 / Settings / A / Ann / C / Christopher / D / Dan / E / Eva / J / Joe / L / Liz / M / Maeve / M / Max / N / Niamh / O / Oisin / R / S / S / T / Messages / Who would you like to call or message? / Listen / Stop / 8:31 pm / 100 / Settings / A / Ann / C / Christopher / D / Dan / E / Eva / J / Joe / L / Liz / M / Maeve / M / Max / N / Niamh / O / Oisin / R / S / S / T / Messages / Who would you like to call or message? / Speak now / Stop / 8:31 pm / 100 / Settings / A / Ann / C / Christopher / D / Dan / E / Eva / J / Joe / L / Liz / M / Maeve / M / Max / N / Niamh / O / Oisin / R / S 
+  527  PASS nothing stopped | []
+  527  ==== IN ALL 17 of 21
+  527  NOT RIGHT: on the screen: I am on my way with the cake
+  527  NOT RIGHT: on the screen: Sending your message to Maeve now.
+  527  NOT RIGHT: and the whole message went
+  527  NOT RIGHT: back on Messages, with it there
