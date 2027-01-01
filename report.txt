@@ -1,0 +1,39 @@
+1 Jan 20:53:38  KuePhone started (0.1.9000)
+1 Jan 20:53:38  Android's record: no new endings since the last look
+1 Jan 20:53:38  Rows of apps put on page 1 with that page's apps in them
+1 Jan 20:53:38  daily backup kept: KuePhone-2027-01-01.json
+1 Jan 20:53:40  new app art.kquinn.kuephone: in your rows of apps
+1 Jan 20:53:40  new app com.whatsapp: in your rows of apps
+1 Jan 20:53:41  filed 20 apps that were in no folder: Calendar in Office, Camera in Photos & Camera, Chrome in Browsers, Clock in Tools, Contacts in Phone & Messages, Drive in Office, Files in Tools, Gmail in Office, Google in Google, KuePhone in Kue, Maps in Travel, Messages in Phone & Messages, Phone in Phone & Messages, Photos in Photos & Camera, Settings in Developer, TMoble in Tools, Voice Search in Google, WhatsApp in Phone & Messages, YouTube in Music & Video, YT Music in Music & Video
+1 Jan 20:53:41  calendar for the dashboard: 0 events today and tomorrow (0 today). Calendars on the phone: none
+1 Jan 20:53:41  health connect steps one by one: The coroutine scope left the composition
+1 Jan 20:53:41  health connect steps: The coroutine scope left the composition
+1 Jan 20:53:41  calendar for the dashboard: 0 events today and tomorrow (0 today). Calendars on the phone: none
+1 Jan 20:53:42  phone folders made one: Contacts, Messages, Phone, WhatsApp
+1 Jan 20:53:42  misc: moved 0
+1 Jan 20:53:42  Voice put in the dock
+1 Jan 20:53:42  misc after look-up: moved 0
+1 Jan 20:53:42  sorted 20 apps into 10 folders
+1 Jan 20:53:42  health connect calories: The coroutine scope left the composition
+1 Jan 20:53:42  calendar for the dashboard: 0 events today and tomorrow (0 today). Calendars on the phone: none
+1 Jan 20:53:46  KuePhone started (0.1.9000)
+1 Jan 20:53:46  Android's record: no new endings since the last look
+1 Jan 20:53:47  misc after look-up: moved 0
+1 Jan 20:53:47  calendar for the dashboard: 0 events today and tomorrow (0 today). Calendars on the phone: none
+1 Jan 20:54:19  profile: Simple (by hand)
+1 Jan 20:55:00  KuePhone started (0.1.9001)
+1 Jan 20:55:00  Android ended KuePhone at 1 Jan 20:54:58: an update went on · showing · memory 51 MB · Android says: stop art.kquinn.kuephone due to installPackageLI
+1 Jan 20:55:02  misc after look-up: moved 0
+1 Jan 20:56:05  KuePhone started (0.1.9001)
+1 Jan 20:56:05  Android ended KuePhone at 1 Jan 20:56:05: a permission was changed · showing · memory 37 MB · Android says: permissions revoked
+1 Jan 20:56:07  misc after look-up: moved 0
+1 Jan 20:56:17  call by com.whatsapp: Permission Denial: starting Intent { act=android.intent.action.VIEW dat=content://com.android.contacts/... typ=vnd.android.cursor.item/vnd.com.whatsapp.voip.call flg=0x10000000 pkg=com.whatsapp cmp=com.whatsapp/.Call } from ProcessRecord{9194ebe 8653:art.kquinn.kuephone/u0a193} (pid=8653, uid=10193) requires android.permission.CALL_PHONE
+1 Jan 20:56:17  permission yes: true
+1 Jan 20:56:25  KuePhone started (0.1.9001)
+1 Jan 20:56:25  Android ended KuePhone at 1 Jan 20:56:25: a permission was changed · showing · memory 37 MB · Android says: permissions revoked
+1 Jan 20:56:26  misc after look-up: moved 0
+1 Jan 20:56:37  call by com.whatsapp: Permission Denial: starting Intent { act=android.intent.action.VIEW dat=content://com.android.contacts/... typ=vnd.android.cursor.item/vnd.com.whatsapp.voip.call flg=0x10000000 pkg=com.whatsapp cmp=com.whatsapp/.Call } from ProcessRecord{304b7d7 8870:art.kquinn.kuephone/u0a193} (pid=8870, uid=10193) requires android.permission.CALL_PHONE
+1 Jan 20:56:45  permission yes: true
+1 Jan 20:58:49  KuePhone started (0.1.9001)
+1 Jan 20:58:49  Android ended KuePhone at 1 Jan 20:58:48: stopped by you (force stop or swiped away) · showing · memory 37 MB · Android says: [FORCE STOP] stop art.kquinn.kuephone due to from pid 9914
+1 Jan 20:58:50  misc after look-up: moved 0
