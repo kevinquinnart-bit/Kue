@@ -114,10 +114,12 @@ object Dialler {
 
     /** Tells Android it is there, or isn't. */
     fun sync(context: Context) {
-        val want =
-            if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         if (BuildConfig.STORE) return
         for (c in listOf(DiallerActivity::class.java, CallActivity::class.java, CallLine::class.java)) runCatching {
+            // The call's page is for calls by WhatsApp as well.
+            val want =
+                if (on || c == CallActivity::class.java) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             val n = ComponentName(context, c)
             if (context.packageManager.getComponentEnabledSetting(n) != want)
                 context.packageManager.setComponentEnabledSetting(n, want, PackageManager.DONT_KILL_APP)
@@ -1000,6 +1002,14 @@ object Dialler {
         if (Phone.dialler && Ear.can)
             KueSettings.Go("Record calls", remember(CallTape.changes, Ear.now) { CallTape.standing(context) }, K.look) {
                 Nav.sheet = Sheet.CallTape
+            }
+        if (AppCall.here())
+            KueSettings.Go(
+                "WhatsApp calls",
+                remember(Nav.resumes, KueAccess.on) { AppCall.standing(context) },
+                K.look,
+            ) {
+                Nav.sheet = Sheet.StayCalls
             }
         KueSettings.Go(
             "Spam calls",

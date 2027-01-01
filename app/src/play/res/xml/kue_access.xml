@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KuePhone's accessibility helper: global actions only (lock screen, recent apps, screenshot, power menu).
+     It asks for no events and reads nothing on the screen. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeAnnouncement"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/access_about"
+    android:notificationTimeout="1000" />
