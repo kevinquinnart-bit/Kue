@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2027.1.1
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -316,7 +316,7 @@ object Dialler {
 
     /** The missed calls have been looked at. */
     @SuppressLint("MissingPermission")
-    private fun looked(context: Context) {
+    internal fun looked(context: Context) {
         runCatching {
             context.contentResolver.update(
                 CallLog.Calls.CONTENT_URI,
@@ -332,7 +332,7 @@ object Dialler {
             runCatching { context.getSystemService(TelecomManager::class.java).cancelMissedCallsNotification() }
     }
 
-    private fun whenWas(t: Long): String {
+    internal fun whenWas(t: Long): String {
         val d = Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).toLocalDate()
         val today = LocalDate.now()
         return when {
@@ -450,7 +450,7 @@ object Dialler {
     }
 
     @Composable
-    private fun Round(icon: String, label: String, colour: Color = K.CallGreen, onTap: () -> Unit) {
+    internal fun Round(icon: String, label: String, colour: Color = K.CallGreen, onTap: () -> Unit) {
         Box(
             Modifier.offset(x = 12.dp)
                 .size(48.dp)

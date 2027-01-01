@@ -1,4 +1,4 @@
-// v2026.12.27.5
+// v2027.1.1
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -36,11 +36,14 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -461,7 +464,7 @@ object Voice {
 
         override suspend fun call(who: VoiceWords.Who, by: String?): String? {
             val p = withContext(Dispatchers.IO) { Contacts.person(app, who.id) }
-            val pkg = by ?: Phone.dialBy
+            val pkg = by ?: Calls.byOf(who.id)
             if (pkg.isNotEmpty() && pkg != Calls.PHONE) {
                 val way = withContext(Dispatchers.IO) { Calls.ways(app, who.id) }.firstOrNull { it.pkg == pkg }
                 if (way != null) {
@@ -1011,9 +1014,13 @@ object Voice {
         }
     }
 
-    /** One question over everything: a face, large words, and a large no and yes. */
+    /** One way to say yes: its [word], a picture of its own in place of the green handset, and what it does. */
+    class Answer(val word: String, val picture: (@Composable () -> Unit)? = null, val go: () -> Unit)
+
+    /** One question over everything: a face, large words, a large no, and a large yes for each of [answers]. */
+    @OptIn(ExperimentalLayoutApi::class)
     @Composable
-    fun Question(who: VoiceWords.Who, words: String, under: String, yes: String, onNo: () -> Unit, onYes: () -> Unit) {
+    fun Question(who: VoiceWords.Who, words: String, under: String, answers: List<Answer>, onNo: () -> Unit) {
         Box(
             with(KueMotion) { Modifier.fillMaxSize().fadesIn() }
                 .background(K.Page)
@@ -1039,26 +1046,44 @@ object Voice {
                     )
                     if (under.isNotEmpty()) Words(under, 17, K.Soft, centre = true)
                 }
-                Row(Modifier.fillMaxWidth().height(116.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    Round(KueSettings.Icons.CROSS, "No", K.CallRed, Color.White, onNo)
-                    Round(PhoneIcons.CALL, yes, K.CallGreen, Color.White, onYes)
+                FlowRow(
+                    Modifier.fillMaxWidth().heightIn(min = 116.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    maxItemsInEachRow = 3,
+                ) {
+                    Round(KueSettings.Icons.CROSS, "No", K.CallRed, Color.White, onTap = onNo)
+                    for (a in answers) Round(PhoneIcons.CALL, a.word, K.CallGreen, Color.White, a.picture, a.go)
                 }
                 Spacer(Modifier.height(24.dp))
             }
         }
     }
 
+    /** How big across a large round button is. */
+    val ROUND = 80.dp
+
+    /** A large round button with its word under it: [icon] on [colour], or [picture] in place of both. */
     @Composable
-    internal fun Round(icon: String, word: String, colour: Color, ink: Color, onTap: () -> Unit) {
+    internal fun Round(
+        icon: String,
+        word: String,
+        colour: Color,
+        ink: Color,
+        picture: (@Composable () -> Unit)? = null,
+        onTap: () -> Unit,
+    ) {
         Column(
             Modifier.clip(RoundedCornerShape(24.dp))
                 .clickable(role = Role.Button, onClickLabel = word, onClick = onTap)
                 .padding(horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.size(80.dp).clip(CircleShape).background(colour), contentAlignment = Alignment.Center) {
-                KueSettings.Icon(icon, 40.dp, ink, 2.6f)
-            }
+            if (picture != null) picture()
+            else
+                Box(Modifier.size(ROUND).clip(CircleShape).background(colour), contentAlignment = Alignment.Center) {
+                    KueSettings.Icon(icon, 40.dp, ink, 2.6f)
+                }
             Spacer(Modifier.height(4.dp))
             Words(word, 17, K.Ink, bold = true)
         }

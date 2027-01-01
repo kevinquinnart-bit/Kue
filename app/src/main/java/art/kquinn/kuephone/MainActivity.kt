@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2027.1.1
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -154,6 +154,7 @@ class MainActivity : ComponentActivity() {
             Report.note("permission yes: $yes")
             Nav.resumes++
             Voice.permitted(this, yes)
+            Calls.permitted(this, yes)
         }
 
     private val askSome =

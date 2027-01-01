@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2027.1.1
 package art.kquinn.kuephone
 
 import kotlin.math.roundToInt
@@ -330,6 +330,7 @@ internal fun Layout.forgetting(ids: Set<Int>): Layout =
         dials = dials - ids,
         dialAcross = dialAcross - ids,
         dialPhoto = dialPhoto - ids,
+        dialName = dialName - ids,
         dialNext = (dialNext - ids).filterValues { it !in ids },
         boxes = boxes - ids,
         boxRows = boxRows - ids,
@@ -471,6 +472,7 @@ fun Layout.asBoxes(g: GridSize, wide: Float, readings: List<String> = READINGS):
                         .copy(
                             dialAcross = m.dialAcross + (dial to l.acrossFor(0)),
                             dialPhoto = m.dialPhoto + (dial to l.photoStepFor(0)),
+                            dialName = m.dialName + listOfNotNull(l.nameFor(0)?.let { dial to it }),
                         )
             }
     }
