@@ -1,0 +1,166 @@
+    0  TV 12 AOSP TV on x86 phone 14 sdk_gphone64_x86_64
+    3  emulator-5554 2000
+Enforcing
+   11  emulator-5556 0
+Enforcing
+   15  redir OK
+   15  redir OK
+   15  ---- KueTV as it is now, signed in, on both
+   20  emulator-5554 Performing Streamed Install
+Success
+   32  emulator-5556 Performing Streamed Install
+Success
+  160  emulator-5554 
+  160  emulator-5556 -rw------- 1 u0_a192 u0_a192 665704 2027-01-01 08:25 /data/data/art.kquinn.kuetv/files/library.kept
+  195  emulator-5554 the password can be read in: []
+  195  emulator-5556 the password can be read in: ['shared_prefs/account.xml', 'shared_prefs/providers.xml', 'files/phone-backup.json']
+  195  heard on the Wi-Fi as it is now: password False bytes 183
+  197  ---- the update put on both
+  203  emulator-5554 Performing Streamed Install
+Success
+  209  emulator-5556 Performing Streamed Install
+Success
+  210  emulator-5554 Starting: Intent { cmp=art.kquinn.kuetv/.MainActivity } Status: ok LaunchState: WARM Activity: art.kquinn.kuetv/.MainActivity TotalTime: 1091 WaitTime: 1130 Complete
+  216  emulator-5556 Starting: Intent { cmp=art.kquinn.kuetv/.MainActivity } Status: ok LaunchState: WARM Activity: art.kquinn.kuetv/.MainActivity TotalTime: 5131 WaitTime: 5311 Complete
+  232  PASS  still signed in after the update (emulator-5554) | ['TV', 'Friday 1 January · 08:28', 'New season · Netflix', 'Emily in Paris', 'After landing her dream job in Paris, Chicago marketing exec Emily Cooper embraces her adventurous new life while juggling work, friends and romance.', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Favourite channels', 'Hold OK on a channel in Live TV to star it.']
+  234  PASS  still signed in after the update (emulator-5556) | ['TV', 'Friday 1 January · 08:28', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels']
+  235  PASS  nothing on the device has the password (emulator-5554) | []
+  235  PASS  nor the address with the username (emulator-5554) | []
+  251  PASS  nothing on the device has the password (emulator-5556) | []
+  251  PASS  nor the address with the username (emulator-5556) | []
+  251  safe: <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="key">8sMMx98njQ1ftofkuq53nzWnsRImYFZUVJT7k4YoQLnuTAKn8yylPQ9ChPoPFhckhbGPXummWFFLveSK</string>
+</map>
+  251  []
+  251  ---- the two in step again
+  452  FAIL  the phone takes the TV's favourites | ['1 Jan 08:25:38  Sync: on: answering the other device', '1 Jan 08:28:04  Sync: on: answering the other device', '1 Jan 08:28:16  Slow: the screen was stuck for 1639 ms; at the time: HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:484 < ThreadedRenderer.draw:816 < ViewRootImpl.draw:4939 < ViewRootImpl.performDraw:4643 < ViewRootImpl.performTraversals:3822']
+  452  heard 122 bytes: [b'/hello']
+  452  PASS  "s3cretPass9" is not among what was heard | 
+  452  PASS  "anna7" is not among what was heard | 
+  452  PASS  "favourites" is not among what was heard | 
+  452  PASS  "8300" is not among what was heard | 
+  452  PASS  "0123456789abcdef0123456789abcdef" is not among what was heard | 
+  527  FAIL  the old way of asking gets nothing | 
+  527  ---- the phone as the TV's remote
+  549     nothing called TV remote on emulator-5556 ['TV', 'Friday 1 January · 08:33', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+  594  FAIL  the page opens, and sees the TV | ['TV', 'Friday 1 January · 08:34', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series']
+  618     nothing called Right on emulator-5556 ['TV', 'Friday 1 January · 08:34', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+  642     nothing called Left on emulator-5556 ['TV', 'Friday 1 January · 08:35', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+  648  FAIL  an arrow moves the TV, and back | (('[434,518][746,630]', '[434,518][746,630]'), ('[434,518][746,630]', '[434,518][746,630]'), ('[434,518][746,630]', '[434,518][746,630]'))
+  666     nothing called Right on emulator-5556 ['TV', 'Friday 1 January · 08:35', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+  672  FAIL  an arrow held goes on | ('[434,518][746,630]', '[434,518][746,630]')
+  690     nothing called Left on emulator-5556 ['TV', 'Friday 1 January · 08:35', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+  710     nothing called Quieter on emulator-5556 ['TV', 'Friday 1 January · 08:36', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+  729     nothing called Quieter on emulator-5556 ['TV', 'Friday 1 January · 08:36', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+  748     nothing called Quieter on emulator-5556 ['TV', 'Friday 1 January · 08:36', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+  749  FAIL  the volume goes down | ('3', '3')
+  753     no box ['TV', 'Friday 1 January · 08:36', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+  754  FAIL  "spiderman" finds Spider-Man, the one called just that first | []
+  772     nothing called Spider-Man (2002) on emulator-5556 ['TV', 'Friday 1 January · 08:37', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+  805  FAIL  it plays on the TV | ['Friday 1 January · 08:37', 'Search']
+  811  []
+  839     nothing called TV remote on emulator-5556 ['TV', 'Friday 1 January · 08:38', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+  857     nothing called Pause on emulator-5556 ['TV', 'Friday 1 January · 08:38', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+  876  FAIL  Pause pauses it, and it says so | ['Friday 1 January · 08:38', 'Search']
+  894     nothing called Play on emulator-5556 ['TV', 'Friday 1 January · 08:39', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+  899  PASS  and Play goes on | ['Friday 1 January · 08:39', 'Search']
+  903     no box ['TV', 'Friday 1 January · 08:39', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+  903  FAIL  "bbc1" finds BBC One | []
+  921     nothing called BBC One on emulator-5556 ['TV', 'Friday 1 January · 08:39', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+  951  FAIL  it plays on the TV | ['Friday 1 January · 08:40', 'Search']
+  985     nothing called TV remote on emulator-5556 ['TV', 'Friday 1 January · 08:40', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1003     nothing called Next channel on emulator-5556 ['TV', 'Friday 1 January · 08:41', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1007  PASS  the next channel | ['Friday 1 January · 08:41', 'Search']
+ 1027     nothing called Channel before on emulator-5556 ['TV', 'Friday 1 January · 08:41', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1049  FAIL  and back | (['Friday 1 January · 08:41', 'Search'], ['Friday 1 January · 08:41', 'Search'])
+ 1053     no box ['TV', 'Friday 1 January · 08:41', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1053  FAIL  a slip is forgiven, and said | []
+ 1072     nothing called Peaky Blinders on emulator-5556 ['TV', 'Friday 1 January · 08:42', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1098  FAIL  its episodes | ['TV', 'Friday 1 January · 08:42', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1117     nothing called E2 · Part 2 on emulator-5556 ['TV', 'Friday 1 January · 08:43', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1146  FAIL  an episode plays on the TV | ['Friday 1 January · 08:43', 'Search']
+ 1180     nothing called TV remote on emulator-5556 ['TV', 'Friday 1 January · 08:44', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1199     nothing called Back on emulator-5556 ['TV', 'Friday 1 January · 08:44', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1218  FAIL  Back leaves the player | ['Friday 1 January · 08:44', 'Search']
+ 1236     nothing called Home on emulator-5556 ['TV', 'Friday 1 January · 08:44', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1245  FAIL  Home goes to KueTV's Home | ['TV', 'Friday 1 January · 08:45', 'New season · BBC iPlayer', 'The Traitors: Uncloaked', 'Catch up from the castle. The latest banished and murdered have their say with Ed Gamble. How will they react to the betrayals, revelations, mind games and manipulations?', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies']
+ 1265  FAIL  another app is named | ['Friday 1 January · 08:45', 'Search']
+ 1283     nothing called Home on emulator-5556 ['TV', 'Friday 1 January · 08:45', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1304  FAIL  Home brings KueTV back | ['Friday 1 January · 08:46', 'Search']
+ 1304  heard 0 asks
+ 1304  PASS  none of it can be read | 
+ 1304  FAIL  one heard and sent again is not listened to | 
+ 1304  ---- a pop-up on the TV
+ 1308     no box ['TV', 'Friday 1 January · 08:46', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1326     nothing called BBC Two on emulator-5556 ['TV', 'Friday 1 January · 08:46', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1360     nothing called TV remote on emulator-5556 ['TV', 'Friday 1 January · 08:46', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1378     nothing called Left on emulator-5556 ['TV', 'Friday 1 January · 08:47', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1400     nothing called OK on emulator-5556 ['TV', 'Friday 1 January · 08:47', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1405  FAIL  OK held opens the channel's menu | ['Settings', 'Suggestions', 'Set your device name', 'Use this name when casting photos, videos, and more from your phone', 'Dismiss the suggestion', 'General Settings', 'Network &amp; Internet', 'AndroidWifi', 'Accounts &amp; sign-in', 'No accounts', 'Apps', 'Device Preferences']
+ 1423     nothing called Down on emulator-5556 ['TV', 'Friday 1 January · 08:48', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1442     nothing called Back on emulator-5556 ['TV', 'Friday 1 January · 08:48', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1448  FAIL  Back closes only the menu | ['Settings', 'Suggestions', 'Set your device name', 'Use this name when casting photos, videos, and more from your phone', 'Dismiss the suggestion', 'General Settings', 'Network &amp; Internet', 'AndroidWifi', 'Accounts &amp; sign-in', 'No accounts']
+ 1448  ---- Search on the TV
+ 1457  PASS  "shawshenk" on the TV | ['Live TV', 'Sort', 'Best match', 'Newest', 'Oldest', 'A–Z', "Record Shawshenk when it's on", 'Any channel, as soon as a guide lists it', 'Movies', 'The Shawshank Redemption (1994)', 'Your provider · The catalogues · OK to choose', 'Shawshank: The Redeeming Feature (2001)', 'The catalogues', 'Shashank (2023)']
+ 1459  FAIL  and says it is a guess | 
+ 1491  FAIL  "amelie" on the TV | ['Where is this TV?', "For the weather at the top and your aerial's channel numbers. It is kept on this TV for this home.", 'Type your town: not typed yet', 'OK to type', 'Not now']
+ 1524  FAIL  "4seven" on the TV | ['Where is this TV?', "For the weather at the top and your aerial's channel numbers. It is kept on this TV for this home.", 'Type your town: not typed yet', 'OK to type', 'Not now']
+ 1524  ---- Android's own backup, and KueTV put on again
+ 1549  -rw------- 1 u0_a192 u0_a192    527 2027-01-01 08:47 phone-backup.locked
+ 1553  Backup Manager now enabled
+Selected transport com.android.localtransport/.LocalTransport (formerly com.google.android.gms/.backup.BackupTransportService)
+  * com.android.localtransport/.LocalTransport
+    com.google.android.gms/.backup.migrate.service.D2dTransport
+    com.google.android.gms/.backup.BackupTransportService
+ 1554   backup for 1 requested packages.
+Package @pm@ with result: Success
+Package art.kquinn.kuetv with progress: 2560/1024
+Package art.kquinn.kuetv with progress: 3072/1024
+Package art.kquinn.kuetv with progress: 3584/1024
+Package art.kquinn.kuetv with result: Success
+Backup finished with result: Success
+ 1554  PASS  nothing readable is left after it | -rw------- 1 u0_a192 u0_a192    527 2027-01-01 08:47 phone-backup.locked
+ 1557  Performing Streamed Install
+Success
+ 1558  total 24
+drwxrwx--x 2 u0_a193 u0_a193 4096 2027-01-01 08:50 .
+drwx------ 8 u0_a193 u0_a193 4096 2027-01-01 08:50 ..
+-rw------- 1 u0_a193 u0_a193  507 1970-01-21 19:39 phone-backup.json
+ 1559  1 : Local disk image
+ 1559  -rw------- 1 u0_a193 u0_a193  507 1970-01-21 19:39 phone-backup.json
+ 1583  PASS  the sign-in came back with it | ['TV', 'Friday 1 January · 08:50', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps']
+ 1595  PASS  and is locked again | []
+ 1595  ---- closed and opened, and the devices restarted
+ 1643  opening, ms: [987, 911, 784, 779, 770, 768, 850, 805]
+ 1646  PASS  still signed in | 
+ 1725  PASS  still signed in after a restart of the TV | ['TV', 'Friday 1 January · 08:53', 'New episodes · Prime Video', 'Beast Games', 'From the groundbreaking mind of MrBeast comes a new, record-breaking competition series. A staggering 1,000 players compete in nail-biting, physical, mental, and social challenges, for a chance to win a whopping $5 million dollar cash prize. Week by week, players will use their strength and wit to stay in the game, wi
+ 1725  []
+ 1725  PASS  nothing stopped (emulator-5554) | 
+ 1725  PASS  nothing stopped (emulator-5556) | 
+ 1726  ==== IN ALL 22 of 47
+ 1726  NOT RIGHT: the phone takes the TV's favourites | ['1 Jan 08:25:38  Sync: on: answering the other device', '1 Jan 08:28:04  Sync: on: answering the other device', '1 Jan 08:28:16  Slow: the screen was stuck for 1639 ms; at the time: HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:484 < ThreadedRenderer.draw:816 < ViewRootImpl.draw:4939 < ViewRootImpl.performDraw:4643 < ViewRootImpl.performTraversals:3822']
+ 1726  NOT RIGHT: the old way of asking gets nothing | 
+ 1726  NOT RIGHT: the page opens, and sees the TV | ['TV', 'Friday 1 January · 08:34', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series']
+ 1726  NOT RIGHT: an arrow moves the TV, and back | (('[434,518][746,630]', '[434,518][746,630]'), ('[434,518][746,630]', '[434,518][746,630]'), ('[434,518][746,630]', '[434,518][746,630]'))
+ 1726  NOT RIGHT: an arrow held goes on | ('[434,518][746,630]', '[434,518][746,630]')
+ 1726  NOT RIGHT: the volume goes down | ('3', '3')
+ 1726  NOT RIGHT: "spiderman" finds Spider-Man, the one called just that first | []
+ 1726  NOT RIGHT: it plays on the TV | ['Friday 1 January · 08:37', 'Search']
+ 1726  NOT RIGHT: Pause pauses it, and it says so | ['Friday 1 January · 08:38', 'Search']
+ 1726  NOT RIGHT: "bbc1" finds BBC One | []
+ 1726  NOT RIGHT: it plays on the TV | ['Friday 1 January · 08:40', 'Search']
+ 1726  NOT RIGHT: and back | (['Friday 1 January · 08:41', 'Search'], ['Friday 1 January · 08:41', 'Search'])
+ 1726  NOT RIGHT: a slip is forgiven, and said | []
+ 1726  NOT RIGHT: its episodes | ['TV', 'Friday 1 January · 08:42', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels', 'Hold a channel in Live TV to star it.']
+ 1726  NOT RIGHT: an episode plays on the TV | ['Friday 1 January · 08:43', 'Search']
+ 1726  NOT RIGHT: Back leaves the player | ['Friday 1 January · 08:44', 'Search']
+ 1726  NOT RIGHT: Home goes to KueTV's Home | ['TV', 'Friday 1 January · 08:45', 'New season · BBC iPlayer', 'The Traitors: Uncloaked', 'Catch up from the castle. The latest banished and murdered have their say with Ed Gamble. How will they react to the betrayals, revelations, mind games and manipulations?', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies']
+ 1726  NOT RIGHT: another app is named | ['Friday 1 January · 08:45', 'Search']
+ 1726  NOT RIGHT: Home brings KueTV back | ['Friday 1 January · 08:46', 'Search']
+ 1726  NOT RIGHT: one heard and sent again is not listened to | 
+ 1726  NOT RIGHT: OK held opens the channel's menu | ['Settings', 'Suggestions', 'Set your device name', 'Use this name when casting photos, videos, and more from your phone', 'Dismiss the suggestion', 'General Settings', 'Network &amp; Internet', 'AndroidWifi', 'Accounts &amp; sign-in', 'No accounts', 'Apps', 'Device Preferences']
+ 1726  NOT RIGHT: Back closes only the menu | ['Settings', 'Suggestions', 'Set your device name', 'Use this name when casting photos, videos, and more from your phone', 'Dismiss the suggestion', 'General Settings', 'Network &amp; Internet', 'AndroidWifi', 'Accounts &amp; sign-in', 'No accounts']
+ 1726  NOT RIGHT: and says it is a guess | 
+ 1726  NOT RIGHT: "amelie" on the TV | ['Where is this TV?', "For the weather at the top and your aerial's channel numbers. It is kept on this TV for this home.", 'Type your town: not typed yet', 'OK to type', 'Not now']
+ 1726  NOT RIGHT: "4seven" on the TV | ['Where is this TV?', "For the weather at the top and your aerial's channel numbers. It is kept on this TV for this home.", 'Type your town: not typed yet', 'OK to type', 'Not now']

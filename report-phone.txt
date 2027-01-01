@@ -1,0 +1,18 @@
+1 Jan 08:50:26  App: KueTV last closed at 1 Jan 08:50:24 by Android: a signal (signal 9 (SIGKILL) · using 0 MB)
+1 Jan 08:50:26  App: opened, version 0.1.9001; the TV has been on for 27 min
+1 Jan 08:50:26  Memory: free 1475 MB of 2475 MB; KueTV using 3 MB, plus 4 MB for video and sound, allowed 576 MB
+1 Jan 08:50:26  Storage: free on the TV 4.5 GB; KueTV: Lists, guides and settings 0 MB
+1 Jan 08:50:28  Backup: set-up brought back from the phone's own backup: account, addOns, categoryOrder, channelOrder, cloud, favouriteOrder, favourites, free, hidden, madeSubtitles, mycategories, places, played, recent, recordPlans, recordSeries, recordSkipped, recordWishes, reminders, renames, stremio, subtitles, vpn, watched
+1 Jan 08:50:28  Aerial: no live TV on this device
+1 Jan 08:50:28  Free channels: 0 channels in all, from 0 lists and the add-ons
+1 Jan 08:50:28  VPN: notconnected · step NOPROCESS
+1 Jan 08:50:28  Slow: the screen was stuck for 1003 ms; at the time: MainActivityKt.App:509 < MainActivityKt.App$lambda$155:7 < MainActivityKt.$r8$lambda$MuoD3kLyOvKdbswPHklg5ZmSuXw:1 < ExitKt$$ExternalSyntheticLambda6.invoke:51 < ComposableSingletons$MainActivityKt.lambda_546198274$lambda$0:161 < ComposableSingletons$MainActivityKt.$r8$lambda$M1-LKC1KGOr5h92TMh1GzJCOeyc:1
+1 Jan 08:50:28  Sync: on: answering the other device
+1 Jan 08:50:28  Provider: reading the kept lists took 0.0 seconds: no file
+1 Jan 08:50:33  Opening: played, 60 pictures a second, waited for 0, the screen late 41 times, 14 ms to unpack one
+1 Jan 08:50:34  Sync: on: answering the other device
+1 Jan 08:50:36  Provider: loaded: 8427 channels, 21977 films, 6746 series
+1 Jan 08:50:37  Provider: sorting the channels took 1.0 seconds: 2777 rows
+1 Jan 08:50:38  Slow: the screen was stuck for 900 ms; at the time: HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:484 < ThreadedRenderer.draw:816 < ViewRootImpl.draw:4939 < ViewRootImpl.performDraw:4643 < ViewRootImpl.performTraversals:3822
+1 Jan 08:50:54  Free guides: read: 71 of the lists' channels have a free guide
+1 Jan 08:50:58  Health check: Nothing dead. 2 of 7 to look at

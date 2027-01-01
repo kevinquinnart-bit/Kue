@@ -1,0 +1,1 @@
+cat: /data/data/art.kquinn.kuetv/files/report.txt: Permission denied
