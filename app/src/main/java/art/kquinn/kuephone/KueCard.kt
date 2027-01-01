@@ -1,4 +1,4 @@
-// v2027.1.1
+// v2027.1.1.1
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -1165,7 +1165,7 @@ object KueCard {
                         transformOrigin = TransformOrigin(1f, 0f)
                     },
                 )
-                if (!still) with(Waiting) { Corner(key, waiting) }
+                if (!still && !Functions.counts(key)) with(Waiting) { Corner(key, waiting) }
             }
         }
     }
@@ -1200,7 +1200,8 @@ object KueCard {
             Panels.CAMERA -> openCamera(context)
             Panels.SETTINGS -> Nav.sheet = Sheet.SettingsPick
             Panels.BATTERY -> openBattery(context)
-            else -> Functions.go(context, key)
+            // With a count on it, what that is comes first, and opening it is one tap more.
+            else -> if (Functions.counts(key)) Nav.sheet = Sheet.Waiting(key) else Functions.go(context, key)
         }
     }
 

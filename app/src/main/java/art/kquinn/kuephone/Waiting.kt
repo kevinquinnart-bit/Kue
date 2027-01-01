@@ -1,4 +1,4 @@
-// v2027.1.1
+// v2027.1.1.1
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,25 +32,48 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.withContext
 
 /**
- * What is behind the count on a button, seen without opening the app: who rang or wrote and when, to ring back, open or
- * clear. Opened by a tap on the count itself, and from the button's own menu.
+ * What is behind the count on a button, seen without opening the app: who rang or wrote and when, to ring back, answer,
+ * open or clear. Opened by a tap on the button while it has a count. Voice's button still listens when it is tapped:
+ * there it is the count alone that opens this.
  */
 object Waiting {
     /** Somebody who rang and wasn't answered: [times] in all, the last of them [at] (0: not known). */
     data class Rang(val id: Long?, val name: String, val number: String?, val at: Long, val times: Int = 1)
 
-    /** The notices button [key]'s count is made of, the newest first. */
+    /**
+     * The conversations button [key]'s count tells of, the newest first; none while notices keep their words hidden.
+     */
     @Composable
-    fun notes(key: String): List<Dots.Note> =
-        if (!Phone.dots) emptyList() else Functions.tells(key).flatMap { Dots.of(it) }.sortedByDescending { it.time }
+    private fun talks(key: String): List<Messages.Waiting> {
+        val apps = Functions.tells(key)
+        return when {
+            !Phone.dots || Phone.hideWords -> emptyList()
+            key == Voice.KEY -> Messages.unheard()
+            key == Voice.READ -> Messages.waiting
+            else -> Messages.waiting.filter { it.pkg in apps && it.pkg !in Phone.noDots }
+        }.reversed()
+    }
+
+    /** The other notices it is made of, the newest first. */
+    @Composable
+    private fun notes(key: String, talks: List<Messages.Waiting>): List<Dots.Note> {
+        if (!Phone.dots) return emptyList()
+        val told = talks.map { Messages.notice(it) }
+        val all =
+            if (key == Voice.KEY || key == Voice.READ) {
+                // Its messages are all in the conversations, unless their words are hidden.
+                val some = if (Phone.hideWords) Messages.waiting.map { Messages.notice(it) } else emptyList()
+                Dots.notes.values.flatten().filter { it.key in some }
+            } else Functions.tells(key).flatMap { Dots.of(it) }
+        return all.filter { it.key !in told }.sortedByDescending { it.time }
+    }
 
     /**
-     * The place to tap on a button with a count: its top corner, as much of it as a finger needs, and never more than
-     * half of a small button, so the button itself can still be pressed.
+     * The place to tap on a button whose own tap does something else: the top corner its count is in, as much of it as
+     * a finger needs, and never more than half of a small button, so the button itself can still be pressed.
      */
     @Composable
     fun BoxScope.Corner(key: String, count: Int) {
-        if (Functions.tells(key).isEmpty()) return
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
             val wide = minOf(FINGER, maxWidth / 2)
             val tall = minOf(FINGER, maxHeight / 2)
@@ -121,11 +145,12 @@ object Waiting {
         if (notes.any { it.missed }) Dialler.looked(context)
     }
 
-    /** What the card is headed: "2 missed calls", or the button's own name. */
-    internal fun title(key: String, notes: List<Dots.Note>): String {
+    /** What the card is headed: "2 missed calls", "New message", or the button's own name. */
+    internal fun title(key: String, notes: List<Dots.Note>, messages: Int = 0): String {
         val calls = notes.filter { it.missed }.sumOf { it.count }
         return when {
-            calls == 0 || calls < notes.sumOf { it.count } -> Panels.name(key)
+            notes.isEmpty() && messages > 0 -> if (messages == 1) "New message" else "$messages new messages"
+            calls == 0 || calls < notes.sumOf { it.count } + messages -> Panels.name(key)
             calls == 1 -> "Missed call"
             else -> "$calls missed calls"
         }
@@ -134,9 +159,11 @@ object Waiting {
     @Composable
     fun Show(key: String) {
         val context = LocalContext.current
-        val notes = notes(key)
+        val apps = Dots.behind(Functions.tells(key))
+        val talks = talks(key)
+        val notes = notes(key, talks)
         // The last of them cleared, here or anywhere else: nothing is left to show.
-        if (notes.isEmpty()) {
+        if (notes.isEmpty() && talks.isEmpty()) {
             LaunchedEffect(Unit) { Nav.sheet = null }
             return
         }
@@ -147,7 +174,7 @@ object Waiting {
                     if (missed.isEmpty() || Phone.hideWords) emptyList()
                     else withContext(Dispatchers.IO) { rang(context, missed) }
             }
-        Sheets.Frame(title(key, notes), { Sheets.Emblem(Functions.iconOf(key)) }) {
+        Sheets.Frame(title(key, notes, talks.sumOf { it.lines.size }), { Sheets.Emblem(Functions.iconOf(key)) }) {
             val people = who ?: return@Frame
             for (r in people) key(r) {
                 Caller(r) {
@@ -157,19 +184,27 @@ object Waiting {
             }
             // With the words hidden (Privacy Centre), a missed call is a notice like any other.
             for (n in if (people.isEmpty()) notes else notes - missed.toSet()) key(n.key) { Sheets.Notice(n) }
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                if (notes.any { it.clearable })
-                    Button("Clear", main = true, icon = PhoneIcons.CLEAR) { clear(context, notes) }
-                Button("Open " + Panels.name(key), icon = Functions.iconOf(key)) {
+            for (m in talks) key(m.key) { Texts.Fresh(m) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                // One message alone has its own just above.
+                if (notes.any { it.clearable } || talks.size > 1)
+                    Button(if (talks.isEmpty()) "Clear" else "Clear all", main = true, icon = PhoneIcons.CLEAR) {
+                        for (m in talks) Messages.clear(context, m)
+                        clear(context, notes)
+                        Dots.clearAll(apps)
+                    }
+                val voice = key == Voice.KEY || key == Voice.READ
+                Button(if (voice) "Read them out" else "Open " + Panels.name(key), icon = Functions.iconOf(key)) {
                     Nav.sheet = null
-                    Functions.go(context, key)
+                    Functions.go(context, if (voice) Voice.READ else key)
                 }
             }
         }
     }
 
     /**
-     * One who rang: their face, when, and a handset to ring them back their own way. [after] runs once it is ringing.
+     * One who rang: their face, when, and ways to text them or ring them back, by phone or as is set for them. [after]
+     * runs once it is ringing.
      */
     @Composable
     private fun Caller(r: Rang, after: () -> Unit) {
@@ -199,6 +234,11 @@ object Waiting {
                 Words(r.name + if (r.times > 1) " (" + r.times + ")" else "", 17, bold = true)
                 if (r.at > 0) Words(Dialler.whenWas(r.at), 13, K.Soft)
             }
+            if (r.number != null)
+                Dialler.Round(PhoneIcons.MESSAGE, "Text " + r.name, K.Accent) {
+                    Nav.sheet = null
+                    Texts.to(context, r.number)
+                }
             if (can) Dialler.Round(PhoneIcons.CALL, "Call " + r.name, onTap = back)
         }
     }

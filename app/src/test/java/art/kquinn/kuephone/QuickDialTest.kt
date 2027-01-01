@@ -1,4 +1,4 @@
-// v2027.1.1
+// v2027.1.1.1
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -120,6 +120,9 @@ class QuickDialTest {
         assertEquals("3 missed calls", Waiting.title("fn_phone", listOf(note(true, 2), note(true))))
         assertEquals("Phone", Waiting.title("fn_phone", listOf(note(true), note(false))))
         assertEquals("Messages", Waiting.title("fn_messages", listOf(note(false), note(false))))
+        assertEquals("New message", Waiting.title("fn_messages", emptyList(), 1))
+        assertEquals("3 new messages", Waiting.title("fn_messages", emptyList(), 3))
+        assertEquals("Phone", Waiting.title("fn_phone", listOf(note(true)), 1))
     }
 
     @Test

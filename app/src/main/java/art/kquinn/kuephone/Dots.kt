@@ -1,4 +1,4 @@
-// v2027.1.1
+// v2027.1.1.1
 package art.kquinn.kuephone
 
 import android.app.ActivityOptions
@@ -129,6 +129,9 @@ class Dots : NotificationListenerService() {
             if (pkg in Phone.noDots) emptyList()
             else notes[pkg].orEmpty() + (if (pkg == dialer) notes[TELECOM].orEmpty() else emptyList())
 
+        /** The apps whose notifications are behind a button that opens [pkgs]. */
+        fun behind(pkgs: List<String>): List<String> = if (dialer in pkgs) pkgs + TELECOM else pkgs
+
         /** The phone's calling app. */
         internal var dialer by mutableStateOf<String?>(null)
 
@@ -184,8 +187,18 @@ class Dots : NotificationListenerService() {
         }
 
         /** Clears the notification from the phone. */
-        fun clear(note: Note) {
-            runCatching { instance?.cancelNotification(note.key) }
+        fun clear(note: Note) = clear(note.key)
+
+        fun clear(key: String) {
+            runCatching { instance?.cancelNotification(key) }
+        }
+
+        /** Clears all there are from the apps [pkgs], the ones too many to be listed as well. */
+        fun clearAll(pkgs: Collection<String>) {
+            val here = instance ?: return
+            runCatching {
+                for (n in here.activeNotifications) if (n.packageName in pkgs && n.isClearable) clear(n.key)
+            }
         }
 
         /** Opens the phone's page where KuePhone's notification access is switched on. */

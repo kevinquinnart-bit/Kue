@@ -1,4 +1,4 @@
-// v2027.1.1
+// v2027.1.1.1
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -156,6 +156,11 @@ class MainActivity : ComponentActivity() {
             Voice.permitted(this, yes)
             Calls.permitted(this, yes)
         }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        Texts.answered(requestCode)
+    }
 
     private val askSome =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { got ->
