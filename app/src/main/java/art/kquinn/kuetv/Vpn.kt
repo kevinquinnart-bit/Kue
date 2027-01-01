@@ -79,7 +79,7 @@ object Vpn {
 
     class VpnProblem(message: String) : Exception(message)
 
-    private fun prefs(context: Context) = context.getSharedPreferences("vpn", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "vpn")
 
     fun details(context: Context): Details {
         val p = prefs(context)
@@ -395,9 +395,8 @@ object Vpn {
     }
 
     /**
-     * Asks country.is (free to use in any app; it says it keeps no record of who asks) where this device appears to be, or
-     * where it would through [proxy]. Call off the main thread.
-     * Throws when it can't be reached.
+     * Asks country.is (free to use in any app; it says it keeps no record of who asks) where this device appears to be,
+     * or where it would through [proxy]. Call off the main thread. Throws when it can't be reached.
      */
     fun where(proxy: Proxy? = null): Where {
         val http =

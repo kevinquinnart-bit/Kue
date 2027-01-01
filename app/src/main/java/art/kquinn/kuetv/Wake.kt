@@ -57,6 +57,8 @@ internal object Wake {
                 Recent,
                 Recordings,
                 Reminders,
+                Remote,
+                RemotePage,
                 Renames,
                 Resumes,
                 RteCatchUp,

@@ -11,7 +11,7 @@ object FreeStore {
     var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("free", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "free")
 
     fun all(context: Context): List<String> =
         prefs(context).getString("list", "").orEmpty().split('\n').filter { it.isNotBlank() }
