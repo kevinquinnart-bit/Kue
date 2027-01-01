@@ -1,0 +1,46 @@
+    1  restarting adbd as root
+    6  uid=0(root) gid=0(root) groups=0(root),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:su:s0 14
+   13  Performing Streamed Install
+Success
+   13  ['versionName=0.1.443']
+   15  PASS readable before | ['/data/data/art.kquinn.kuetv/shared_prefs/account.xml']
+   18  Starting: Intent { cmp=art.kquinn.kuetv/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: art.kquinn.kuetv/.MainActivity
+TotalTime: 3084
+WaitTime: 3085
+Complete
+  175  FAIL still signed in | ["Couldn't reach your provider. Check the server address and the internet connection.", 'Try again', 'Change provider details']
+  175  PASS no password anywhere on the phone | []
+  175  PASS nor an address with the username | []
+  175  []
+  179  Starting: Intent { cmp=art.kquinn.kuetv/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: art.kquinn.kuetv/.MainActivity
+TotalTime: 975
+WaitTime: 978
+Complete
+  243  FAIL opened again, still signed in | ["Couldn't reach your provider. Check the server address and the internet connection.", 'Try again', 'Change provider details']
+  243  remote
+  245  FAIL the remote is on Home | 
+  270  
+  272  Backup Manager now enabled
+Selected transport com.android.localtransport/.LocalTransport (formerly com.google.android.gms/.backup.BackupTransportService)
+  273  FAIL Android copies it | ested packages.
+Package @pm@ with result: Success
+Package art.kquinn.kuetv with result: Transport rejected package because it wasn't able to process it at the time
+Backup finished with result: Success
+  273  PASS nothing readable after that | []
+  280  Starting: Intent { cmp=art.kquinn.kuetv/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: art.kquinn.kuetv/.MainActivity
+TotalTime: 1200
+WaitTime: 1219
+Complete
+  438  FAIL put on again, signed in from the backup | ['Set up KueTV', 'Type your provider details in the boxes below.', 'Server address', 'Username (or MAC address, for a portal)', 'Password', 'Or one playlist link', 'Save', 'On your other device already? Open KueTV there, on the same Wi-Fi, and it all comes across by itself.', 'Use without a provider']
+  438  PASS and locked again | []
+  438  PASS nothing stopped | []
+  438  ==== IN ALL 6 of 11 ['still signed in', 'opened again, still signed in', 'the remote is on Home', 'Android copies it', 'put on again, signed in from the backup']
