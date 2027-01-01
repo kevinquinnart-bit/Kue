@@ -1,0 +1,19 @@
+1 Jan 10:38:49  App: KueTV last closed at 1 Jan 10:38:47 by Android: a signal (signal 9 (SIGKILL) · using 0 MB)
+1 Jan 10:38:49  App: opened, version 0.1.9001; the TV has been on for 15 min
+1 Jan 10:38:49  Memory: free 1392 MB of 2475 MB; KueTV using 4 MB, plus 4 MB for video and sound, allowed 576 MB
+1 Jan 10:38:49  Storage: free on the TV 4.5 GB; KueTV: Lists, guides and settings 0 MB
+1 Jan 10:38:50  Slow: the screen was stuck for 854 ms; at the time: String.length:791 < AnnotatedString.getLength:165 < AnnotatedString.length:48 < TextAnnotatedStringNodeKt.hasLinks:594 < TextAnnotatedStringNode.draw:585 < TextAnnotatedStringNode.drawNonExtension:519
+1 Jan 10:38:51  Backup: set-up brought back from the phone's own backup: account, addOns, categoryOrder, channelOrder, cloud, favouriteOrder, favourites, free, hidden, madeSubtitles, mycategories, places, played, recent, recordPlans, recordSeries, recordSkipped, recordWishes, reminders, renames, stremio, subtitles, vpn, watched
+1 Jan 10:38:51  Free channels: 0 channels in all, from 0 lists and the add-ons
+1 Jan 10:38:51  Aerial: no live TV on this device
+1 Jan 10:38:52  VPN: notconnected · step NOPROCESS
+1 Jan 10:38:52  Sync: on: answering the other device
+1 Jan 10:38:53  Provider: reading the kept lists took 0.0 seconds: no file
+1 Jan 10:38:55  Opening: played, 60 pictures a second, waited for 0, the screen late 38 times, 14 ms to unpack one
+1 Jan 10:38:58  Sync: on: answering the other device
+1 Jan 10:38:58  Sync: took from the other device: recent
+1 Jan 10:39:21  Provider: loaded: 8427 channels, 21977 films, 6746 series
+1 Jan 10:39:27  Provider: sorting the channels took 6.7 seconds: 2777 rows
+1 Jan 10:39:29  Slow: the screen was stuck for 706 ms; at the time: StyleKt.flat-8_81llA:25 < StyleKt.access$flat-8_81llA:1 < Tone.getMark:53 < PartsKt.Heading:726 < HomePageKt.HomeScreen$lambda$17$14:358 < HomePageKt.$r8$lambda$4Z-AWB0ynL-xak1xdjow67hW3NE:0
+1 Jan 10:39:48  Free guides: read: 71 of the lists' channels have a free guide
+1 Jan 10:39:50  Health check: Nothing dead. 2 of 7 to look at
