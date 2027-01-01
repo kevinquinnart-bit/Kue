@@ -1,0 +1,91 @@
+    1  restarting adbd as root
+    7  uid=0(root) gid=0(ro 14 Physical size: 1080x2280 Physical density: 440
+    9  ---- people, a stand-in for WhatsApp, and the version out now
+   12   should be loaded. Notifying the device.
+   83  14 people
+   85  rming Streamed Install
+Success
+   85  inn.kuephone/.MainActivity
+TotalTime: 0
+WaitTime: 6
+Complete
+  164  ['8:23 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  164  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  168  accessibility on in the version out now: attributes:{id=0, touchExplorationEnabled=false, serviceHandlesDoubleTap=false, requestMultiFingerGestures=false, requestTwoFingerPassthrough=false, sendMotionEventsEnabledfalse, displayMagnificationEnabled=false, autoclickEnabled=false, nonInteractiveUiTimeout=0, interactiveUiTimeout=0, installedServiceCount=4, magnificationModes={0=1}, magnificationCapabilities=3, audioDescriptionByDefaultEnabled=false, magnificationFollowTypingEnabled=true, alwaysOnMagnificationEnabled=true}
+     Bound services:{Service[label=KuePhone, feedbackType[FEEDBACK_GENERIC], capabilities=0, eventTypes=TYPE_ANNOUNCEMENT, notificationTimeout=1000, requestA11yBtn=false]}
+     Enabled services:{{art.kquinn.kuephone/a
+  168  ---- updated to the new one
+  170  rming Streamed Install
+Success
+  170  ['versionName=0.1.9001']
+  178  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  178  PASS the photos fill their places | {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  180  PASS everyone is there, by their whole name | ['8:23 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  180  ---- a WhatsApp call kept in KuePhone
+  180   should be loaded. Notifying the device.
+  180  accessibility after the update: attributes:{id=0, touchExplorationEnabled=false, serviceHandlesDoubleTap=false, requestMultiFingerGestures=false, requestTwoFingerPassthrough=false, sendMotionEventsEnabledfalse, displayMagnificationEnabled=false, autoclickEnabled=false, nonInteractiveUiTimeout=0, interactiveUiTimeout=0, installedServiceCount=4, magnificationModes={0=1}, magnificationCapabilities=3, audioDescriptionByDefaultEnabled=false, magnificationFollowTypingEnabled=true, alwaysOnMagnificationEnabled=true}
+     Bound services:{Service[label=KuePhone, feedbackType[FEEDBACK_GENERIC], capabilities=1, eventTypes=, notificationTimeout=100, requestA11yBtn=false]}
+     Enabled services:{{art.kquinn.kuephone/art.kquinn.kuephone
+  180  PASS the helper is on again by itself after the update | attributes:{id=0, touchExplorationEnabled=false, serviceHandlesDoubleTap=false, requestMultiFingerGestures=false, requestTwoFingerPassthrough=false, sendMotionEventsEnabledfalse, displayMagnificationEnabled=false, autoclickEnabled=false, nonInteractiveUiTimeout=0, interactiveUiTimeout=0, installedServiceCount=4, magnificationModes={0=1}, magnificationCapabilities=3, audioDescriptionByDefaultEnabled=false, magnificationFollowTypingEnabled=true, alwaysOnMagnificationEnabled=true}
+     Bound services:{Service[label=KuePhone, feedbackType[FEEDBACK_GENERIC], capabilities=1, eventTypes=, notificationTimeout=100, requestA11yBtn=false]}
+     Enabled services:{{art.kquinn.kuephone/art.kquinn.kuephone
+  198  PASS a person's card offers it | ['Maeve', 'CALL BY', 'Ask', 'Phone', 'WhatsApp', 'Keep WhatsApp calls in KuePhone', 'Not set up', 'Ringtone', "The phone's", 'Put their photo on this page', 'Photo and name size', 'Take off quick dial']
+  205  PASS and says what to switch on | ['WhatsApp calls', 'Stay in KuePhone', 'One thing to switch on', 'KuePhone, in Accessibility', "So it can press WhatsApp's buttons for you. Look under Installed apps or Downloaded apps.", 'Open Accessibility', "If Android says restricted: KuePhone's App info, three dots, Allow restricted settings. Then try again.", "KuePhone's App info"]
+  211  topResumedActivity=ActivityRecord{1821bbb u0 com.android.settings/.Settings$AccessibilitySettingsActivity t284}
+Failed to write while dumping service activity: Broken pipe
+  231  PASS not set up, WhatsApp opens as it did | ['Call +44 7700 900106?', 'Start voice call?', 'Cancel', 'Voice call']
+  237  attributes:{id=0, touchExplorationEnabled=false, serviceHandlesDoubleTap=false, requestMultiFingerGestures=false, requestTwoFingerPassthrough=false, sendMotionEventsEnabledfalse, displayMagnificationEnabled=false, autoclickEnabled=false, nonInteractiveUiTimeout=0, interactiveUiTimeout=0, installedServiceCount=4, magnificationModes={0=1}, magnificationCapabilities=3, audioDescriptionByDefaultEnabled=false, magnificationFollowTypingEnabled=true, alwaysOnMagnificationEnabled=true}
+     Bound services:{Service[label=KuePhone, feedbackType[FEEDBACK_GENERIC], capabilities=1, eventTypes=, notificationTimeout=100, requestA11yBtn=false]}
+     Enabled services:{{art.kquinn.kuephone/art.kquinn.kuephone
+  258  topResumedActivity=ActivityRecord{517e892 u0 art.kquinn.kuephone/.CallActivity t288}
+Failed to write while dumping service activity: Broken pipe
+  258  ['art.kquinn.kuephone type 1 layer 0 focused']
+  258  --------- beginning of main
+01-01 20:24:51.533  8320  8320 I STANDIN : asked to ring content://com.android.contacts/data/16 mode plain
+01-01 20:24:53.153  8320  8320 I STANDIN : voice call pressed
+01-01 20:24:54.870  8320  8320 I STANDIN : mic silenced=false
+01-01 20:24:56.873  8320  8320 I STANDIN : mic silenced=false
+01-01 20:24:58.878  8320  8320 I STANDIN : mic silenced=false
+01-01 20:25:00.880  8320  8320 I STANDIN : mic silenced=false
+01-01 20:25:02.882  8320  8320 I STANDIN : mic silenced=false
+  258  PASS the question was answered for them | 
+  258  PASS KuePhone's page is in front, with its buttons | ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  258  PASS nothing of the other app's is in sight | ['art.kquinn.kuephone type 1 layer 0 focused']
+  258  PASS it says what WhatsApp says | ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  262  PASS answered: the time runs | ['M', 'Maeve', 'WhatsApp', '0:03', 'Mute', 'Speaker', 'End']
+  271  PASS Speaker | ('320 I STANDIN : mic silenced=false\n01-01 20:25:06.886  8320  8320 I STANDIN : mic silenced=false\n01-01 20:25:08.889  8320  8320 I STANDIN : mic silenced=false\n01-01 20:25:10.242  8320  8320 I STANDIN : speaker true\n01-01 20:25:10.890  8320  8320 I STANDIN : mic silenced=false\n01-01 20:25:12.890  8320  8320 I STANDIN : mic silenced=false\n01-01 20:25:14.892  8320  8320 I STANDIN : mic silenced=false', 'topResumedActivity=ActivityRecord{517e892 u0 art.kquinn.kuephone/.CallActivity t288}')
+  277  PASS Mute | (['M', 'Maeve', 'WhatsApp', '0:18', 'Muted', 'Speaker', 'End'], '1-01 20:25:16.906  8320  8320 I STANDIN : mic silenced=false\n01-01 20:25:17.059  8320  8320 I STANDIN : muted true\n01-01 20:25:18.907  8320  8320 I STANDIN : mic silenced=false\n01-01 20:25:20.909  8320  8320 I STANDIN : mic silenced=false\n01-01 20:25:22.910  8320  8320 I STANDIN : mic silenced=false')
+  284  PASS and back | (['M', 'Maeve', 'WhatsApp', '0:25', 'Mute', 'Speaker', 'End'], '-01 20:25:22.910  8320  8320 I STANDIN : mic silenced=false\n01-01 20:25:23.928  8320  8320 I STANDIN : muted false\n01-01 20:25:24.910  8320  8320 I STANDIN : mic silenced=false\n01-01 20:25:26.912  8320  8320 I STANDIN : mic silenced=false\n01-01 20:25:28.915  8320  8320 I STANDIN : mic silenced=false')
+  287  PASS on the home screen there is a way back | ['8:25 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages', 'Maeve  0:27']
+  293     nothing called Maeve  0:27 ['8:25 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages', 'Maeve  0:34']
+  298  PASS and a tap on it goes back | topResumedActivity=ActivityRecord{517e892 u0 art.kquinn.kuephone/.CallActivity t288}
+  298  PASS the microphone was heard all along | ['silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false', 'silenced=false']
+  302  PASS End ends it | 38.932  8320  8320 I STANDIN : mic silenced=false
+01-01 20:25:40.935  8320  8320 I STANDIN : mic silenced=false
+01-01 20:25:42.937  8320  8320 I STANDIN : mic silenced=false
+01-01 20:25:43.939  8320  8320 I STANDIN : far: near
+01-01 20:25:43.940  8320  8320 I STANDIN : call over, by its notification
+  302  PASS and the home screen is back | topResumedActivity=ActivityRecord{b1eb487 u0 art.kquinn.kuephone/.MainActivity t283}
+Failed to write while dumping service activity: Broken pipe
+  303  PASS with nothing left over it | ['8:25 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  303  the far end hangs up
+  322  topResumedActivity=ActivityRecord{905153c u0 art.kquinn.kuephone/.CallActivity t291}
+Failed to write while dumping service activity: Broken pipe
+  324  PASS the page closes by itself as they hang up | 1.6 s, topResumedActivity=ActivityRecord{b1eb487 u0 art.kquinn.kuephone/.MainActivity t283}
+  325  no answer, and its own page stays up behind
+  344  PASS still the home screen is back | ('topResumedActivity=ActivityRecord{b1eb487 u0 art.kquinn.kuephone/.MainActivity t283}', ['8:26 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan'])
+  344  no internet
+  357  PASS what it says instead is left in sight | (["Couldn't place call. Make sure your phone has an Internet connection and try again.", 'OK'], ['com.whatsapp type 1 layer 0 focused'])
+  359  a phone where the contact opens the chat
+  376  PASS the telephone there is pressed | ('topResumedActivity=ActivityRecord{c8b2cd1 u0 art.kquinn.kuephone/.CallActivity t298}\nFailed to write while dumping service activity: Broken pipe', ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End'])
+  379  PASS ended | 56.584 10218 10218 I STANDIN : mic silenced=false
+01-01 20:26:58.587 10218 10218 I STANDIN : mic silenced=false
+01-01 20:27:00.589 10218 10218 I STANDIN : mic silenced=false
+01-01 20:27:01.887 10218 10218 I STANDIN : far: near
+01-01 20:27:01.888 10218 10218 I STANDIN : call over, by its notification
+  379  End while it is still opening
+  391  --------- beginning of main
+01-01 20:27:09.766 10218 10218 I STANDIN : asked to ring content://com.android.contacts/data/16 mode plain
+  391  PASS End while it is opening: no call is left, and the home screen is there | (['8:27 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher'], '--------- beginning of main\n01-01 20:27:09.766 10218 10218 I STANDIN : asked to ring content://com.android.contacts/data/16 mode plain')
+  397  PASS nothing stopped | []
+  397  ==== IN ALL 27 of 27
