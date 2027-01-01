@@ -1,9 +1,4 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 7: no "Live TV" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 13: no "Test card" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 21: no "Bip bop" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 28: no "Movies" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 31: no "Choose together" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:252: error: -[Checks.Checks testPages] : failed - step 34: no "Begin" on the page
-Test Case '-[Checks.Checks testPages]' failed (958.701 seconds).
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:290: error: -[Checks.Checks testPages] : failed - step 62: no "Netflix" on the page
+Test Case '-[Checks.Checks testPages]' failed (938.140 seconds).
 ** TEST EXECUTE FAILED **

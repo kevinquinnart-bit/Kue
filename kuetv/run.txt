@@ -1,3 +1,9 @@
-2026-12-31 06:56:03.579 KueTV[36149:102799] KueReport: 31 Dec 06:56:03  App: opened, version 1.0.0; the TV has been on for 36 min
-2026-12-31 06:56:03.580 KueTV[36149:102799] KueReport: 31 Dec 06:56:03  Memory: free 3584 MB of 14336 MB; KueTV using 3584 MB, plus 3584 MB for video and sound, allowed 7168 MB
-2026-12-31 06:56:03.597 KueTV[36149:104116] KueReport: 31 Dec 06:56:03  Storage: free on the TV 125.8 GB; KueTV: Lists, guides and settings 0 MB
+2027-01-01 04:19:23.923 KueTV[24432:71840] KueReport: 1 Jan 04:19:23  App: opened, version 1.0.0; the TV has been on for 21 min
+2027-01-01 04:19:23.925 KueTV[24432:71840] KueReport: 1 Jan 04:19:23  Memory: free 3584 MB of 14336 MB; KueTV using 3584 MB, plus 3584 MB for video and sound, allowed 7168 MB
+2027-01-01 04:19:23.932 KueTV[24432:71938] KueReport: 1 Jan 04:19:23  Storage: free on the TV 125.9 GB; KueTV: Lists, guides and settings 0 MB
+2027-01-01 04:19:24.104 KueTV[24432:71840] KueBack: listening on UIWindow
+2027-01-01 04:19:24.515 KueTV[24432:71840] KueReport: 1 Jan 04:19:24  Aerial: an iPhone has no aerial
+2027-01-01 04:19:27.835 KueTV[24432:71840] KueReport: 1 Jan 04:19:27  Free channels: 0 channels in all, from 0 lists and the add-ons
+2027-01-01 04:19:27.845 KueTV[24432:71937] KueReport: 1 Jan 04:19:27  Slow: the screen was stuck for 3921 ms; at the time: (nothing given)
+2027-01-01 04:19:27.846 KueTV[24432:71840] KueReport: 1 Jan 04:19:27  Sync: on: answering the other device
+art.kquinn.kuetv: 24432

@@ -1,17 +1,24 @@
   KueTV
-  Set up KueTV
-  Type your provider details in the boxes below.
-  Fill in the server, username and password, or a playlist link.
-  Server address
-  Server address
-  Username (or MAC address, for a portal)
-  Username (or MAC address, for a portal)
-  Password
-  Password
-  Or one playlist link
-  Or one playlist link
-* Save
-  Save
-  On your other device already? Open KueTV there, on the same Wi-Fi, and it all comes across by itself.
-* Use without a provider
-  Use without a provider
+* TV Guide
+  TV Guide
+* Catch-up
+  Catch-up
+* Movies
+  Movies
+* Series
+  Series
+* Search
+  Search
+* All
+  All
+* Favourites
+  Favourites
+* Test films
+  Test films
+  Choose together
+  2 of 6
+  Test film one
+* Yes, Yes
+  Yes
+* No, No
+  No

@@ -1,0 +1,27 @@
+  KueTV
+* Series
+  Series
+* Recordings
+  Recordings
+* TV apps
+  TV apps
+* Settings
+  Settings
+  Help and about
+  Checks
+* Health check
+  Health check
+* Problem report
+  Problem report
+  Version and updates
+* About and updates, 1.0.0
+  About and updates
+  1.0.0
+  Privacy
+  No KueTV server. It talks to what you set up.
+  What you search for, and the titles you open, are looked up on TVmaze and Wikidata, and in your add-ons.
+  Series, their casts and photos, and what's new: TVmaze (tvmaze.com), CC BY-SA 4.0
+  Films and people: Wikidata. Photos of people: Wikimedia Commons, each photographer named with the photo or under Photo c
+* Permissions
+  Permissions
+  Your Kue apps

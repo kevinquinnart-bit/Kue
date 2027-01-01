@@ -1,0 +1,80 @@
+2027-01-01 04:29:03.355 Df KueTV[40145:1bb60] (KueTV.debug.dylib) KueReport: 1 Jan 04:29:03  Slow: the screen was stuck for 1849 ms; at the time: (nothing given)
+2027-01-01 04:29:03.578 Df KueTV[40145:1b9ca] (KueTV.debug.dylib) KueReport: 1 Jan 04:29:03  Provider: sorting the channels took 0.2 seconds: 2 rows
+2027-01-01 04:29:25.014 Df KueTV[40145:1bb60] (KueTV.debug.dylib) KueReport: 1 Jan 04:29:25  Slow: the screen was stuck for 1814 ms; at the time: (nothing given)
+2027-01-01 04:29:33.592 Df KueTV[40145:1bb60] (KueTV.debug.dylib) KueReport: 1 Jan 04:29:33  Slow: the screen was stuck for 652 ms; at the time: (nothing given)
+2027-01-01 04:29:36.937 Df KueTV[40145:1b9ca] (KueTV.debug.dylib) KueReport: 1 Jan 04:29:36  Search: people for "Stranger Things": 0 in 856 ms
+2027-01-01 04:29:37.888 Df KueTV[40145:1bb8f] (KueTV.debug.dylib) KueReport: 1 Jan 04:29:37  Search: streaming apps: 3 for "Stranger Things"
+2027-01-01 04:30:19.393 Df KueTV[40145:1bb90] (KueTV.debug.dylib) KueReport: 1 Jan 04:30:19  Free guides: read: 0 of the lists' channels have a free guide
+2027-01-01 04:33:50.654 Df KueTV[53189:22fed] (KueTV.debug.dylib) KueReport: 1 Jan 04:33:50  App: opened, version 1.0.0; the TV has been on for 35 min
+2027-01-01 04:33:50.655 Df KueTV[53189:22fed] (KueTV.debug.dylib) KueReport: 1 Jan 04:33:50  Memory: free 3584 MB of 14336 MB; KueTV using 3584 MB, plus 3584 MB for video and sound, allowed 7168 MB
+2027-01-01 04:33:50.674 Df KueTV[53189:23040] (KueTV.debug.dylib) KueReport: 1 Jan 04:33:50  Storage: free on the TV 123.8 GB; KueTV: Other short-term files 23 MB, Lists, guides and settings 0 MB
+2027-01-01 04:33:50.846 Df KueTV[53189:22fed] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:33:50.950 Df KueTV[53189:22fed] (KueTV.debug.dylib) KueReport: 1 Jan 04:33:50  Sync: on: answering the other device
+2027-01-01 04:33:50.955 Df KueTV[53189:22fed] (KueTV.debug.dylib) KueReport: 1 Jan 04:33:50  Provider: reading the kept lists took 0.0 seconds: found
+2027-01-01 04:33:50.956 Df KueTV[53189:22fed] (KueTV.debug.dylib) KueReport: 1 Jan 04:33:50  Provider: opened on the lists kept here, fetched 11 minutes ago: 2 channels, 6 films, 0 series
+2027-01-01 04:33:50.957 Df KueTV[53189:22fed] (KueTV.debug.dylib) KueReport: 1 Jan 04:33:50  Aerial: an iPhone has no aerial
+2027-01-01 04:33:51.823 Df KueTV[53189:22fed] (KueTV.debug.dylib) KueReport: 1 Jan 04:33:51  Free channels: 0 channels in all, from 0 lists and the add-ons
+2027-01-01 04:33:51.825 Df KueTV[53189:2303f] (KueTV.debug.dylib) KueReport: 1 Jan 04:33:51  Slow: the screen was stuck for 1165 ms; at the time: (nothing given)
+2027-01-01 04:33:51.903 Df KueTV[53189:22fed] (KueTV.debug.dylib) KueReport: 1 Jan 04:33:51  Provider: sorting the channels took 0.1 seconds: 2 rows
+2027-01-01 04:34:18.672 Df KueTV[53189:2304c] (KueTV.debug.dylib) KueReport: 1 Jan 04:34:18  Search: streaming apps: 0 for "Keanu Reeves"
+2027-01-01 04:34:18.812 Df KueTV[53189:22fed] (KueTV.debug.dylib) KueReport: 1 Jan 04:34:18  Search: people for "Keanu Reeves": 2 in 1995 ms
+2027-01-01 04:34:18.861 Df KueTV[53189:2303f] (KueTV.debug.dylib) KueReport: 1 Jan 04:34:18  Slow: the screen was stuck for 718 ms; at the time: (nothing given)
+2027-01-01 04:34:55.424 Df KueTV[56073:24a53] (KueTV.debug.dylib) KueReport: 1 Jan 04:34:55  App: opened, version 1.0.0; the TV has been on for 37 min
+2027-01-01 04:34:55.425 Df KueTV[56073:24a53] (KueTV.debug.dylib) KueReport: 1 Jan 04:34:55  Memory: free 3584 MB of 14336 MB; KueTV using 3584 MB, plus 3584 MB for video and sound, allowed 7168 MB
+2027-01-01 04:34:55.436 Df KueTV[56073:24ba6] (KueTV.debug.dylib) KueReport: 1 Jan 04:34:55  Storage: free on the TV 123.8 GB; KueTV: Other short-term files 24 MB, Lists, guides and settings 0 MB
+2027-01-01 04:34:55.588 Df KueTV[56073:24a53] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:34:55.733 Df KueTV[56073:24a53] (KueTV.debug.dylib) KueReport: 1 Jan 04:34:55  Sync: on: answering the other device
+2027-01-01 04:34:55.746 Df KueTV[56073:24a53] (KueTV.debug.dylib) KueReport: 1 Jan 04:34:55  Provider: reading the kept lists took 0.0 seconds: found
+2027-01-01 04:34:55.750 Df KueTV[56073:24a53] (KueTV.debug.dylib) KueReport: 1 Jan 04:34:55  Provider: opened on the lists kept here, fetched 12 minutes ago: 2 channels, 6 films, 0 series
+2027-01-01 04:34:55.755 Df KueTV[56073:24a53] (KueTV.debug.dylib) KueReport: 1 Jan 04:34:55  Free channels: 0 channels in all, from 0 lists and the add-ons
+2027-01-01 04:34:55.757 Df KueTV[56073:24a53] (KueTV.debug.dylib) KueReport: 1 Jan 04:34:55  Aerial: an iPhone has no aerial
+2027-01-01 04:34:57.103 Df KueTV[56073:24ba5] (KueTV.debug.dylib) KueReport: 1 Jan 04:34:57  Slow: the screen was stuck for 1677 ms; at the time: (nothing given)
+2027-01-01 04:34:57.246 Df KueTV[56073:24a53] (KueTV.debug.dylib) KueReport: 1 Jan 04:34:57  Provider: sorting the channels took 0.1 seconds: 2 rows
+2027-01-01 04:35:23.232 Df KueTV[57115:25423] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:23  App: opened, version 1.0.0; the TV has been on for 37 min
+2027-01-01 04:35:23.233 Df KueTV[57115:25423] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:23  Memory: free 3584 MB of 14336 MB; KueTV using 3584 MB, plus 3584 MB for video and sound, allowed 7168 MB
+2027-01-01 04:35:23.244 Df KueTV[57115:25602] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:23  Storage: free on the TV 123.8 GB; KueTV: Other short-term files 24 MB, Lists, guides and settings 0 MB
+2027-01-01 04:35:23.552 Df KueTV[57115:25423] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:35:23.609 Df KueTV[57115:25423] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:23  Sync: on: answering the other device
+2027-01-01 04:35:23.616 Df KueTV[57115:25423] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:23  Provider: reading the kept lists took 0.0 seconds: found
+2027-01-01 04:35:23.618 Df KueTV[57115:25423] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:23  Provider: opened on the lists kept here, fetched 12 minutes ago: 2 channels, 6 films, 0 series
+2027-01-01 04:35:23.621 Df KueTV[57115:25423] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:23  Free channels: 0 channels in all, from 0 lists and the add-ons
+2027-01-01 04:35:23.622 Df KueTV[57115:25423] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:23  Aerial: an iPhone has no aerial
+2027-01-01 04:35:24.947 Df KueTV[57115:25601] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:24  Slow: the screen was stuck for 1714 ms; at the time: (nothing given)
+2027-01-01 04:35:25.382 Df KueTV[57115:25423] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:25  Provider: sorting the channels took 0.2 seconds: 2 rows
+2027-01-01 04:35:51.700 Df KueTV[58619:26180] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:51  App: opened, version 1.0.0; the TV has been on for 37 min
+2027-01-01 04:35:51.701 Df KueTV[58619:26180] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:51  Memory: free 3584 MB of 14336 MB; KueTV using 3584 MB, plus 3584 MB for video and sound, allowed 7168 MB
+2027-01-01 04:35:51.712 Df KueTV[58619:2630c] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:51  Storage: free on the TV 123.8 GB; KueTV: Other short-term files 24 MB, Lists, guides and settings 0 MB
+2027-01-01 04:35:51.888 Df KueTV[58619:26180] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:35:52.029 Df KueTV[58619:26180] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:52  Sync: on: answering the other device
+2027-01-01 04:35:52.038 Df KueTV[58619:26180] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:52  Aerial: an iPhone has no aerial
+2027-01-01 04:35:52.039 Df KueTV[58619:26180] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:52  Provider: reading the kept lists took 0.0 seconds: found
+2027-01-01 04:35:52.040 Df KueTV[58619:26180] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:52  Provider: opened on the lists kept here, fetched 13 minutes ago: 2 channels, 6 films, 0 series
+2027-01-01 04:35:52.041 Df KueTV[58619:26180] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:52  Free channels: 0 channels in all, from 0 lists and the add-ons
+2027-01-01 04:35:53.067 Df KueTV[58619:2630b] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:53  Slow: the screen was stuck for 1365 ms; at the time: (nothing given)
+2027-01-01 04:35:53.306 Df KueTV[58619:26180] (KueTV.debug.dylib) KueReport: 1 Jan 04:35:53  Provider: sorting the channels took 0.1 seconds: 2 rows
+2027-01-01 04:36:03.979 Df KueTV[58619:26180] (Foundation) KueBack: may begin: true
+2027-01-01 04:36:04.590 Df KueTV[58619:26180] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:36:11.090 Df KueTV[58619:26180] (Foundation) KueBack: may begin: true
+2027-01-01 04:36:11.689 Df KueTV[58619:26180] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:36:18.390 Df KueTV[58619:26180] (Foundation) KueBack: may begin: true
+2027-01-01 04:36:18.990 Df KueTV[58619:26180] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:36:25.810 Df KueTV[58619:26180] (Foundation) KueBack: may begin: true
+2027-01-01 04:36:26.423 Df KueTV[58619:26180] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:36:30.616 Df KueTV[58619:26344] (KueTV.debug.dylib) KueReport: 1 Jan 04:36:30  Free guides: read: 0 of the lists' channels have a free guide
+2027-01-01 04:36:33.023 Df KueTV[58619:26180] (Foundation) KueBack: may begin: true
+2027-01-01 04:36:33.640 Df KueTV[58619:26180] (Foundation) KueBack: swiped 315.66666666666663
+2027-01-01 04:36:39.973 Df KueTV[58619:26180] (Foundation) KueBack: may begin: true
+2027-01-01 04:36:40.573 Df KueTV[58619:26180] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:36:47.157 Df KueTV[58619:26180] (Foundation) KueBack: may begin: true
+2027-01-01 04:36:47.740 Df KueTV[58619:26180] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:37:07.057 Df KueTV[58619:26180] (Foundation) KueBack: may begin: true
+2027-01-01 04:37:07.656 Df KueTV[58619:26180] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:19:23.923 Df KueTV[24432:118a0] (KueTV.debug.dylib) KueReport: 1 Jan 04:19:23  App: opened, version 1.0.0; the TV has been on for 21 min
+2027-01-01 04:19:23.924 Df KueTV[24432:118a0] (KueTV.debug.dylib) KueReport: 1 Jan 04:19:23  Memory: free 3584 MB of 14336 MB; KueTV using 3584 MB, plus 3584 MB for video and sound, allowed 7168 MB
+2027-01-01 04:19:23.932 Df KueTV[24432:11902] (KueTV.debug.dylib) KueReport: 1 Jan 04:19:23  Storage: free on the TV 125.9 GB; KueTV: Lists, guides and settings 0 MB
+2027-01-01 04:19:24.104 Df KueTV[24432:118a0] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:19:24.515 Df KueTV[24432:118a0] (KueTV.debug.dylib) KueReport: 1 Jan 04:19:24  Aerial: an iPhone has no aerial
+2027-01-01 04:19:27.835 Df KueTV[24432:118a0] (KueTV.debug.dylib) KueReport: 1 Jan 04:19:27  Free channels: 0 channels in all, from 0 lists and the add-ons
+2027-01-01 04:19:27.845 Df KueTV[24432:11901] (KueTV.debug.dylib) KueReport: 1 Jan 04:19:27  Slow: the screen was stuck for 3921 ms; at the time: (nothing given)
+2027-01-01 04:19:27.846 Df KueTV[24432:118a0] (KueTV.debug.dylib) KueReport: 1 Jan 04:19:27  Sync: on: answering the other device
+2027-01-01 04:24:51.511 Df KueTV[28636:17c24] (KueTV.debug.dylib) KueReport: 1 Jan 04:24:51  Pause and rewind: the provider ended the connection; joining again

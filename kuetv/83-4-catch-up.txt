@@ -1,0 +1,10 @@
+  KueTV
+* Live TV
+  Live TV
+* TV Guide
+  TV Guide
+* Catch-up
+  Catch-up
+* Movies
+  Movies
+  The guide and catch-up need a provider login, not just a playlist link.
