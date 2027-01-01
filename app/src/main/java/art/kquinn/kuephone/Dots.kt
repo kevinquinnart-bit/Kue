@@ -79,6 +79,8 @@ class Dots : NotificationListenerService() {
                             time = sbn.postTime,
                             open = sbn.notification.contentIntent,
                             clearable = sbn.isClearable,
+                            missed = sbn.notification.category == Notification.CATEGORY_MISSED_CALL,
+                            count = worth(sbn.notification.category, sbn.notification.number),
                         )
                     }
                 }
@@ -92,6 +94,10 @@ class Dots : NotificationListenerService() {
         val time: Long,
         val open: PendingIntent?,
         val clearable: Boolean,
+        /** It tells of missed calls. */
+        val missed: Boolean = false,
+        /** How many it adds to the count on its icon. */
+        val count: Int = 1,
     )
 
     companion object {
@@ -108,9 +114,11 @@ class Dots : NotificationListenerService() {
         fun tally(shown: List<Triple<String, String?, Int>>): Map<String, Int> =
             shown
                 .groupBy { it.first }
-                .mapValues { (_, l) ->
-                    l.sumOf { if (it.second == Notification.CATEGORY_MISSED_CALL) it.third.coerceIn(1, 99) else 1 }
-                }
+                .mapValues { (_, l) -> l.sumOf { worth(it.second, it.third) } }
+
+        /** How many a notification of kind [category] with its own [number] counts as. */
+        private fun worth(category: String?, number: Int): Int =
+            if (category == Notification.CATEGORY_MISSED_CALL) number.coerceIn(1, 99) else 1
 
         /** What app [pkg]'s circle says: its notifications, and for the calling app Android's own missed calls too. */
         fun countOf(pkg: String?): Int {
@@ -118,8 +126,13 @@ class Dots : NotificationListenerService() {
             return (counts[pkg] ?: 0) + (if (pkg == dialer) counts[TELECOM] ?: 0 else 0)
         }
 
+        /** The notifications app [pkg]'s circle counts. */
+        fun of(pkg: String): List<Note> =
+            if (pkg in Phone.noDots) emptyList()
+            else notes[pkg].orEmpty() + (if (pkg == dialer) notes[TELECOM].orEmpty() else emptyList())
+
         /** The phone's calling app. */
-        private var dialer by mutableStateOf<String?>(null)
+        internal var dialer by mutableStateOf<String?>(null)
 
         fun look(context: Context) {
             dialer =
@@ -131,7 +144,7 @@ class Dots : NotificationListenerService() {
 
         /** Each app's newest notifications. */
         var notes by mutableStateOf<Map<String, List<Note>>>(emptyMap())
-            private set
+            internal set
 
         var connected by mutableStateOf(false)
             private set

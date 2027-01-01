@@ -57,6 +57,9 @@
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_PHONE_NUMBERS" />
     <uses-permission android:name="android.permission.WRITE_CONTACTS" />
+    <!-- A ringtone made the phone's own; before Android 10, also to copy it in among the others. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <!-- Today's steps from Health Connect. -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />

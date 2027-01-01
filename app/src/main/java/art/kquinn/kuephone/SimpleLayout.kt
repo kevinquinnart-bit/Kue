@@ -56,12 +56,24 @@ object SimpleLayout {
             Voice.simple(context)
             fillPage()
         }
+        fillPhotos(context)
         Ui.say("Simple home screen on")
     }
 
     /** A phone left on the first Simple home screen gets this one when KuePhone is updated. */
     fun upgrade(context: Context) {
-        if (on && Apps.loaded && prefs(context).getInt("v", 0) < KEPT) use(context)
+        if (!on || !Apps.loaded) return
+        if (prefs(context).getInt("v", 0) < KEPT) use(context) else fillPhotos(context)
+    }
+
+    /** Once, for a Simple home screen made before they could: its photos as big as they have room for. */
+    private fun fillPhotos(context: Context) {
+        if (prefs(context).getBoolean("filled", false)) return
+        prefs(context).edit().putBoolean("filled", true).apply()
+        Store.update { l ->
+            val dials = l.panelWidgets.filterValues { it == Panels.DIAL }.keys
+            l.copy(dialPhoto = l.dialPhoto + dials.associateWith { Dial.FILL })
+        }
     }
 
     /** The Simple home screen as it comes, with the same people; Undo has it back as it was. */
@@ -118,7 +130,7 @@ object SimpleLayout {
         return l.withDial(dial, people)
             .copy(
                 dialAcross = mapOf(dial to across(people.size.takeIf { it > 0 } ?: Contacts.starred(context, 20).size)),
-                dialPhoto = mapOf(dial to 3),
+                dialPhoto = mapOf(dial to Dial.FILL),
             )
             .inPlace()
     }
@@ -164,9 +176,8 @@ object SimpleLayout {
                     val g = Store.grid
                     // Once the page has its own columns, each to its place in them.
                     if (g != null && g.cols == COLS) Store.update { l -> l.inPlace(g.cols) }
-                    if (id == 0 || g == null || g.cols != COLS && tries < 4 || !Dial.toFoot(id)) {
-                        if (tries < 8) fillPage(tries + 1)
-                    } else Dial.fitPhotos(id)
+                    val waits = id == 0 || g == null || g.cols != COLS && tries < 4 || !Dial.toFoot(id)
+                    if (waits && tries < 8) fillPage(tries + 1)
                 },
                 400,
             )

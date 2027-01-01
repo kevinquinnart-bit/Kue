@@ -90,9 +90,9 @@ import kotlinx.coroutines.withContext
  * As many people as wanted, chosen from a tick list, each change kept as it is made with Undo to step back, in the
  * order set there. Each quick dial is its own: the card's (id 0) and every Quick dial panel on its own (its widget
  * number). Photos are their set size (110 dp at 1 across, 84 at 2, 60 at 3, 50 at 4, 42 at 5, times the photo size
- * chosen) and never wider than their place; they shrink by at most a seventh to fit; anyone still not fitting is behind
- * a "+N" that opens everyone, where "Put them on a new page" moves them to a quick dial page of their own. Tap rings;
- * hold asks before taking someone off.
+ * chosen), or as big as their place, and never wider than it; they shrink a little to fit, for as long as they must;
+ * anyone still not fitting is behind a "+N" that opens everyone, where "Put them on a new page" moves them to a quick dial page of their own. Tap rings;
+ * hold opens what is theirs: how they are called, their ringtone, and taking them off.
  */
 object Dial {
     /** A telephone handset, in lines. */
@@ -107,8 +107,13 @@ object Dial {
     /** A place in the grid: a person, Add ([shown] null, [more] 0) or "+N" ([more] above 0). */
     private data class Cell(val shown: Shown?, val more: Int = 0)
 
-    val PHOTO_SIZES = listOf("Smaller", "Standard", "Larger", "Largest")
     private val PHOTO_SCALE = floatArrayOf(0.8f, 1f, 1.25f, 1.5f)
+    /** The photo size above those: as big as each has room for. */
+    const val FILL = 4
+    /** The sizes a name can be given; until then it goes by its photo. */
+    private val NAMES = listOf(12, 13, 15, 17, 20, 24)
+    /** The most a name takes by itself under a photo that fills its place, so the photo has the room. */
+    private const val FILL_NAME = 13
 
     /**
      * The photo's size at [across] and photo size [step]: 3 across standard as the person liked it, bigger at 1 and 2,
@@ -130,8 +135,56 @@ object Dial {
     /** The name's size under a photo [photo] dp across. */
     private fun nameSp(photo: Int): Int = (photo * 0.25f).toInt().coerceIn(11, 18)
 
-    /** How tall one row of people is with photos [photo] dp across. */
-    private fun rowDp(photo: Int): Float = photo + 20f + nameSp(photo) * 1.4f * KueSettings.textScale
+    /** How tall one row of people is with photos [photo] dp across and names [name] big, [air] dp round them. */
+    private fun rowDp(photo: Int, name: Int = nameSp(photo), air: Int = AIR): Float =
+        photo + air + name * 1.4f * KueSettings.textScale
+
+    /** Over, between and under a photo and its name. */
+    private const val AIR = 20
+    private const val FILL_AIR = 8
+
+    /**
+     * How people [across] are fitted into [wide] by [tall] dp (NaN: as tall as it takes): photos of size [step], names
+     * the size [named] or by their photo. Where there isn't room they are drawn smaller, by a seventh, or down to the
+     * smallest there is when they fill their places or are [pressed] to one page; the size chosen stays as it is.
+     */
+    internal class Fit(
+        private val across: Int,
+        wide: Float,
+        private val tall: Float,
+        step: Int,
+        private val named: Int?,
+        pressed: Boolean,
+    ) {
+        private val fill = step == FILL
+        val air = if (fill) FILL_AIR else AIR
+        private val byWidth = (wide / across - if (fill) 4f else 10f).toInt().coerceAtLeast(16)
+        private val set = photoAt(across, step)
+        private val most = if (fill) byWidth else minOf(set, byWidth)
+        private val smallest = minOf(most, least(photoAt(across, 0)))
+        private val low = if (fill || pressed) smallest else least(set)
+
+        fun name(photo: Int): Int = named ?: nameSp(photo).let { if (fill) minOf(it, FILL_NAME) else it }
+
+        private fun row(photo: Int) = rowDp(photo, name(photo), air)
+
+        /** The most places there is room for. */
+        val cap: Int =
+            if (tall.isNaN()) Int.MAX_VALUE
+            else (tall / row(if (fill || pressed) smallest else least(most))).toInt().coerceAtLeast(1) * across
+
+        /** How big across the photos of [cells] places are. */
+        fun photo(cells: Int): Int {
+            val rows = (cells + across - 1) / across
+            var photo = most
+            if (!tall.isNaN()) while (photo > low && rows * row(photo) > tall) photo -= 1
+            return photo
+        }
+    }
+
+    /** The Simple home screen keeps everyone on its one page for as long as they can be seen. */
+    private val pressed
+        get() = SimpleLayout.on && Phone.onePage
 
     /** The header row: the handset, "Quick dial" and the pencil. */
     private const val HEADER_DP = 52
@@ -139,8 +192,8 @@ object Dial {
     /**
      * How tall a panel on its own needs to be for [cells] places (people and Add) at [across] with photos [photo] dp.
      */
-    fun heightFor(cells: Int, across: Int, photo: Int = photoAt(across)): Int =
-        (16 + HEADER_DP + ((cells + across - 1) / across) * rowDp(photo)).toInt()
+    fun heightFor(cells: Int, across: Int, photo: Int = photoAt(across), name: Int? = null): Int =
+        (16 + HEADER_DP + ((cells + across - 1) / across) * rowDp(photo, name ?: nameSp(photo))).toInt()
 
     /**
      * [people] put on quick dial [id], growing it to hold them where its page has room. Chosen for the dashboard's (0)
@@ -162,6 +215,7 @@ object Dial {
                 .copy(
                     dialAcross = l.dialAcross + (made to l.acrossFor(0)),
                     dialPhoto = l.dialPhoto + (made to l.photoStepFor(0)),
+                    dialName = l.dialName + listOfNotNull(l.nameFor(0)?.let { made to it }),
                 )
         }
         grow(made)
@@ -185,7 +239,7 @@ object Dial {
     fun naturalFor(id: Int): Int {
         val l = Store.layout
         val a = l.acrossFor(id)
-        return heightFor(maxOf(l.dialFor(id).size + 1, a * 2), a, photoAt(a, l.photoStepFor(id)))
+        return heightFor(maxOf(l.dialFor(id).size + 1, a * 2), a, photoAt(a, l.photoStepFor(id)), l.nameFor(id))
     }
 
     /** The most room quick dial panel [id] has: from where it sits to the foot of its page. */
@@ -196,20 +250,6 @@ object Dial {
         // From where its top is drawn, which can be up in what the panel above leaves of its row.
         val sits = if (slot.page >= 0) Store.layout.drawnOn(slot.page, g)[id]?.sits ?: 0f else 0f
         return ((g.end(slot.page) - slot.row) * g.rowDp - sits).toInt()
-    }
-
-    /** The biggest photos, from the size set down, with which everyone on quick dial [id] fits its panel. */
-    fun fitPhotos(id: Int) {
-        val l = Store.layout
-        val slot = l.widgets.firstOrNull { it.widgetId == id } ?: return
-        val n = l.dialFor(id).size
-        val across = l.acrossFor(id)
-        if (n == 0) return
-        val step =
-            (l.photoStepFor(id) downTo 0).firstOrNull {
-                heightFor(n, across, least(photoAt(across, it))) <= slot.heightDp
-            } ?: 0
-        Store.update { it.copy(dialPhoto = it.dialPhoto + (id to step)) }
     }
 
     /**
@@ -233,7 +273,7 @@ object Dial {
         val picked = l.dialFor(id)
         if (picked.isEmpty()) return
         val a = l.acrossFor(id)
-        val need = heightFor(picked.size + 1, a, photoAt(a, l.photoStepFor(id)))
+        val need = heightFor(picked.size + 1, a, photoAt(a, l.photoStepFor(id)), l.nameFor(id))
         if (slot.heightDp >= need) return
         val h = need.coerceAtMost(pageRoom(id) ?: need)
         if (h > slot.heightDp) setHeight(id, h)
@@ -248,11 +288,9 @@ object Dial {
         val was = Store.layout
         val made = was.flowDial(id, cap, g)
         if (made === was || made == was) return
-        // The Simple home screen makes the most of its one page first: quick dial down to the dock, then smaller
-        // photos.
-        if (SimpleLayout.on && Phone.onePage && made.pageCount > was.pageCount) {
+        // The Simple home screen makes the most of its one page first: quick dial down to the dock.
+        if (pressed && made.pageCount > was.pageCount) {
             toFoot(id)
-            fitPhotos(id)
             if (Store.layout != was) return
         }
         // Kept to one page: those who don't fit are behind "+N", and once, for this many, the way to a second page is
@@ -349,13 +387,16 @@ object Dial {
                     return@Column
                 }
                 val list = shown ?: return@Column
-                val normal = photoAt(across, Store.layout.photoStepFor(id))
-                fun rowsAt(p: Int) =
-                    if (roomH.isNaN()) Int.MAX_VALUE else ((roomH - HEADER_DP) / rowDp(p)).toInt().coerceAtLeast(1)
-                val cap =
-                    if (card) Store.layout.dialRows * across
-                    else if (roomH.isNaN()) Int.MAX_VALUE
-                    else rowsAt(least(minOf(normal, (roomW / across - 10f).toInt()))) * across
+                val size =
+                    Fit(
+                        across,
+                        roomW,
+                        roomH - HEADER_DP,
+                        Store.layout.photoStepFor(id),
+                        Store.layout.nameFor(id),
+                        pressed,
+                    )
+                val cap = if (card) Store.layout.dialRows * across else size.cap
                 // Everyone when they just fit, with Add after them when there is a place for it (the pencil adds too).
                 val all =
                     list.map { Cell(it) } +
@@ -390,16 +431,12 @@ object Dial {
                         delay(500)
                         flow(id, cap)
                     }
-                val rows = (cells.size + across - 1) / across
-                // Its set size unless that doesn't fit; then as little smaller as fits, and never bigger.
-                val byW = (roomW / across - 10f).toInt()
-                var photo = minOf(normal, byW)
-                if (!roomH.isNaN()) while (photo > least(normal) && HEADER_DP + rows * rowDp(photo) > roomH) photo -= 1
+                val photo = size.photo(cells.size)
                 if (fit)
                     Column(Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.SpaceEvenly) {
-                        Grid(cells, across, id, photo)
+                        Grid(cells, across, id, photo, size.name(photo), size.air)
                     }
-                else Grid(cells, across, id, photo)
+                else Grid(cells, across, id, photo, size.name(photo), size.air)
             }
         }
     }
@@ -442,19 +479,20 @@ object Dial {
 
     /**
      * People [across] in rows. [after]: run once a call has started (the sheet of everyone closes). Tapped, one is
-     * rung; held and moved, they go where they are let go and the others make way; held and let go, they can be taken
-     * off. Not moved while the layout is locked.
+     * rung; held and moved, they go where they are let go and the others make way; held and let go, what is
+     * theirs opens. Not moved while the layout is locked.
      */
     @Composable
     private fun Grid(
         given: List<Cell>,
         across: Int,
         id: Int,
-        photo: Int = photoAt(across, Store.layout.photoStepFor(id)),
+        photo: Int,
+        name: Int,
+        air: Int = AIR,
         after: () -> Unit = {},
     ) {
         val context = LocalContext.current
-        val nameSp = nameSp(photo)
         val scope = rememberCoroutineScope()
         val haptic = LocalHapticFeedback.current
         // The one being moved, how far they are from the place they have now, and the order as it stands (kept until
@@ -475,7 +513,7 @@ object Dial {
             Row(
                 Modifier.fillMaxWidth()
                     .zIndex(if (held != null && row.any { it.shown?.person?.id == held }) 1f else 0f)
-                    .padding(vertical = 2.dp)
+                    .padding(vertical = (air / 10).dp)
             ) {
                 for ((c, cell) in row.withIndex()) {
                     val who = cell.shown?.person
@@ -572,7 +610,7 @@ object Dial {
                                         }
                                     }
                                     if (whole && !moving && person != null && person.id in Store.layout.dialFor(id))
-                                        Nav.sheet = Sheet.DialRemove(id, person.id, person.name)
+                                        Nav.sheet = Sheet.DialHeld(id, person.id, person.name)
                                 }
                             }
                             .graphicsLayer {
@@ -585,7 +623,7 @@ object Dial {
                                 }
                             }
                             .clip(RoundedCornerShape(12.dp))
-                            .padding(vertical = 4.dp),
+                            .padding(vertical = (air / 5).dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(
@@ -625,19 +663,20 @@ object Dial {
                                     )
                             }
                         }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            when {
-                                who != null -> who.name.substringBefore(' ')
-                                cell.more > 0 -> "Everyone"
-                                else -> "Add"
-                            },
-                            color = if (who == null) Pen.sign else Pen.words,
-                            fontSize = nameSp.sp,
-                            fontFamily = K.Poppins,
-                            maxLines = 1,
-                            softWrap = false,
-                        )
+                        Spacer(Modifier.height((air / 5).dp))
+                        // A name too long for its place is written smaller, never cut.
+                        BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Styles.Fitted(
+                                when {
+                                    who != null -> who.name.substringBefore(' ')
+                                    cell.more > 0 -> "Everyone"
+                                    else -> "Add"
+                                },
+                                name * LocalDensity.current.fontScale,
+                                maxWidth.value - 4f,
+                                if (who == null) Pen.sign else Pen.words,
+                            )
+                        }
                     }
                 }
                 repeat(across - row.size) { Spacer(Modifier.weight(1f)) }
@@ -664,22 +703,24 @@ object Dial {
             else {
                 val a = Store.layout.acrossFor(id)
                 val w = (LocalConfiguration.current.screenWidthDp - 60) / a - 10
+                val photo = minOf(photoAt(a, Store.layout.photoStepFor(id)), w)
                 Grid(
                     shown.map { Cell(it) },
                     a,
                     id,
-                    minOf(photoAt(a, Store.layout.photoStepFor(id)), w),
+                    photo,
+                    Store.layout.nameFor(id) ?: nameSp(photo),
                     after = { Nav.sheet = null },
                 )
             }
         }
     }
 
-    /** Asked before someone comes off quick dial [id]. */
+    /** Someone held on quick dial [id]: how they are called, their ringtone, and taking them off. */
     @Composable
-    fun Remove(id: Int, person: Long, name: String) {
-        Sheets.Frame("Take $name off?", { Sheets.Emblem(PhoneIcons.CONTACT) }) {
-            Words("$name comes off this quick dial. They stay in your contacts.", 13, K.Soft)
+    fun Held(id: Int, person: Long, name: String) {
+        Sheets.Frame(name, { Sheets.Emblem(PhoneIcons.CONTACT) }) {
+            Calls.Own(person, name)
             Sheets.LinkRow(
                 "Put their photo on this page",
                 picture = { KueSettings.Icon(PhoneIcons.CONTACT, 24.dp, K.Accent) },
@@ -687,6 +728,7 @@ object Dial {
                 Nav.sheet = null
                 People.put(person, if (Nav.onFeed) Layout.FEED_PAGE else Nav.page, name)
             }
+            KueSettings.Go("Photo and name size", "", K.look, PhoneIcons.RESIZE) { Nav.sheet = Sheet.Arrange(id) }
             if (id != 0 && !Phone.layoutLocked)
                 Sheets.LinkRow(
                     "Size or move this quick dial",
@@ -695,13 +737,11 @@ object Dial {
                     Nav.sheet = null
                     Nav.resizing = id
                 }
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Button("Take off", main = true, icon = KueSettings.Icons.BIN) {
-                    Store.update { l -> l.withDial(id, l.dialFor(id) - person) }
-                    Nav.sheet = null
-                    Ui.say("$name is off quick dial")
-                }
-                Button("Cancel") { Nav.sheet = null }
+            KueSettings.Do("Take off quick dial", K.look, KueSettings.Icons.CROSS) {
+                val was = Store.layout
+                Store.update { l -> l.withDial(id, l.dialFor(id) - person) }
+                Nav.sheet = null
+                KueCard.offerUndo("$name is off quick dial", was)
             }
         }
     }
@@ -852,7 +892,7 @@ object Dial {
                 return@Frame
             }
             TopRow()
-            if (!Setup.showing) Calls.DialChoice()
+            if (!Setup.showing) Calls.DialChoice(id)
             // Not while setting up: the home screen isn't in view yet.
             if (!Setup.showing)
                 KueSettings.Go("Size and rows", Store.layout.acrossFor(id).toString() + " across", K.look) {
@@ -1022,14 +1062,27 @@ object Dial {
             // From the page as it was, so looking at one doesn't leave its mark on the next.
             Store.update { it.copy(dialAcross = it.dialAcross + (id to n), widgets = base ?: it.widgets) }
             // Taller when some would be left out, if the page has the room.
-            grow(id, heightFor(people, n, least(photoAt(n, l.photoStepFor(id)))), keep = false)
+            grow(id, heightFor(people, n, least(photoAt(n, l.photoStepFor(id))), l.nameFor(id)), keep = false)
         }
-        KueSettings.Stepper("Photo size", l.photoStepFor(id) + 1, 1, PHOTO_SIZES.size, K.look) { n ->
+        KueSettings.Stepper("Photo size", l.photoStepFor(id) + 1, 1, FILL + 1, K.look) { n ->
             val bigger = n - 1 > l.photoStepFor(id)
             Store.update { it.copy(dialPhoto = it.dialPhoto + (id to n - 1)) }
-            // Photos never outgrow the panel, so it gets taller for bigger ones.
-            if (bigger && !grow(id, heightFor(people, across, photoAt(across, n - 1))))
+            // Photos never outgrow the panel, so it gets taller for bigger ones. At the top they take the room there
+            // is.
+            if (
+                bigger &&
+                    !grow(id, heightFor(people, across, photoAt(across, n - 1), l.nameFor(id))) &&
+                    n - 1 != FILL &&
+                    !pressed
+            )
                 Ui.say("That's as big as fits on this page")
+        }
+        // By their photos until set here; then the photos can change and the names stay.
+        val auto = nameSp(photoAt(across, l.photoStepFor(id))).let { if (l.photoStepFor(id) == FILL) FILL_NAME else it }
+        val name = NAMES.indexOfLast { it <= (l.nameFor(id) ?: auto) }.coerceAtLeast(0)
+        KueSettings.Stepper("Name size", name + 1, 1, NAMES.size, K.look) { n ->
+            Store.update { it.copy(dialName = it.dialName + (id to NAMES[n - 1])) }
+            if (n - 1 > name) grow(id, heightFor(people, across, photoAt(across, l.photoStepFor(id)), NAMES[n - 1]))
         }
         if (id == 0)
             KueSettings.Stepper("Rows", l.dialRows, 1, 6, K.look) { n -> Store.update { it.copy(dialRows = n) } }
@@ -1047,7 +1100,8 @@ object Dial {
             if (w != null)
                 Row(Modifier.fillMaxWidth()) {
                     Button("Fit to people", modifier = Modifier.weight(1f)) {
-                        setHeight(id, heightFor(people, across, photoAt(across, Store.layout.photoStepFor(id))))
+                        val now = Store.layout
+                        setHeight(id, heightFor(people, across, photoAt(across, now.photoStepFor(id)), now.nameFor(id)))
                     }
                     if (room != null) Button("Fill the page", modifier = Modifier.weight(1f)) { setHeight(id, room) }
                 }
@@ -1135,10 +1189,11 @@ object Dial {
                             // and what still doesn't fit left out.
                             val scale = size.width / wide
                             val rows = (people + n - 1) / n
-                            val normal = photoAt(n, Store.layout.photoStepFor(id))
-                            var photo = minOf(normal, (wide / n - 14f).toInt())
-                            while (photo > least(normal) && HEADER_DP + rows * rowDp(photo) > inner) photo -= 1
-                            val fits = ((inner - HEADER_DP) / rowDp(photo)).toInt().coerceIn(1, rows)
+                            val l = Store.layout
+                            val fit =
+                                Fit(n, wide - n * 4f, inner - HEADER_DP, l.photoStepFor(id), l.nameFor(id), pressed)
+                            val fits = (fit.cap / n).coerceIn(1, rows)
+                            val photo = fit.photo(minOf(people, fits * n))
                             val stepY = (size.height - top) / fits
                             for (c in 0 until minOf(people, fits * n)) {
                                 val last = c == people - 1 || (c == fits * n - 1 && people > fits * n)
