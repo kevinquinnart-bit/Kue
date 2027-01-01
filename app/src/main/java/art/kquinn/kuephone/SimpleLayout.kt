@@ -1,4 +1,4 @@
-// v2027.1.1
+// v2027.1.1.1
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -57,13 +57,32 @@ object SimpleLayout {
             fillPage()
         }
         fillPhotos(context)
+        clearVoice(context)
         Ui.say("Simple home screen on")
     }
 
     /** A phone left on the first Simple home screen gets this one when KuePhone is updated. */
     fun upgrade(context: Context) {
         if (!on || !Apps.loaded) return
-        if (prefs(context).getInt("v", 0) < KEPT) use(context) else fillPhotos(context)
+        if (prefs(context).getInt("v", 0) < KEPT) use(context)
+        else {
+            fillPhotos(context)
+            clearVoice(context)
+        }
+    }
+
+    /** Once, for a Simple home screen made before it had one: a bigger microphone on the dock's Voice button. */
+    private fun clearVoice(context: Context) {
+        if (prefs(context).getBoolean("mic", false)) return
+        prefs(context).edit().putBoolean("mic", true).apply()
+        Store.update { it.bigVoice() }
+    }
+
+    /** The dock's Voice button with a microphone as big as there is room for, unless it was given a size by hand. */
+    internal fun Layout.bigVoice(): Layout {
+        val id = widgets.firstOrNull { it.page == Layout.DOCK_PAGE && panelWidgets[it.widgetId] == Voice.KEY }?.widgetId
+        if (id == null || styleFor(id).size != 100) return this
+        return withStyle(id) { it.copy(size = MIC) }
     }
 
     /** Once, for a Simple home screen made before they could: its photos as big as they have room for. */
@@ -133,6 +152,7 @@ object SimpleLayout {
                 dialPhoto = mapOf(dial to Dial.FILL),
             )
             .inPlace()
+            .bigVoice()
     }
 
     /** How many across, for about three rows of photos as big as will go. */
@@ -166,6 +186,8 @@ object SimpleLayout {
     private const val COLS = 4
     private const val TOP_DP = 116
     private const val DOCK_DP = 64
+    /** How big the Voice button's microphone is, out of a hundred for an icon's usual size. */
+    private const val MIC = 160
 
     /** Quick dial taken down to the foot of its page once the page has been laid out. */
     private fun fillPage(tries: Int = 0) {
