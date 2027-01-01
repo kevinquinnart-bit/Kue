@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2027.1.1
 package art.kquinn.kuephone
 
 import java.text.Normalizer
@@ -125,6 +125,43 @@ object VoiceWords {
     fun again(heard: String): Boolean =
         plain(heard).split(' ').any { it in setOf("change", "again", "wrong", "different", "edit", "redo", "repeat") }
 
+    /** There is more of the message to come. */
+    fun more(heard: String): Boolean =
+        plain(heard) in
+            setOf(
+                "add",
+                "add more",
+                "add to it",
+                "more",
+                "theres more",
+                "there is more",
+                "not yet",
+                "no not yet",
+                "not finished",
+                "im not finished",
+                "no im not finished",
+                "no add more",
+                "no theres more",
+                "no there is more",
+                "wait",
+                "hold on",
+            )
+
+    /** What was said after a no: "No, and bring some milk". */
+    fun afterNo(heard: String): String {
+        val rest = heard.trim().replace(Regex("^(?:(?:no|nope|nah|not yet)\\b[ ,.]*)+", RegexOption.IGNORE_CASE), "")
+        return if (yes(rest) == null && rest.split(' ').size > 1) rest else ""
+    }
+
+    /** One more piece of a message put to what there [was]. */
+    fun join(was: String, more: String): String {
+        val a = was.trim()
+        val b = more.trim()
+        if (a.isEmpty()) return tidy(b)
+        if (b.isEmpty()) return a
+        return a + " " + if (a.last() in ".?!") tidy(b) else b
+    }
+
     /**
      * Whether someone asked about already is to be rung or sent a message, by how that was [heard], with a name when
      * one was said as well; null when it was neither, or both.
@@ -244,6 +281,8 @@ object VoiceWords {
             "definitely",
             "course",
             "go",
+            "grand",
+            "perfect",
         )
     private val WITH_YES =
         setOf(
@@ -276,6 +315,17 @@ object VoiceWords {
             "oh",
             "um",
             "er",
+            "im",
+            "am",
+            "happy",
+            "with",
+            "full",
+            "whole",
+            "message",
+            "everything",
+            "its",
+            "great",
+            "lovely",
         )
     private val NO =
         setOf(
@@ -303,6 +353,15 @@ object VoiceWords {
         // Only a yes: "call Mary" while someone else is asked about isn't one.
         return if (w.any { it in YES } && w.all { it in YES || it in WITH_YES }) true else null
     }
+
+    private val SETTLED =
+        Regex(
+            "^(?:(?:im|i am) )?(?:very |quite )?(?:happy|done|finished)(?: with (?:that|it))?$|" +
+                "^(?:thats|that is|its|it is) (?:it|all|everything|(?:all |the )?(?:full|whole) (?:message|thing)|the lot)$"
+        )
+
+    /** The same of a message just shown or read out, which may be agreed to in other words: "That's the full message". */
+    fun agrees(heard: String): Boolean? = yes(heard) ?: if (SETTLED.matches(plain(heard))) true else null
 
     private val SAME =
         mapOf(
