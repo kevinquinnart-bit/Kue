@@ -1,0 +1,22 @@
+    0  TV 12 AOSP TV on x86 phone 14 sdk_gphone64_x86_64
+    6  redir OK
+    6  redir OK
+    6  ---- KueTV as it is now, signed in, on both
+    9  emulator-5554 Performing Streamed Install
+Success
+   17  emulator-5556 Performing Streamed Install
+Success
+   41  emulator-5554 -rw------- 1 u0_a80 u0_a80 646063 2027-01-01 09:35 files/library.kept
+   81  emulator-5556 -rw------- 1 u0_a192 u0_a192 665704 2027-01-01 09:35 files/library.kept
+  116  emulator-5554 the password can be read in: ['shared_prefs/account.xml', 'shared_prefs/providers.xml', 'files/phone-backup.json']
+  117  emulator-5556 the password can be read in: ['shared_prefs/account.xml', 'shared_prefs/providers.xml', 'files/phone-backup.json']
+  117  heard on the Wi-Fi as it is now: password False bytes 183
+  118  ---- the update put on both
+  120  emulator-5554 Performing Streamed Install
+Success
+  125  emulator-5556 Performing Streamed Install
+Success
+  127  emulator-5554 Starting: Intent { cmp=art.kquinn.kuetv/.MainActivity } Status: ok LaunchState: WARM Activity: art.kquinn.kuetv/.MainActivity TotalTime: 1939 WaitTime: 1943 Complete
+  133  emulator-5556 Starting: Intent { cmp=art.kquinn.kuetv/.MainActivity } Status: ok LaunchState: WARM Activity: art.kquinn.kuetv/.MainActivity TotalTime: 5255 WaitTime: 5450 Complete
+  147  PASS  still signed in after the update (emulator-5554) | ['TV', 'Friday 1 January · 09:36', 'New season · Netflix', 'Emily in Paris', 'After landing her dream job in Paris, Chicago marketing exec Emily Cooper embraces her adventurous new life while juggling work, friends and romance.', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Favourite channels · On now', 'Judge Rinder']
+  150  PASS  still signed in after the update (emulator-5556) | ['TV', 'Friday 1 January · 09:36', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels · On now']
