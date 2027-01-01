@@ -1,0 +1,14 @@
+  KuePhone
+* Friday 1 January, All day, New Year’s Day, Open diary
+  Friday 1 January
+* All day, New Year’s Day
+  All day
+  New Year’s Day
+* Open diary
+  Open diary
+* Close
+  Voice
+  Phone
+  Messages
+  Internet
+  Photos

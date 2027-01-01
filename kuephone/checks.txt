@@ -1,4 +1,10 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:272: error: -[Checks.Checks testPages] : failed - step 47: no "Notifications" on the page
-Test Case '-[Checks.Checks testPages]' failed (772.746 seconds).
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:290: error: -[Checks.Checks testPages] : failed - step 50: no "Notifications" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:290: error: -[Checks.Checks testPages] : failed - step 53: no "Look and feel" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:290: error: -[Checks.Checks testPages] : failed - step 55: no "Wallpaper" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:290: error: -[Checks.Checks testPages] : failed - step 58: no "New wallpaper every day" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:290: error: -[Checks.Checks testPages] : failed - step 59: no "About this picture" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:290: error: -[Checks.Checks testPages] : failed - step 62: no "Show another picture" on the page
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:64: error: -[Checks.Checks testPages] : XCTAssertEqual failed: ("XCUIApplicationState(rawValue: 3)") is not equal to ("XCUIApplicationState(rawValue: 4)") - the app stopped
+Test Case '-[Checks.Checks testPages]' failed (855.931 seconds).
 ** TEST EXECUTE FAILED **

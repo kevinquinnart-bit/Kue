@@ -1,0 +1,18 @@
+Filtering the log data using "process == "KuePhone" AND (composedMessage CONTAINS "Kue" OR composedMessage CONTAINS "Calendars: ")"
+2027-01-01 04:37:32.356 Df KuePhone[36629:1a2ea] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:39:34.243 Df KuePhone[36629:1a2ea] (Foundation) KueBack: may begin: true
+2027-01-01 04:39:34.817 Df KuePhone[36629:1a2ea] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:40:04.578 Df KuePhone[36629:1a2ea] (Foundation) KueBack: may begin: true
+2027-01-01 04:40:05.168 Df KuePhone[36629:1a2ea] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:40:52.186 Df KuePhone[36629:1a2ea] (Foundation) KueBack: may begin: true
+2027-01-01 04:40:52.784 Df KuePhone[36629:1a2ea] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:41:02.234 Df KuePhone[36629:1a2ea] (Foundation) KueBack: may begin: true
+2027-01-01 04:41:02.835 Df KuePhone[36629:1a2ea] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:41:14.179 Df KuePhone[44215:1e957] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:41:32.706 Df KuePhone[44215:1e957] (Foundation) KueBack: may begin: true
+2027-01-01 04:41:33.300 Df KuePhone[44215:1e957] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:41:41.460 Df KuePhone[45246:1f3c8] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:41:57.757 Df KuePhone[45246:1f3c8] (Foundation) KueBack: may begin: true
+2027-01-01 04:41:58.351 Df KuePhone[45246:1f3c8] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:42:06.639 Df KuePhone[46168:1fc27] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:49:53.873 Df KuePhone[60417:28005] (Foundation) KueBack: listening on UIWindow
