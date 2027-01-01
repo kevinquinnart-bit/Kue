@@ -59,6 +59,7 @@ class Dots : NotificationListenerService() {
     private fun refresh() {
         val list = runCatching { activeNotifications }.getOrNull() ?: return
         Messages.look(this, list.toList())
+        AppCall.look(this, list.toList())
         val shown = list.filter { !it.isOngoing && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
         counts = tally(shown.map { Triple(it.packageName, it.notification.category, it.notification.number) })
         notes =
