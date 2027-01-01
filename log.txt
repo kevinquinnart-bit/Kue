@@ -1,0 +1,26 @@
+    1  
+    7  uid=0(root) gid=0(ro 14 Physical size: 1080x2280 Physical density: 440
+    9  ---- people, a stand-in for WhatsApp, and the version out now
+   12   should be loaded. Notifying the device.
+   88  14 people
+   89  rming Streamed Install
+Success
+   94  nn.kuephone/.MainActivity
+TotalTime: 0
+WaitTime: 78
+Complete
+  175  ['9:09 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  175  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  175  ---- what happened on his: three across tried, then five again
+  199  {'dialx': '{&quot;-1004&quot;:3}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  220  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  220  ---- updated to the new one
+  224  rming Streamed Install
+Success
+  224  ['versionName=0.1.9001']
+  233  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  233  PASS the photos fill their places | {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  235  PASS everyone is there, by their whole name | ['9:10 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  280  PASS and still do after three across and back | {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  281  PASS nothing stopped | []
+  281  ==== IN ALL 4 of 4

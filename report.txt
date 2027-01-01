@@ -1,0 +1,25 @@
+1 Jan 21:07:57  KuePhone started (0.1.9000)
+1 Jan 21:07:57  Android's record: no new endings since the last look
+1 Jan 21:07:57  Rows of apps put on page 1 with that page's apps in them
+1 Jan 21:07:57  daily backup kept: KuePhone-2027-01-01.json
+1 Jan 21:08:01  calendar for the dashboard: 0 events today and tomorrow (0 today). Calendars on the phone: none
+1 Jan 21:08:01  new app art.kquinn.kuephone: in your rows of apps
+1 Jan 21:08:01  new app com.whatsapp: in your rows of apps
+1 Jan 21:08:01  filed 20 apps that were in no folder: Calendar in Office, Camera in Photos & Camera, Chrome in Browsers, Clock in Tools, Contacts in Phone & Messages, Drive in Office, Files in Tools, Gmail in Office, Google in Google, KuePhone in Kue, Maps in Travel, Messages in Phone & Messages, Phone in Phone & Messages, Photos in Photos & Camera, Settings in Developer, TMoble in Tools, Voice Search in Google, WhatsApp in Phone & Messages, YouTube in Music & Video, YT Music in Music & Video
+1 Jan 21:08:01  phone folders made one: Contacts, Messages, Phone, WhatsApp
+1 Jan 21:08:01  misc: moved 0
+1 Jan 21:08:01  Voice put in the dock
+1 Jan 21:08:01  misc after look-up: moved 0
+1 Jan 21:08:01  sorted 20 apps into 10 folders
+1 Jan 21:08:01  health connect steps one by one: The coroutine scope left the composition
+1 Jan 21:08:01  health connect steps: The coroutine scope left the composition
+1 Jan 21:08:01  calendar for the dashboard: 0 events today and tomorrow (0 today). Calendars on the phone: none
+1 Jan 21:08:02  calendar for the dashboard: 0 events today and tomorrow (0 today). Calendars on the phone: none
+1 Jan 21:08:07  KuePhone started (0.1.9000)
+1 Jan 21:08:07  Android's record: no new endings since the last look
+1 Jan 21:08:08  misc after look-up: moved 0
+1 Jan 21:08:08  calendar for the dashboard: 0 events today and tomorrow (0 today). Calendars on the phone: none
+1 Jan 21:08:41  profile: Simple (by hand)
+1 Jan 21:10:10  KuePhone started (0.1.9001)
+1 Jan 21:10:10  Android ended KuePhone at 1 Jan 21:10:10: another reason Android didn't name · showing · memory 47 MB · Android says: [INVALID START] [INVALID START] killedByAm=true;No entry in mProcessNames;pendingStart=false;
+1 Jan 21:10:12  misc after look-up: moved 0
