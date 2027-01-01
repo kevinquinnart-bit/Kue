@@ -1,0 +1,115 @@
+    1  TV 12 AOSP TV on x86 phone 14 sdk_gphone64_x86_64
+    8  way in 18768
+    8  way in 18769
+    8  ---- KueTV as it is now, signed in, on both
+   12  emulator-5554 Performing Streamed Install
+Success
+   23  emulator-5556 Performing Streamed Install
+Success
+   73  emulator-5554 -rw------- 1 u0_a80 u0_a80 646063 2027-01-01 10:48 files/library.kept
+  187  emulator-5556 -rw------- 1 u0_a192 u0_a192 665704 2027-01-01 10:49 files/library.kept
+  222  emulator-5554 the password can be read in: ['shared_prefs/account.xml', 'shared_prefs/providers.xml', 'files/phone-backup.json']
+  223  emulator-5556 the password can be read in: ['shared_prefs/account.xml', 'shared_prefs/providers.xml', 'files/phone-backup.json']
+  223  heard on the Wi-Fi as it is now: password True bytes 7857
+  226  ---- the update put on both
+  231  emulator-5554 Performing Streamed Install
+Success
+  237  emulator-5556 Performing Streamed Install
+Success
+  240  emulator-5554 Starting: Intent { cmp=art.kquinn.kuetv/.MainActivity } Status: ok LaunchState: WARM Activity: art.kquinn.kuetv/.MainActivity TotalTime: 2398 WaitTime: 2568 Complete
+  247  emulator-5556 Starting: Intent { cmp=art.kquinn.kuetv/.MainActivity } Status: ok LaunchState: WARM Activity: art.kquinn.kuetv/.MainActivity TotalTime: 7119 WaitTime: 7134 Complete
+  265  PASS  still signed in after the update (emulator-5554) | ['TV', 'Friday 1 January · 10:51', 'New season · Netflix', 'Emily in Paris', 'After landing her dream job in Paris, Chicago marketing exec Emily Cooper embraces her adventurous new life while juggling work, friends and romance.', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Favourite channels · On now', 'Judge Rinder']
+  270  PASS  still signed in after the update (emulator-5556) | ['Sorting your channels · 13 s']
+  275  PASS  nothing on the device has the password (emulator-5554) | []
+  275  PASS  nor the address with the username (emulator-5554) | []
+  303  PASS  nothing on the device has the password (emulator-5556) | []
+  303  PASS  nor the address with the username (emulator-5556) | []
+  303  safe: <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="key">/gyI4ZfJlbyNKxEDc/KEfgCcYo2LRXzu6/SC3z0FsgCKDLugcrJxWxgA7VCMReoadXXf2OJWNqL2l6aw</string>
+</map>
+  303  []
+  303  ---- the two in step again
+  306  PASS  the phone has the TV's favourites | ['1 Jan 10:47:49  Slow: the screen was stuck for 737 ms; at the time: HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:484 < ThreadedRenderer.draw:816 < ViewRootImpl.draw:4939 < ViewRootImpl.performDraw:4643 < ViewRootImpl.performTraversals:3822', '1 Jan 10:51:04  Sync: on: answering the other device', '1 Jan 10:51:35  Slow: the screen was stuck for 1191 ms; at the time: H
+  366  ['1 Jan 10:51:08  Slow: the screen was stuck for 1455 ms; at the time: HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:456 < ThreadedRenderer.draw:634 < ViewRootImpl.draw:4421 < ViewRootImpl.performDraw:4149 < ViewRootImpl.performTraversals:3309', '1 Jan 10:51:11  Slow: the screen was stuck for 3005 ms; at the time: HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:456 < ThreadedRenderer.draw:634 < ViewRootImpl.draw:4421 < ViewRootImpl.performDraw:4149 < ViewRootImpl.performTraversals:3309', '1 Jan 10:51:11  Sync: on: answering the other device', '1 Jan 10:51:21  Slow: the screen was stuck for 805 ms; at the time: HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:456 < ThreadedRenderer.draw:634 < ViewRootImpl.draw:4421 < ViewRootImpl.performDraw:4149 < ViewRootImpl.performTraversals:3309']
+  366  heard 9269 bytes: [b'/agree', b'/meet', b'/sync', b'/what']
+  366  PASS  "s3cretPass9" is not among what was heard | 
+  366  PASS  "anna7" is not among what was heard | 
+  366  PASS  "favourites" is not among what was heard | 
+  366  PASS  "8300" is not among what was heard | 
+  366  FAIL  "0123456789abcdef0123456789abcdef" is not among what was heard | 
+  366  PASS  the old way of asking gets nothing | 
+  366  ---- the phone as the TV's remote
+  380  PASS  the page opens, and sees the TV | ['TV remote', 'Close', 'KueTV is on the TV', 'Find something for the TV', 'Up', 'Right', 'Down', 'Left']
+  405  PASS  an arrow moves the TV, and back | (('[434,518][746,630]', '[434,518][746,630]'), ('[614,518][926,630]', '[614,518][926,630]'), ('[434,518][746,630]', '[434,518][746,630]'))
+  415  PASS  an arrow held goes on | ('[1502,518][1814,630]', '[1502,518][1814,630]')
+  429  PASS  the volume goes down | ('3', '2')
+  455  PASS  "spiderman" finds Spider-Man, the one called just that first | ['Spider-Man (2002)', 'EN - Spider-Man: No Way Home (2021)', 'The Amazing Spider-Man (2012)']
+  465  PASS  it plays on the TV | ['Close', 'Spider-Man (2002)']
+  470  ['1798800871.9 /movie/anna7/s3cretPass9/900001.mp4']
+  485  PASS  Pause pauses it, and it says so | ['Close', 'Spider-Man (2002) · Paused']
+  492  PASS  and Play goes on | ['Close', 'Spider-Man (2002)']
+  518  PASS  "bbc1" finds BBC One | ['bbc1', 'Find something for the TV', 'Clear', 'Channels', 'UK: BBC One']
+  528  PASS  it plays on the TV | ['Close', 'UK: BBC One']
+  549  PASS  the next channel | ['Close', 'UK: BBC Two']
+  559  PASS  and back | (['Close', 'UK: BBC Two'], ['Close', 'UK: BBC One'])
+  605  FAIL  a slip is forgiven, and said | ['UK: BBC One', 'peakey blinders', 'Find something for the TV', 'Clear', 'Series', 'Peaky Blinders']
+  614  PASS  its episodes | ['TV remote', 'Close', 'UK: BBC One', 'peakey blinders', 'Find something for the TV', 'Clear', 'Peaky Blinders', 'Season 1', 'Season 2', 'E1 · Part 1', 'Next to watch', 'E2 · Part 2', 'E3 · Part 3', 'E4 · Part 4']
+  628  PASS  an episode plays on the TV | ['Close', 'Peaky Blinders · S1 E2']
+  648  PASS  Back leaves the player | ['Close', 'KueTV is on the TV']
+  660  PASS  Home goes to KueTV's Home | ['TV', 'Friday 1 January · 10:57', 'New episodes · Prime Video', 'Beast Games', 'From the groundbreaking mind of MrBeast comes a new, record-breaking competition series. A staggering 1,000 players compete in nail-biting, physical, mental, and social challenges, for a chance to win a whopping $5 million dollar cash prize. Week by week, players will use their strength and wit to stay in the game, wi
+  665  PASS  another app is named | ['Close', 'Another app is on the TV']
+  672  PASS  Home brings KueTV back | ['Close', 'KueTV is on the TV']
+  672  heard 155 asks
+  672  PASS  none of it can be read | 
+  673  PASS  one heard and sent again is not listened to | 
+  673  ---- a pop-up on the TV
+  728  FAIL  OK held opens the channel's menu | ['Where is this TV?', "For the weather at the top and your aerial's channel numbers. It is kept on this TV for this home.", 'Type your town: not typed yet', 'OK to type', 'Not now']
+  751  PASS  Back closes only the menu | ['TV', 'Home', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Search']
+  751  ---- a favourite changed on the TV, over the new way
+  762  ['UK: BBC Two', 'Move', '▲ ▼ to move it, OK to put it down', 'Remove from favourites', 'Watch in BBC iPlayer', 'Opens BBC iPlayer, free. Pick the channel there', 'New category with this channel', 'Rename this channel', 'Match to a TV guide channel', 'When the free guide shows the wrong programmes', 'Hide this channel']
+  767  pressed on the TV: Remove from favourites True
+  810  PASS  it comes to the phone | ['1 Jan 10:57:13  Sync: took from the other device: recent', '1 Jan 10:59:14  Sync: took from the other device: recent', '1 Jan 11:00:14  Sync: took from the other device: favourites']
+  811  ---- Search on the TV
+  818  PASS  "shawshenk" on the TV | ["Record Shawshenk when it's on", 'Any channel, as soon as a guide lists it', 'Movies', 'The Shawshank Redemption (1994)', 'Your provider · The catalogues · OK to choose', 'Shashank (2023)', 'The catalogues', 'UK: BBC Two', 'UK: BBC Two', 'Now · 11:00 to 12:00', 'Gogglebox', 'A detective with a past comes home to a small town and finds that nobody is quite who they seem, least of all the people sh
+  842  FAIL  and says it is a guess | ['TV', 'Home', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Search', 'Settings', 'Exit', '11:00', 'shawshenk|', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Space', 'Delete', 'Clear', 'Start', 'Go', 'All', 'Movies', 'Series', 'L
+  849  PASS  "amelie" on the TV | ['Photo: Murielledamey, CC BY-SA 4.0', 'Amélie Diéterle', 'French theatre actress (1871-1941) · OK for their films', 'Photo: Léopold-Émile Reutlinger, public domain', 'Amelie Plaas-Link', 'German actress · OK for their films', 'Photo: 9EkieraM1, CC BY-SA 3.0', 'UK: BBC Two', 'UK: BBC Two', 'Now · 11:00 to 12:00', 'Gogglebox', 'A detective with a past comes home to a small town and finds that nobod
+  856  PASS  "4seven" on the TV | ["Record 4seven when it's on", 'Any channel, as soon as a guide lists it', 'Movies', 'Seven (1995)', 'The catalogues', 'Seven Samurai (1954)', 'The catalogues', 'UK: BBC Two', 'UK: BBC Two', 'Now · 11:00 to 12:00', 'Gogglebox', 'A detective with a past comes home to a small town and finds that nobody is quite who they seem, least of all the people she grew up with. S4 Ep12', 'Next · 12:00 · A Plac
+  856  ---- Android's own backup, and KueTV put on again
+  881  -rw------- 1 u0_a192 u0_a192    550 2027-01-01 10:53 phone-backup.locked
+  886  Backup Manager now enabled
+Selected transport com.android.localtransport/.LocalTransport (formerly com.google.android.gms/.backup.BackupTransportService)
+  * com.android.localtransport/.LocalTransport
+    com.google.android.gms/.backup.migrate.service.D2dTransport
+    com.google.android.gms/.backup.BackupTransportService
+  887  Running incremental backup for 1 requested packages.
+Package @pm@ with result: Success
+Package art.kquinn.kuetv with progress: 2560/1536
+Package art.kquinn.kuetv with progress: 4096/1536
+Package art.kquinn.kuetv with result: Success
+Backup finished with result: Success
+  887  PASS  nothing readable is left after it | -rw------- 1 u0_a192 u0_a192    550 2027-01-01 10:53 phone-backup.locked
+  891  Performing Streamed Install
+Success
+  891  total 24
+drwxrwx--x 2 u0_a193 u0_a193 4096 2027-01-01 11:01 .
+drwx------ 8 u0_a193 u0_a193 4096 2027-01-01 11:01 ..
+-rw------- 1 u0_a193 u0_a193  530 1970-01-21 19:40 phone-backup.json
+  892  1 : Local disk image
+  892  -rw------- 1 u0_a193 u0_a193  530 1970-01-21 19:40 phone-backup.json
+  920  PASS  the sign-in came back with it | ['Asking your provider for the lists · 20 s']
+  969  PASS  and is locked again | []
+  969  ---- closed and opened, and the devices restarted
+ 1021  opening, ms: [1306, 1395, 1230, 1247, 1174, 1311, 1310, 1327]
+ 1026  PASS  still signed in | 
+ 1073  way in 18768
+ 1073  way in 18769
+ 1102  PASS  still signed in after a restart of the TV | ['TV', 'Friday 1 January · 11:05', 'New episodes · Prime Video', 'Beast Games', 'From the groundbreaking mind of MrBeast comes a new, record-breaking competition series. A staggering 1,000 players compete in nail-biting, physical, mental, and social challenges, for a chance to win a whopping $5 million dollar cash prize. Week by week, players will use their strength and wit to stay in the game, wi
+ 1102  []
+ 1102  PASS  nothing stopped (emulator-5554) | 
+ 1102  PASS  nothing stopped (emulator-5556) | 
+ 1102  ==== IN ALL 44 of 48
+ 1102  NOT RIGHT: "0123456789abcdef0123456789abcdef" is not among what was heard | 
+ 1102  NOT RIGHT: a slip is forgiven, and said | ['UK: BBC One', 'peakey blinders', 'Find something for the TV', 'Clear', 'Series', 'Peaky Blinders']
+ 1102  NOT RIGHT: OK held opens the channel's menu | ['Where is this TV?', "For the weather at the top and your aerial's channel numbers. It is kept on this TV for this home.", 'Type your town: not typed yet', 'OK to type', 'Not now']
+ 1102  NOT RIGHT: and says it is a guess | ['TV', 'Home', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Search', 'Settings', 'Exit', '11:00', 'shawshenk|', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Space', 'Delete', 'Clear', 'Start', 'Go', 'All', 'Movies', 'Series', 'Live TV', 'Sort', "Record Shawshenk when it's on", 'Any channel, as soon as a guide lists it', 'Movies', 'The Shawshank Redemption (1994)', 'Your provider · The catalogues · OK to choose', 'Shashank (2
