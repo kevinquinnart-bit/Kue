@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2027.1.1.1
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -20,6 +20,7 @@ import android.telephony.PhoneNumberUtils
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,6 +52,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +63,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -80,7 +85,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
-import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -144,10 +148,15 @@ object Texts {
         }
     }
 
+    /** The app the phone's texts come to. */
+    private fun phones(context: Context): String? = runCatching {
+        Telephony.Sms.getDefaultSmsPackage(context)
+    }
+        .getOrNull()
+
     /** The phone's own messages app. */
-    fun phones(context: Context) {
-        val pkg = runCatching { Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull()
-        val i = pkg?.let { context.packageManager.getLaunchIntentForPackage(it) }
+    fun openPhones(context: Context) {
+        val i = phones(context)?.let { context.packageManager.getLaunchIntentForPackage(it) }
         if (i == null || runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isFailure)
             Boot.say("This phone has no messages app")
     }
@@ -232,7 +241,7 @@ object Texts {
     /** Unread texts of the last day, by who they are from; empty when KuePhone may not read texts. */
     fun unread(context: Context): List<Messages.Waiting> = runCatching {
         if (!on || !may(context)) return emptyList()
-        val since = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+        val since = maxOf(System.currentTimeMillis() - 24 * 60 * 60 * 1000L, Phone.textsCleared)
         val out = LinkedHashMap<String, ArrayList<Pair<String, Long>>>()
         context.contentResolver
             .query(
@@ -351,6 +360,12 @@ object Texts {
         val several: Boolean = false,
     )
 
+    private fun Thread.with() = With(id, numbers.first(), names, who, numbers.size > 1)
+
+    /** Whether a waiting text is from who the phone has as [name], at [number]. */
+    private fun Messages.Waiting.isFrom(name: String, number: String): Boolean =
+        from == name || group == name || PhoneNumberUtils.compare(from, number)
+
     internal var with by mutableStateOf<With?>(null)
     internal var picking by mutableStateOf(false)
 
@@ -398,12 +413,10 @@ object Texts {
             produceState<List<Thread>?>(null, seen, may) { value = withContext(Dispatchers.IO) { threads(context) } }
         Title("Messages", onClose)
         val list = all.orEmpty()
-        val ours = remember { runCatching { Telephony.Sms.getDefaultSmsPackage(context) }.getOrNull() }
-        // A text that is waiting is in its conversation below already.
-        val fresh =
-            Messages.waiting.reversed().filter { m ->
-                !(m.pkg == ours && list.any { t -> t.names == m.from && abs(t.date - m.time) < 180_000 })
-            }
+        val ours = remember { phones(context) }
+        val fresh = Messages.waiting.reversed()
+        // A conversation with something new in it is among the new ones, and not below as well.
+        val rest = list.filter { t -> fresh.none { it.pkg == ours && it.isFrom(t.names, t.numbers.first()) } }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = EDGES) {
             item(key = "new") {
                 Button("Write a message", main = true, icon = KueSettings.Icons.EDIT) { picking = true }
@@ -417,8 +430,24 @@ object Texts {
                         Dots.ask(context)
                     }
                 }
-            if (fresh.isNotEmpty()) item(key = "h1") { Head("New") }
-            items(fresh, key = { "w" + it.key }) { Fresh(it, with(KueMotion) { glides() }) }
+            if (fresh.isNotEmpty())
+                item(key = "h1") {
+                    if (fresh.size == 1) Head("New")
+                    else
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            KueSettings.GroupLabel("New", K.look, Modifier.weight(1f))
+                            Button("Clear all", icon = PhoneIcons.CLEAR) {
+                                for (m in fresh) Messages.clear(context, m)
+                            }
+                        }
+                }
+            items(fresh, key = { "w" + it.key }) { m ->
+                Fresh(m, with(KueMotion) { glides() }) {
+                    val t = list.firstOrNull { m.pkg == ours && m.isFrom(it.names, it.numbers.first()) }
+                    if (t != null) with = t.with()
+                    else Apps.all.firstOrNull { it.pkg == m.pkg }?.let { Apps.open(context, it.key) }
+                }
+            }
             if (!may)
                 item(key = "may") {
                     Sheets.LinkRow(
@@ -435,15 +464,13 @@ object Texts {
                         )
                     }
                 }
-            if (list.isNotEmpty()) item(key = "h2") { Head("Texts") }
-            items(list, key = { "t" + it.id }) { t ->
+            if (rest.isNotEmpty()) item(key = "h2") { Head("Texts") }
+            items(rest, key = { "t" + it.id }) { t ->
                 Row(
                     with(KueMotion) { glides() }
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .clickable(role = Role.Button) {
-                            with = With(t.id, t.numbers.first(), t.names, t.who, t.numbers.size > 1)
-                        }
+                        .clickable(role = Role.Button) { with = t.with() }
                         .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -464,7 +491,7 @@ object Texts {
                     "Open the phone's messages app",
                     picture = { KueSettings.Icon(PhoneIcons.MESSAGE, 24.dp, K.Soft) },
                 ) {
-                    phones(context)
+                    openPhones(context)
                 }
             }
         }
@@ -491,38 +518,93 @@ object Texts {
         else d.format(DateTimeFormatter.ofPattern("d MMM", Locale.UK))
     }
 
-    /** Something waiting in any messaging app, answered from here when that app lets it be. */
+    /**
+     * Something waiting in any messaging app: who, when and what they said, to answer and clear from here. [open]:
+     * shows the whole conversation.
+     */
     @Composable
-    private fun Fresh(m: Messages.Waiting, modifier: Modifier) {
+    internal fun Fresh(m: Messages.Waiting, modifier: Modifier = Modifier, open: (() -> Unit)? = null) {
         val context = LocalContext.current
         var words by remember(m.key) { mutableStateOf("") }
         var writing by remember(m.key) { mutableStateOf(false) }
+        var sent by remember(m.key) { mutableStateOf(false) }
+        // A text whose notification has no answer of its own is answered like any other, at its number.
+        val number by
+            produceState<String?>(null, m) {
+                value = if (m.answer != null) null else withContext(Dispatchers.IO) { numberOf(context, m) }
+            }
+        BackHandler(enabled = writing) { writing = false }
+        val gone = {
+            writing = false
+            sent = true
+            // Its own app may still be at work on the notification.
+            Handler(Looper.getMainLooper()).postDelayed({ Messages.clear(context, m) }, 1_200)
+        }
         Column(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Words(m.group ?: m.from, 17, K.Ink, bold = true, modifier = Modifier.weight(1f))
-                Words(Apps.all.firstOrNull { it.pkg == m.pkg }?.label ?: "", 13, K.KueBlue)
+                Apps.all.firstOrNull { it.pkg == m.pkg }?.let { Words(it.label, 13, K.KueBlue) }
+                Words(Dialler.whenWas(m.time), 13, K.Soft)
             }
             for ((by, text) in m.lines) Words(if (m.group != null) "$by: $text" else text, 17, K.Ink)
-            if (writing)
-                Writing(words, { words = it }, "Your answer") {
-                    if (m.answer?.send(context, words.trim()) == true) {
-                        writing = false
-                        words = ""
-                    } else Boot.say("That didn't send")
+            if (sent) Words("Sent", 15, K.Good, bold = true)
+            else if (writing)
+                Writing(words, { words = it }, "Your answer", asks = true) {
+                    val t = words.trim()
+                    val to = number
+                    if (to != null)
+                        whenAllowed(context) {
+                            send(context, to, t) { ok -> if (ok) gone() else Boot.say("That didn't send") }
+                        }
+                    else if (m.answer?.send(context, t) == true) gone() else Boot.say("That didn't send")
                 }
             else
-                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    if (m.answer != null) Button("Reply", main = true, icon = KueSettings.Icons.EDIT) { writing = true }
-                    Button("Open", icon = KueSettings.Icons.OPEN) {
-                        Apps.all.firstOrNull { it.pkg == m.pkg }?.let { Apps.open(context, it.key) }
-                    }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    if (m.answer != null || number != null)
+                        Button("Reply", main = true, icon = KueSettings.Icons.EDIT) { writing = true }
+                    Button("Clear", icon = PhoneIcons.CLEAR) { Messages.clear(context, m) }
+                    if (open != null) Button("Open", icon = KueSettings.Icons.OPEN, onClick = open)
                 }
         }
     }
 
+    /** The number a waiting text came from: as the phone has it, else the one its name has in the contacts. */
+    internal fun numberOf(context: Context, m: Messages.Waiting): String? {
+        if (m.pkg == Messages.TEXT) return m.key.removePrefix("sms:")
+        if (m.group != null || m.pkg != phones(context)) return null
+        if (m.from.count { it.isDigit() } >= 5 && m.from.none { it.isLetter() }) return m.from
+        return inbox(context, m.lines.last().second)
+            ?: Contacts.search(context, m.from).firstOrNull { it.name.equals(m.from, ignoreCase = true) }?.number
+    }
+
+    /** Who sent the newest text that says [words]. */
+    private fun inbox(context: Context, words: String): String? = runCatching {
+        if (!may(context)) null
+        else
+            context.contentResolver
+                .query(
+                    Telephony.Sms.Inbox.CONTENT_URI,
+                    arrayOf(Telephony.Sms.ADDRESS),
+                    Telephony.Sms.BODY + " = ?",
+                    arrayOf(words),
+                    Telephony.Sms.DATE + " DESC",
+                )
+                ?.use { c -> if (c.moveToFirst()) c.getString(0)?.takeIf { it.any { ch -> ch.isDigit() } } else null }
+    }
+        .getOrNull()
+
     /** Where words are written, and the button that sends them. */
     @Composable
-    private fun Writing(words: String, onChange: (String) -> Unit, hint: String, onSend: () -> Unit) {
+    private fun Writing(
+        words: String,
+        onChange: (String) -> Unit,
+        hint: String,
+        asks: Boolean = false,
+        onSend: () -> Unit,
+    ) {
+        val focus = remember { FocusRequester() }
+        // Asked for by a button, it is ready to be typed in.
+        if (asks) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Box(Modifier.weight(1f).field(K.look), contentAlignment = Alignment.CenterStart) {
                 if (words.isEmpty()) Words(hint, 17, K.Soft)
@@ -534,7 +616,7 @@ object Texts {
                     cursorBrush = SolidColor(K.Accent),
                     maxLines = 5,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
             }
             Box(
@@ -581,6 +663,9 @@ object Texts {
                 val t = thread
                 value = if (t == null) emptyList() else withContext(Dispatchers.IO) { said(context, t) }
             }
+        // Read here, it is new nowhere else: its notification goes, and the count with it.
+        val new = Messages.waiting.filter { it.pkg == phones(context) && it.isFrom(w.name, w.number) }
+        LaunchedEffect(new) { for (m in new) Messages.clear(context, m) }
         var words by remember(w) { mutableStateOf("") }
         var sending by remember(w) { mutableStateOf<String?>(null) }
         Title(
@@ -638,7 +723,7 @@ object Texts {
                     "Answer this group in the phone's messages app",
                     picture = { KueSettings.Icon(PhoneIcons.MESSAGE, 24.dp, K.Accent) },
                 ) {
-                    phones(context)
+                    openPhones(context)
                 }
             }
             return
@@ -647,14 +732,7 @@ object Texts {
             BetweenUi.UnderText(w.number, w.name, words) { words = "" }
             Writing(words, { words = it }, "Message") {
                 val t = words.trim()
-                if (
-                    context.checkSelfPermission(Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED &&
-                        context is Activity &&
-                        !asked
-                ) {
-                    asked = true
-                    context.requestPermissions(arrayOf(Manifest.permission.SEND_SMS), Dialler.ROLE)
-                } else {
+                whenAllowed(context) {
                     words = ""
                     sending = t
                     send(context, w.number, t) { ok ->
@@ -674,6 +752,28 @@ object Texts {
 
     /** Asked already for the yes to send: with a no, the phone's own app is used. */
     private var asked = false
+    private var after: (() -> Unit)? = null
+
+    /** Does [send], once Android has been asked for the yes to send texts the first time there is one to go. */
+    private fun whenAllowed(context: Context, send: () -> Unit) {
+        val may = context.checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED
+        if (may || asked || context !is Activity) {
+            send()
+            return
+        }
+        asked = true
+        after = send
+        context.requestPermissions(arrayOf(Manifest.permission.SEND_SMS), ASK)
+    }
+
+    /** Android has answered: what was waiting for that goes, by the phone's own app after a no. */
+    internal fun answered(code: Int) {
+        if (code != ASK) return
+        after?.invoke()
+        after = null
+    }
+
+    private const val ASK = 4712
 
     @Composable
     private fun Bubble(m: Said, under: String) {
@@ -834,6 +934,7 @@ class TextsActivity : ComponentActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        Texts.answered(requestCode)
         Texts.seen++
     }
 }

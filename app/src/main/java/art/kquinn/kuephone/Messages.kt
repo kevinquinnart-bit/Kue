@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2027.1.1.1
 package art.kquinn.kuephone
 
 import android.app.Notification
@@ -44,6 +44,16 @@ object Messages {
 
     var waiting by mutableStateOf<List<Waiting>>(emptyList())
         internal set
+
+    /** The notification [m] is in; an app's only one for them all has a line in it for each. */
+    internal fun notice(m: Waiting): String = m.key.removeSuffix("|" + m.from)
+
+    /** Dealt with here: its notification goes from the phone, and Voice doesn't offer it again. */
+    fun clear(context: Context, m: Waiting) {
+        wasHeard(listOf(m))
+        if (m.pkg == TEXT) texts = texts - m else Dots.clear(notice(m))
+        if (m.pkg == TEXT || m.pkg == sms(context)) Phone.clearedTexts(System.currentTimeMillis())
+    }
 
     /** Unread texts of the last day with no notification, where KuePhone may read texts; looked up as Voice begins. */
     var texts by mutableStateOf<List<Waiting>>(emptyList())

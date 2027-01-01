@@ -1,4 +1,4 @@
-// v2027.1.1
+// v2027.1.1.1
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -650,6 +650,7 @@ object Phone {
         verticalPages = p.getBoolean("verticalPages", false)
         pageDots = p.getBoolean("pageDots", true)
         diallerSet = if (p.contains("dialler")) p.getBoolean("dialler", false) else null
+        textsCleared = p.getLong("textsCleared", 0L)
         textsSet = if (p.contains("texts")) p.getBoolean("texts", false) else null
         onePageSet = if (p.contains("onePage")) p.getBoolean("onePage", false) else null
         statusBar = p.getBoolean("statusBar", true)
@@ -1063,6 +1064,15 @@ object Phone {
     fun chooseDialler(on: Boolean) {
         diallerSet = on
         save { putBoolean("dialler", on) }
+    }
+
+    /** When a text was last cleared from here: the unread ones from before that are not offered to be read out. */
+    var textsCleared = 0L
+        private set
+
+    fun clearedTexts(at: Long) {
+        textsCleared = at
+        save { putLong("textsCleared", at) }
     }
 
     private var textsSet by mutableStateOf<Boolean?>(null)

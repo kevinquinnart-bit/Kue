@@ -1,4 +1,4 @@
-// v2027.1.1
+// v2027.1.1.1
 package art.kquinn.kuephone
 
 import android.content.Context
@@ -396,9 +396,15 @@ object Functions {
         val context = LocalContext.current
         return remember(key, Nav.resumes, Phone.aiApp, Apps.all) {
             Dots.look(context)
-            appsOf(context, key)
+            appsOf(context, key).also { told[key] = it }
         }
     }
+
+    /** What [tells] last found for each button on show. */
+    private val told = HashMap<String, List<String>>()
+
+    /** Whether button [key] has a count that is other apps' notifications. */
+    fun counts(key: String): Boolean = Phone.dots && told[key].orEmpty().any { Dots.countOf(it) > 0 }
 
     /** How many are waiting behind button [key]: missed calls, messages, emails. */
     @Composable
