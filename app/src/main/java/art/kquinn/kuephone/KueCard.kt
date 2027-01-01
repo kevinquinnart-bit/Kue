@@ -1163,6 +1163,7 @@ object KueCard {
                         transformOrigin = TransformOrigin(1f, 0f)
                     },
                 )
+                if (!still) with(Waiting) { Corner(key, waiting) }
             }
         }
     }

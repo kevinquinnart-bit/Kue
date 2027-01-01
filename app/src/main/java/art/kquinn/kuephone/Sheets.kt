@@ -190,7 +190,7 @@ object Sheets {
                         is Sheet.DialEdit -> Dial.Edit(s.id)
                         is Sheet.Arrange -> Arrange.Show(s.dial)
                         is Sheet.DialAll -> Dial.All(s.id)
-                        is Sheet.DialRemove -> Dial.Remove(s.id, s.person, s.name)
+                        is Sheet.DialHeld -> Dial.Held(s.id, s.person, s.name)
                         is Sheet.BoxEdit -> AppsBox.Edit(s.id)
                         is Sheet.FoldersBack -> Lost.Ask(s.day)
                         is Sheet.BarEdit -> Bar.Edit(s.id)
@@ -202,7 +202,10 @@ object Sheets {
                         is Sheet.People -> People.Pick(s.dock)
                         is Sheet.CallWith -> Calls.With(s.always)
                         is Sheet.CallPeople -> Calls.People(s.pkg)
-                        is Sheet.CallWays -> Calls.Ways(s.person, s.name, s.number)
+                        is Sheet.DialWays -> Calls.Everyone(s.dial)
+                        is Sheet.Person -> Calls.Person(s.id, s.name)
+                        is Sheet.Waiting -> Waiting.Show(s.key)
+                        is Sheet.Ringtone -> Ringtones.Choose(s.person, s.name)
                         is Sheet.DeletePin -> DeletePin(s.key)
                         null -> {}
                     }
@@ -362,6 +365,33 @@ object Sheets {
         }
     }
 
+    /** One notification: tapped it opens what it points to, and its cross clears it. */
+    @Composable
+    internal fun Notice(n: Dots.Note) {
+        val context = LocalContext.current
+        Row(
+            Modifier.row()
+                .fillMaxWidth()
+                .clickable(role = Role.Button) {
+                    Nav.sheet = null
+                    Nav.drawer = false
+                    Dots.open(context, n)
+                }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                // Hide notification words (Privacy Centre): only that there is one shows.
+                if (Phone.hideWords) Words("Notification · words hidden", 13, K.Soft)
+                else {
+                    if (n.title.isNotEmpty()) Words(n.title, 15, bold = true)
+                    if (n.text.isNotEmpty()) Words(n.text.take(160), 13, K.Soft)
+                }
+            }
+            if (n.clearable) IconButton(PhoneIcons.CLEAR, "Clear") { Dots.clear(n) }
+        }
+    }
+
     // The sheets
 
     @Composable
@@ -396,27 +426,7 @@ object Sheets {
         ) {
             // The app's notifications first: tap one to open it, or clear it.
             for (n in notes) androidx.compose.runtime.key(n.key) {
-                Row(
-                    Modifier.row()
-                        .fillMaxWidth()
-                        .clickable(role = Role.Button) {
-                            Nav.sheet = null
-                            Nav.drawer = false
-                            Dots.open(context, n)
-                        }
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        // Hide notification words (Privacy Centre): only that there is one shows.
-                        if (Phone.hideWords) Words("Notification · words hidden", 13, K.Soft)
-                        else {
-                            if (n.title.isNotEmpty()) Words(n.title, 15, bold = true)
-                            if (n.text.isNotEmpty()) Words(n.text.take(160), 13, K.Soft)
-                        }
-                    }
-                    if (n.clearable) IconButton(PhoneIcons.CLEAR, "Clear") { Dots.clear(n) }
-                }
+                Notice(n)
             }
             // Then the app's own shortcuts (once KuePhone is the home screen, Android hands them over).
             for (sc in shortcuts) androidx.compose.runtime.key(sc.id) {

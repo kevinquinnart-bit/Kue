@@ -1,0 +1,107 @@
+# run.py OUT: KuePhone's Simple home screen on a pretend phone: updated, photos, who rang, calling by phone or WhatsApp (a stand-in), ringtones.
+import subprocess,sys,time,re,os
+import xml.etree.ElementTree as ET
+OUT=sys.argv[1]; os.makedirs(OUT,exist_ok=True); K='art.kquinn.kuephone'; T0=time.time(); bad=[]; n=0
+NAMES='Ann Christopher Dan Eva Joe Liz Maeve Max Niamh Oisin Ruth Sam Sinead Tom'.split(); NUM={a:f'077009001{i:02d}' for i,a in enumerate(NAMES)}
+def run(c,t=200,inp=None):
+    try: r=subprocess.run(c,shell=isinstance(c,str),capture_output=True,timeout=t,input=inp); return (r.stdout+r.stderr).decode('utf8','replace').strip()
+    except subprocess.TimeoutExpired: return 'TIMED OUT'
+sh=lambda c,inp=None: run(['adb','shell',c],200,inp); emu=lambda *c: run(['adb','emu',*c],30)
+def say(*a):
+    l=f'{time.time()-T0:5.0f}  '+' '.join(str(x)[:1200] for x in a); print(l,flush=True); open(f'{OUT}/log.txt','a').write(l+'\n')
+def check(what,ok,seen=''):
+    global n; n+=1; say('PASS' if ok else 'FAIL',what,'|',seen); ok or bad.append(what); return ok
+def until(f,secs,every=1.5):
+    t=time.time()
+    while time.time()-t<secs:
+        v=f()
+        if v: return v
+        time.sleep(every)
+    return f()
+def shot(name):
+    open(f'{OUT}/{name}.png','wb').write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True,timeout=60).stdout); run(f'convert {OUT}/{name}.png -resize 420x {OUT}/{name}.jpg && rm {OUT}/{name}.png')
+def nodes():
+    x=sh('uiautomator dump /sdcard/w.xml >/dev/null 2>&1; cat /sdcard/w.xml'); i=x.find('<?xml')
+    try: r=ET.fromstring(x[i:x.rindex('>')+1].split('?>',1)[1])
+    except Exception: return []
+    out=[]; m=re.search(r"text=\"(Close app|Wait)\"[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]",x) if "responding" in x else None
+    # The pretend phone's own home screen sometimes stops answering, and says so over everything.
+    if m: b=list(map(int,m.groups()[1:])); sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(2); return nodes()
+    for e in r.iter('node'):
+        b=list(map(int,re.findall(r'-?\d+',e.get('bounds','[0,0][0,0]')))); out.append(dict(t=(e.get('text') or e.get('content-desc') or '').replace('\xa0',' '),b=b,c=e.get('clickable')=='true',p=e.get('package'),chk=e.get('checked')))
+    return out
+words=lambda: [a['t'] for a in nodes() if a['t']]
+mid=lambda b: ((b[0]+b[2])//2,(b[1]+b[3])//2)
+def find(w,part=False,last=False):
+    l=[a for a in nodes() if a['t'] and (w in a['t'] if part else a['t']==w)]; return (l[-1] if last else l[0]) if l else None
+def at(x,y,ms=0): sh(f'input swipe {x} {y} {x} {y} {ms}' if ms else f'input tap {x} {y}')
+def tap(w,part=False,last=False,ms=0,secs=12,up=0):
+    a=until(lambda: find(w,part,last),secs,.8)
+    if not a: say('   nothing called',w,words()[:40]); return False
+    x,y=mid(a['b']); at(x,y-up,ms); time.sleep(1.2); return True
+def seek(w,tries=14,part=False):
+    for _ in range(tries):
+        if find(w,part): time.sleep(.5); return True
+        sh('input swipe 360 1000 360 620 300'); time.sleep(1)
+    return False
+start=lambda: sh(f'am start -W -n {K}/{K}.MainActivity'); home=lambda: (sh('input keyevent KEYCODE_HOME'),time.sleep(1.5))
+back=lambda: (sh('input keyevent 4'),time.sleep(1.2)); front=lambda: sh('dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity"').strip()
+pref=lambda f: sh(f'cat /data/data/{K}/shared_prefs/{f}.xml')
+say(run('adb root')); time.sleep(4); run('adb wait-for-device'); say(sh('id')[:20],sh('getprop ro.build.version.release'),sh('wm size'),sh('wm density')); sh('wm size 720x1280; wm density 320; svc power stayon true; wm dismiss-keyguard')
+
+say('---- people, a stand-in for WhatsApp, and the version out now'); say(run(['adb','install','-g','apks/wa.apk'])[-40:])
+for i,a in enumerate(NAMES):
+    sh('content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n: --bind starred:i:1'); r=re.findall(r'_id=(\d+)',sh('content query --uri content://com.android.contacts/raw_contacts --projection _id'))[-1]
+    d='content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:'+r
+    sh(f'{d} --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:{a}'); sh(f'{d} --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:{NUM[a]} --bind data2:i:2')
+    if a in ('Maeve','Christopher','Sinead'): sh(f'{d} --bind mimetype:s:vnd.android.cursor.item/vnd.com.whatsapp.voip.call --bind data1:s:44{NUM[a][1:]}@s.whatsapp.net')
+say(len(re.findall('Row:',sh('content query --uri content://com.android.contacts/contacts --projection display_name'))),'people')
+say(run(['adb','install','-g','apks/old.apk'],400)[-30:]); sh('pm disable-user --user 0 com.google.android.apps.nexuslauncher'); sh(f'cmd package set-home-activity {K}/.MainActivity; cmd notification allow_listener {K}/{K}.Dots'); say(start()[-60:])
+tap('Get started'); 
+for _ in range(3):
+    if find('Style'): break
+    tap('Continue')
+tap('Style'); tap('Simple',last=True); time.sleep(4); shot('01-look'); tap('Continue'); tap('Quick dial people'); tap("Tick your phone's favourites") if seek("Tick your phone's favourites") else say('no favourites row'); time.sleep(2); back(); time.sleep(1); tap('Continue'); tap('Start using KuePhone'); time.sleep(5); shot('02-old'); say(words())
+dial=lambda: {k:v for k,v in re.findall(r'&quot;(dialp|dialx|dialw)&quot;:(\{[^}]*\})',pref('layout'))}; say(dial())
+
+say('---- what happened on his: three across tried, then five again')
+def across(k):
+    p=find('Quick dial'); at(642,mid(p['b'])[1]); time.sleep(1.5); tap('Size and rows') if seek('Size and rows',4) else say('no way to the sizes',words()[:30]); time.sleep(1); tap(str(k)); time.sleep(1); back(); time.sleep(3)
+    if find('Keep one page'): tap('Keep one page')
+across(3); shot('03-three'); say(dial()); across(5); shot('04-five-again'); say(dial())
+
+say('---- updated to the new one'); say(run(['adb','install','-r','-g','apks/new.apk'],400)[-30:]); say(re.findall(r'versionName=\S+',sh(f'dumpsys package {K}'))); home(); start(); time.sleep(6); shot('05-new'); say(dial()); check('the photos fill their places',':4' in dial().get('dialp',''),dial()); w=words(); check('everyone is there, by their whole name',all(a in w for a in NAMES),w)
+across(3); shot('06-three'); across(5); shot('07-five'); check('and still do after three across and back',':4' in dial().get('dialp',''),dial())
+
+say('---- calling'); ring=lambda: re.findall(r'STANDIN.*?(content://\S+)',run('adb logcat -d -s STANDIN')); run('adb logcat -c')
+tap('Maeve',up=70); shot('10-ask'); w=words(); check('asks which',all(x in w for x in ('Call Maeve?','No','Phone','WhatsApp')),w); tap('WhatsApp',up=110,last=True); time.sleep(2); check('rings by WhatsApp',bool(ring()),(ring(),front())); home()
+tap('Ann',up=70); w=words(); check('one only on the phone has the plain question','Call Ann?' in w and 'WhatsApp' not in w and 'Call' in w,w); tap('Call',up=110,last=True); time.sleep(4); check('rings by phone','ACTIVE' in sh('dumpsys telecom | grep -m3 -E "state: |State: |ACTIVE|DIALING"').upper() or 'DIALING' in sh('dumpsys telecom').upper(),front()); shot('11-phone'); emu('gsm','cancel',NUM['Ann']); sh('input keyevent KEYCODE_ENDCALL'); time.sleep(3); home()
+tap('Maeve',up=70,ms=900); shot('12-held'); w=words(); check('held: how they are called, ringtone, size, off',all(x in w for x in ('CALL BY','Ask','Ringtone','Photo and name size','Take off quick dial')),w); tap('WhatsApp'); back(); run('adb logcat -c')
+tap('Maeve',up=70); w=words(); shot('13-by-whatsapp'); check('then asks only that, by WhatsApp','By WhatsApp' in w and 'Phone' not in w[-3:],w); tap('Call',up=110,last=True); time.sleep(2); check('and rings by it',bool(ring()),ring()); home()
+run('adb logcat -c'); sh(f'pm revoke {K} android.permission.CALL_PHONE'); time.sleep(2); start(); time.sleep(3); home(); tap('Maeve',up=70); tap('Call',up=110,last=True); time.sleep(2); w=words(); shot('14-not-allowed'); check('with calls not allowed, Android asks',any('Allow' in x for x in w),(w,front())); tap('Allow',part=False) or tap('Allow',part=True); time.sleep(1); tap('Maeve',up=70); tap('Call',up=110,last=True); time.sleep(2); check('and then it rings',bool(ring()),ring()); home()
+
+say('---- who rang')
+def missed(a): emu('gsm','call',NUM[a]); time.sleep(7); emu('gsm','cancel',NUM[a]); time.sleep(4)
+missed('Sinead'); home(); time.sleep(2); w=words(); shot('20-count'); check('the count is on Phone','1' in w,w)
+def corner(b):
+    p=find(b,last=True)
+    if not p: return None
+    l=[a for a in nodes() if a['c'] and a['b'][1]<=p['b'][1] and a['b'][3]>p['b'][1]-160 and a['b'][0]>=0 and a['b'][2]-a['b'][0]<170 and a['b'][3]-a['b'][1]<170 and a['b'][1]>p['b'][1]-260 and a['b'][0]<p['b'][2]+160 and a['b'][2]>p['b'][0]]; say('   corner',l); return l[0]['b'] if l else None
+c=corner('Phone'); c and at(*mid(c)); time.sleep(2.5); w=words(); shot('21-missed'); check('a tap on the count says who and when','Missed call' in w and 'Sinead' in w and any(re.match(r'\d+:\d\d',x) for x in w[-8:]),w)
+say(sh('dumpsys notification --noredact | grep -A25 -i "missed" | grep -E "pkg=|title|text|category|number" | head -12')); tap('Clear'); time.sleep(2); w=words(); shot('22-cleared'); check('Clear takes it away, and the card closes','Missed call' not in w and '1' not in w,w); check('from the phone too','missed_call' not in sh('dumpsys notification | grep -i "category=missed_call"'),sh('dumpsys notification | grep -i -m3 "missed"'))
+missed('Sinead'); missed('Tom'); missed('Sinead'); home(); time.sleep(2); c=corner('Phone'); c and at(*mid(c)); time.sleep(2.5); w=words(); shot('23-three'); check('three calls from two people','3 missed calls' in w and 'Sinead (2)' in w and 'Tom' in w,w); run('adb logcat -c'); tap('Tom'); w=words(); check('a tap rings them back, asking first','Call Tom?' in w,w); tap('No',up=110,last=True); tap('Clear'); home()
+tap('Phone',last=True); time.sleep(2); check('the button itself still opens Phone','Call with' in words() or 'ialer' in front(),(words()[:12],front())); shot('24-phone'); home()
+
+say('---- ringtones'); playing=lambda: [l for l in sh('dumpsys audio').splitlines() if 'AudioPlaybackConfiguration' in l and 'state:started' in l]
+tone=lambda: (sh('settings get system ringtone'),sh('content query --uri content://media/external/audio/media --projection _id:title:is_ringtone:relative_path'))
+say(tone()); tap('Settings'); time.sleep(1); w=words(); say(w[-25:]); tap('KuePhone settings') or tap('KuePhone',part=True); time.sleep(2); say(words()[:40]); seek('KuePhone',2) and not find('Ringtone') and tap('KuePhone'); seek('Ringtone') and tap('Ringtone'); time.sleep(1.5); shot('30-tones'); check('the list of them',all(x in words() for x in ('Low and clear','Old telephone','Harp','Jig')),words())
+for t in ('Low and clear','Jig'):
+    tap(t); p=playing(); check(f'{t} is heard, as a ringtone',any('USAGE_NOTIFICATION_RINGTONE' in l for l in p),p)
+shot('31-heard'); tap('Use this ringtone'); time.sleep(3); shot('32-android'); say(words()[:12],front()); tap('Allow modifying system settings',part=True) or tap('Allow',part=True); time.sleep(1.5); back(); time.sleep(4); shot('33-set'); a=tone(); say(a); i=re.search(r'media/(\d+)',a[0]); check('it is the phone\'s ringtone now',bool(i) and re.search(rf'_id={i.group(1)}, title=Kue Jig, is_ringtone=1',a[1]) is not None,a); say(words()[-20:])
+home(); emu('gsm','call',NUM['Dan']); time.sleep(5); p=playing(); check('the phone rings with it',any('RINGTONE' in l for l in p),p); shot('34-ringing'); emu('gsm','cancel',NUM['Dan']); time.sleep(3); home()
+tap('Ruth',up=70,ms=900); tap('Ringtone'); time.sleep(1); tap('Harp'); tap('Use this for Ruth'); time.sleep(3); shot('35-person'); r=sh("content query --uri content://com.android.contacts/contacts --projection display_name:custom_ringtone"); say(r[-900:]); check('Ruth has her own',re.search(r'display_name=Ruth, custom_ringtone=content',r) is not None); back(); home()
+
+say('---- sizes, and a restart'); tap('Ann',up=70,ms=900); tap('Photo and name size'); time.sleep(1); shot('40-sizes'); a=find('Name size'); 
+for _ in range(2): at(616,mid(a['b'])[1]); time.sleep(.8)
+back(); time.sleep(3); shot('41-names'); say(dial()); check('the names are bigger by themselves',':17' in dial().get('dialw','') or ':20' in dial().get('dialw',''),dial()); sh(f'am force-stop {K}'); home(); time.sleep(5); shot('42-restarted'); check('all kept',':4' in dial().get('dialp','') and 'com.whatsapp' in pref('phone'),(dial(),re.findall(r'callWays.*',pref('phone'))))
+c=[l for l in run('adb logcat -d -b crash').splitlines() if K in l]; check('nothing stopped',not c,c[:6]); open(f'{OUT}/report.txt','w').write(sh(f'cat /data/data/{K}/files/*eport*')); say('==== IN ALL',n-len(bad),'of',n); [say('NOT RIGHT:',b) for b in bad]
