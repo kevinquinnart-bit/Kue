@@ -1,4 +1,4 @@
-// v2027.1.1.1
+// v2027.1.1.3
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -10,7 +10,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.graphics.BitmapFactory
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -37,7 +36,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -65,6 +67,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
@@ -72,7 +75,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -246,7 +252,7 @@ object Texts {
         context.contentResolver
             .query(
                 Telephony.Sms.Inbox.CONTENT_URI,
-                arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
+                arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.THREAD_ID),
                 Telephony.Sms.READ + "=0 AND " + Telephony.Sms.DATE + ">?",
                 arrayOf(since.toString()),
                 Telephony.Sms.DATE + " ASC",
@@ -255,6 +261,7 @@ object Texts {
                 while (c.moveToNext()) {
                     val from = c.getString(0)?.takeIf { it.isNotBlank() } ?: continue
                     val words = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
+                    if (c.getLong(2) <= readUpTo(context, c.getLong(3))) continue
                     out.getOrPut(from) { ArrayList() } += words to c.getLong(2)
                 }
             }
@@ -418,9 +425,6 @@ object Texts {
         // A conversation with something new in it is among the new ones, and not below as well.
         val rest = list.filter { t -> fresh.none { it.pkg == ours && it.isFrom(t.names, t.numbers.first()) } }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = EDGES) {
-            item(key = "new") {
-                Button("Write a message", main = true, icon = KueSettings.Icons.EDIT) { picking = true }
-            }
             if (!Dots.allowed(context))
                 item(key = "dots") {
                     Sheets.LinkRow(
@@ -428,6 +432,22 @@ object Texts {
                         picture = { KueSettings.Icon(KueSettings.Icons.PRIVACY, 24.dp, K.KueBlue) },
                     ) {
                         Dots.ask(context)
+                    }
+                }
+            if (!may)
+                item(key = "may") {
+                    Sheets.LinkRow(
+                        "Allow your texts",
+                        picture = { KueSettings.Icon(KueSettings.Icons.PRIVACY, 24.dp, K.KueBlue) },
+                    ) {
+                        (context as? Activity)?.requestPermissions(
+                            arrayOf(
+                                Manifest.permission.READ_SMS,
+                                Manifest.permission.SEND_SMS,
+                                Manifest.permission.READ_CONTACTS,
+                            ),
+                            Dialler.ROLE,
+                        )
                     }
                 }
             if (fresh.isNotEmpty())
@@ -448,44 +468,30 @@ object Texts {
                     else Apps.all.firstOrNull { it.pkg == m.pkg }?.let { Apps.open(context, it.key) }
                 }
             }
-            if (!may)
-                item(key = "may") {
-                    Sheets.LinkRow(
-                        "Allow your texts",
-                        picture = { KueSettings.Icon(KueSettings.Icons.PRIVACY, 24.dp, K.KueBlue) },
-                    ) {
-                        (context as? Activity)?.requestPermissions(
-                            arrayOf(
-                                Manifest.permission.READ_SMS,
-                                Manifest.permission.SEND_SMS,
-                                Manifest.permission.READ_CONTACTS,
-                            ),
-                            Dialler.ROLE,
-                        )
-                    }
-                }
-            if (rest.isNotEmpty()) item(key = "h2") { Head("Texts") }
+            if (rest.isNotEmpty() && fresh.isNotEmpty()) item(key = "h2") { Head("Earlier") }
             items(rest, key = { "t" + it.id }) { t ->
-                Row(
-                    with(KueMotion) { glides() }
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable(role = Role.Button) { with = t.with() }
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                val new = t.unread && t.date > readUpTo(context, t.id)
+                Line(
+                    t.who?.first,
+                    t.who?.second,
+                    t.names,
+                    Dialler.whenWas(t.date),
+                    with(KueMotion) { glides() }.clickable(role = Role.Button) { with = t.with() },
                 ) {
-                    Dialler.Face(t.who?.first, t.who?.second, 48)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Words(t.names, 17, K.Ink, bold = true)
-                        One(t.last, if (t.unread) K.Ink else K.Soft)
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Words(day(t.date), 12, if (t.unread) K.Accent else K.Soft)
+                    Text(
+                        t.last.replace('\n', ' '),
+                        color = if (new) K.Ink else K.Soft,
+                        fontSize = 17.sp,
+                        lineHeight = 22.sp,
+                        fontFamily = K.Poppins,
+                        fontWeight = if (new) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
-            if (may && all != null && list.isEmpty())
-                item { Words("No texts yet", 15, K.Soft, modifier = Modifier.padding(vertical = 16.dp)) }
+            if (may && all != null && list.isEmpty() && fresh.isEmpty())
+                item { Words("No messages yet", 17, K.Soft, modifier = Modifier.padding(vertical = 16.dp)) }
             item(key = "own") {
                 Sheets.LinkRow(
                     "Open the phone's messages app",
@@ -495,32 +501,68 @@ object Texts {
                 }
             }
         }
+        // The two ways to begin one, where a thumb reaches.
+        Row(Modifier.fillMaxWidth().background(K.Panel)) {
+            Begin(KueSettings.Icons.MIC, "Speak a message", K.Accent, Modifier.weight(1f)) {
+                whenAllowed(context) { Voice.start(context, VoiceWords.Ask.Text("")) }
+            }
+            Begin(KueSettings.Icons.EDIT, "Write a message", K.Ink, Modifier.weight(1f)) { picking = true }
+        }
     }
 
-    /** One line, with more to it when it ends in dots. */
     @Composable
-    private fun One(text: String, colour: androidx.compose.ui.graphics.Color) =
-        Text(
-            text.replace('\n', ' '),
-            color = colour,
-            fontSize = 15.sp,
-            fontFamily = K.Poppins,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+    private fun Begin(sign: String, words: String, colour: Color, modifier: Modifier, onTap: () -> Unit) =
+        Column(
+            modifier
+                .heightIn(min = 76.dp)
+                .clickable(role = Role.Button, onClickLabel = words, onClick = onTap)
+                .padding(horizontal = 4.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            KueSettings.Icon(sign, 32.dp, colour, 2.2f)
+            Spacer(Modifier.height(4.dp))
+            Words(words, 15, colour, bold = true, centre = true)
+        }
+
+    /** One conversation in a list: their face, who and when, and under that [said]. */
+    @Composable
+    private fun Line(
+        id: Long?,
+        face: String?,
+        name: String,
+        time: String,
+        modifier: Modifier = Modifier,
+        app: String = "",
+        said: @Composable () -> Unit,
+    ) {
+        Row(modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+            Dialler.Face(id, face, 52)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Words(name, 17, K.Ink, bold = true)
+                if (app.isNotEmpty() || time.isNotEmpty())
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (app.isNotEmpty()) Words(app, 13, K.KueBlue)
+                        Words(time, 13, K.Soft)
+                    }
+                said()
+            }
+        }
+    }
+
+    private fun reads(context: Context) = context.getSharedPreferences("texts read", Context.MODE_PRIVATE)
+
+    /** When conversation [id] was last read here. KuePhone can't tell the phone's own messages app that it was. */
+    private fun readUpTo(context: Context, id: Long): Long =
+        maxOf(Phone.textsCleared, reads(context).getLong(id.toString(), 0L))
 
     @Composable
     private fun Head(text: String) = KueSettings.GroupLabel(text, K.look, Modifier.padding(top = 12.dp, bottom = 4.dp))
 
-    private fun day(t: Long): String {
-        val d = Instant.ofEpochMilli(t).atZone(ZoneId.systemDefault()).toLocalDate()
-        return if (d == LocalDate.now()) Clocks.at(Date(t))
-        else d.format(DateTimeFormatter.ofPattern("d MMM", Locale.UK))
-    }
-
     /**
-     * Something waiting in any messaging app: who, when and what they said, to answer and clear from here. [open]:
-     * shows the whole conversation.
+     * Something waiting in any messaging app: who, when and what they said, to answer by hand or aloud and to clear
+     * from here. [open]: shows the whole conversation.
      */
     @Composable
     internal fun Fresh(m: Messages.Waiting, modifier: Modifier = Modifier, open: (() -> Unit)? = null) {
@@ -528,51 +570,90 @@ object Texts {
         var words by remember(m.key) { mutableStateOf("") }
         var writing by remember(m.key) { mutableStateOf(false) }
         var sent by remember(m.key) { mutableStateOf(false) }
-        // A text whose notification has no answer of its own is answered like any other, at its number.
-        val number by
-            produceState<String?>(null, m) {
-                value = if (m.answer != null) null else withContext(Dispatchers.IO) { numberOf(context, m) }
+        // Who it is from, and the number to answer at when its notification has no answer of its own.
+        val from by
+            produceState<Pair<Long?, String?>>(null to null, m) {
+                value = withContext(Dispatchers.IO) { from(context, m) }
             }
+        val (id, number) = from
+        val texts = remember { phones(context) }
         BackHandler(enabled = writing) { writing = false }
         val gone = {
             writing = false
             sent = true
-            // Its own app may still be at work on the notification.
-            Handler(Looper.getMainLooper()).postDelayed({ Messages.clear(context, m) }, 1_200)
+            // Seen to have gone; its own app may still be at work on the notification too.
+            Handler(Looper.getMainLooper()).postDelayed({ Messages.clear(context, m) }, 2_500)
         }
-        Column(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Words(m.group ?: m.from, 17, K.Ink, bold = true, modifier = Modifier.weight(1f))
-                Apps.all.firstOrNull { it.pkg == m.pkg }?.let { Words(it.label, 13, K.KueBlue) }
-                Words(Dialler.whenWas(m.time), 13, K.Soft)
+        val speak = {
+            writing = false
+            speak(context, VoiceWords.Who(id ?: 0L, m.group ?: m.from), number, m)
+        }
+        Column(modifier.fillMaxWidth()) {
+            Line(
+                id.takeIf { m.group == null },
+                m.from.takeIf { m.group == null },
+                m.group ?: m.from,
+                Dialler.whenWas(m.time),
+                if (open == null) Modifier else Modifier.clickable(role = Role.Button, onClick = open),
+                // A text is a text, whichever app the phone keeps them in.
+                if (m.pkg == texts) "" else Apps.all.firstOrNull { it.pkg == m.pkg }?.label.orEmpty(),
+            ) {
+                for ((by, text) in m.lines) Words(if (m.group != null) "$by: $text" else text, 17, K.Ink)
             }
-            for ((by, text) in m.lines) Words(if (m.group != null) "$by: $text" else text, 17, K.Ink)
-            if (sent) Words("Sent", 15, K.Good, bold = true)
+            if (sent) Words("Sent", 17, K.Good, bold = true, modifier = Modifier.padding(bottom = 10.dp))
             else if (writing)
-                Writing(words, { words = it }, "Your answer", asks = true) {
+                Writing(words, { words = it }, "Your answer", asks = true, onSpeak = speak) {
                     val t = words.trim()
-                    val to = number
-                    if (to != null)
+                    if (m.answer == null && number != null)
                         whenAllowed(context) {
-                            send(context, to, t) { ok -> if (ok) gone() else Boot.say("That didn't send") }
+                            send(context, number, t) { ok -> if (ok) gone() else Boot.say("That didn't send") }
                         }
                     else if (m.answer?.send(context, t) == true) gone() else Boot.say("That didn't send")
                 }
             else
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    if (m.answer != null || number != null)
+                    if (m.answer != null || number != null) {
                         Button("Reply", main = true, icon = KueSettings.Icons.EDIT) { writing = true }
+                        Button("Speak", icon = KueSettings.Icons.MIC) { speak() }
+                    }
                     Button("Clear", icon = PhoneIcons.CLEAR) { Messages.clear(context, m) }
-                    if (open != null) Button("Open", icon = KueSettings.Icons.OPEN, onClick = open)
                 }
         }
+    }
+
+    /** Who a waiting message is from, of the contacts, and the number to text when it can't be answered in its app. */
+    private fun from(context: Context, m: Messages.Waiting): Pair<Long?, String?> {
+        val number = if (m.answer != null) null else numberOf(context, m)
+        val known = (number ?: m.from.takeIf { callable(it) })?.let { Spam.look(context, it)?.first }
+        val id = known ?: Contacts.search(context, m.from).firstOrNull { it.name.equals(m.from, ignoreCase = true) }?.id
+        return id to number
+    }
+
+    private fun callable(s: String) = s.count { it.isDigit() } >= 5 && s.none { it.isLetter() }
+
+    /**
+     * A message to [who], spoken: taken down, read back, and sent once it is agreed: as the answer to [m], or else to
+     * [number] as a text.
+     */
+    private fun speak(context: Context, who: VoiceWords.Who, number: String?, m: Messages.Waiting? = null) {
+        val app = context.applicationContext
+        val say = {
+            Voice.write(context, who) { words ->
+                val sent =
+                    if (m?.answer != null) Voice.sent(m.answer.send(app, words)) else Voice.textTo(app, number!!, words)
+                seen++
+                if (sent.ok && m != null) Messages.clear(app, m)
+                sent
+            }
+        }
+        if (m?.answer != null) say() else if (number != null) whenAllowed(context) { say() }
     }
 
     /** The number a waiting text came from: as the phone has it, else the one its name has in the contacts. */
     internal fun numberOf(context: Context, m: Messages.Waiting): String? {
         if (m.pkg == Messages.TEXT) return m.key.removePrefix("sms:")
         if (m.group != null || m.pkg != phones(context)) return null
-        if (m.from.count { it.isDigit() } >= 5 && m.from.none { it.isLetter() }) return m.from
+        if (callable(m.from)) return m.from
         return inbox(context, m.lines.last().second)
             ?: Contacts.search(context, m.from).firstOrNull { it.name.equals(m.from, ignoreCase = true) }?.number
     }
@@ -593,19 +674,25 @@ object Texts {
     }
         .getOrNull()
 
-    /** Where words are written, and the button that sends them. */
+    /** Where words are written, with the microphone before it to say them instead, and the button that sends them. */
     @Composable
     private fun Writing(
         words: String,
         onChange: (String) -> Unit,
         hint: String,
         asks: Boolean = false,
+        onSpeak: (() -> Unit)?,
         onSend: () -> Unit,
     ) {
         val focus = remember { FocusRequester() }
         // Asked for by a button, it is ready to be typed in.
         if (asks) LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+        val empty = words.isBlank()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            if (onSpeak != null)
+                Box(Modifier.offset(x = (-8).dp)) {
+                    Press(KueSettings.Icons.MIC, "Speak it", if (empty) K.Accent else K.Soft, true, onSpeak)
+                }
             Box(Modifier.weight(1f).field(K.look), contentAlignment = Alignment.CenterStart) {
                 if (words.isEmpty()) Words(hint, 17, K.Soft)
                 KueUpdate.Typing(words)
@@ -619,25 +706,60 @@ object Texts {
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
             }
-            Box(
-                Modifier.size(52.dp)
-                    .clip(CircleShape)
-                    .clickable(
-                        enabled = words.isNotBlank(),
-                        role = Role.Button,
-                        onClickLabel = "Send",
-                        onClick = onSend,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                KueSettings.Icon(
+            Box(Modifier.offset(x = 8.dp)) {
+                Press(
                     "M4 12L20 4l-5 16-3.5-6.5zM11.5 13.5L20 4",
-                    26.dp,
-                    if (words.isBlank()) K.Soft else K.Accent,
-                    2f,
+                    "Send",
+                    if (empty) K.Soft else K.Accent,
+                    !empty,
+                    onSend,
                 )
             }
         }
+    }
+
+    @Composable
+    private fun Press(sign: String, does: String, colour: Color, can: Boolean, onTap: () -> Unit) =
+        Box(
+            Modifier.size(52.dp)
+                .clip(CircleShape)
+                .clickable(enabled = can, role = Role.Button, onClickLabel = does, onClick = onTap)
+                .semantics { contentDescription = does },
+            contentAlignment = Alignment.Center,
+        ) {
+            KueSettings.Icon(sign, 28.dp, colour, 2.2f)
+        }
+
+    /** One thing in a conversation as it is drawn. */
+    internal sealed class Shown {
+        /** A message, with its [time] under it when the next isn't from the same side and close behind. */
+        data class One(val m: Said, val time: Boolean) : Shown()
+
+        data class Day(val words: String) : Shown()
+    }
+
+    /** [said], the newest first, with the day over the first message of each. */
+    internal fun shown(said: List<Said>, today: LocalDate = LocalDate.now()): List<Shown> {
+        fun day(m: Said) = Instant.ofEpochMilli(m.date).atZone(ZoneId.systemDefault()).toLocalDate()
+        val out = ArrayList<Shown>()
+        for ((i, m) in said.withIndex()) {
+            val after = said.getOrNull(i - 1)
+            val last = after == null || after.mine != m.mine || after.date - m.date > 5 * 60_000 || day(after) != day(m)
+            out += Shown.One(m, last || m.failed)
+            val d = day(m)
+            if (said.getOrNull(i + 1)?.let { day(it) } != d)
+                out +=
+                    Shown.Day(
+                        when {
+                            d == today -> "Today"
+                            d == today.minusDays(1) -> "Yesterday"
+                            d.isAfter(today.minusDays(7)) -> d.format(DateTimeFormatter.ofPattern("EEEE", Locale.UK))
+                            d.year == today.year -> d.format(DateTimeFormatter.ofPattern("d MMMM", Locale.UK))
+                            else -> d.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK))
+                        }
+                    )
+        }
+        return out
     }
 
     @Composable
@@ -666,6 +788,10 @@ object Texts {
         // Read here, it is new nowhere else: its notification goes, and the count with it.
         val new = Messages.waiting.filter { it.pkg == phones(context) && it.isFrom(w.name, w.number) }
         LaunchedEffect(new) { for (m in new) Messages.clear(context, m) }
+        LaunchedEffect(thread, seen) {
+            thread?.let { reads(context).edit().putLong(it.toString(), System.currentTimeMillis()).apply() }
+        }
+        val speak = { speak(context, VoiceWords.Who(w.who?.first ?: 0L, w.name), w.number) }
         var words by remember(w) { mutableStateOf("") }
         var sending by remember(w) { mutableStateOf<String?>(null) }
         Title(
@@ -689,34 +815,40 @@ object Texts {
             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
         ) {
             sending?.let { s ->
-                item(key = "sending") { Bubble(Said("sending", s, true, System.currentTimeMillis()), "Sending") }
-            }
-            items(said.orEmpty(), key = { it.id }) { m ->
-                Bubble(m, day(m.date) + if (m.failed) ", not sent" else "")
-                val url = if (m.mine) null else link(m.words)
-                if (url != null) {
-                    if (w.who == null)
-                        Words(
-                            "You don't know this sender. Its link may not be safe.",
-                            13,
-                            K.Accent,
-                            modifier = Modifier.padding(start = 8.dp, bottom = 2.dp),
-                        )
-                    else
-                        Button("Open link", icon = KueSettings.Icons.WEB) {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(
-                                            Intent.ACTION_VIEW,
-                                            Uri.parse(if (url.startsWith("www", true)) "https://$url" else url),
-                                        )
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                )
-                            }
-                        }
+                item(key = "sending") {
+                    Bubble(Said("sending", s, true, System.currentTimeMillis()), "Sending", K.Soft)
                 }
             }
+            items(
+                shown(said.orEmpty()),
+                key = { if (it is Shown.One) it.m.id else "day " + (it as Shown.Day).words },
+            ) { one ->
+                if (one is Shown.Day)
+                    Words(
+                        one.words,
+                        13,
+                        K.Soft,
+                        bold = true,
+                        centre = true,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                else Told((one as Shown.One).m, one.time, w.who == null)
+            }
         }
+        // Nobody has written yet: the way to begin is in the middle of the page.
+        val first = said?.isEmpty() == true && sending == null && words.isEmpty() && !w.several
+        if (first)
+            Column(
+                Modifier.fillMaxWidth()
+                    .clickable(role = Role.Button, onClickLabel = "Speak your message", onClick = speak)
+                    .padding(vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                KueSettings.Icon(KueSettings.Icons.MIC, 72.dp, K.Accent, 1.8f)
+                Spacer(Modifier.height(12.dp))
+                Words("Tap to speak your message", 20, K.Ink, bold = true, centre = true)
+                Words("Or write it below", 15, K.Soft, centre = true)
+            }
         if (w.several) {
             Box(Modifier.padding(horizontal = 16.dp)) {
                 Sheets.LinkRow(
@@ -730,7 +862,7 @@ object Texts {
         }
         Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
             BetweenUi.UnderText(w.number, w.name, words) { words = "" }
-            Writing(words, { words = it }, "Message") {
+            Writing(words, { words = it }, "Message", onSpeak = speak.takeIf { !first }) {
                 val t = words.trim()
                 whenAllowed(context) {
                     words = ""
@@ -747,6 +879,39 @@ object Texts {
                     }
                 }
             }
+        }
+    }
+
+    /** A message in a conversation, and the link in it; [stranger]: from nobody the phone knows. */
+    @Composable
+    private fun Told(m: Said, time: Boolean, stranger: Boolean) {
+        val context = LocalContext.current
+        val url = if (m.mine) null else link(m.words)
+        Column {
+            Bubble(
+                m,
+                if (m.failed) "Not sent" else if (time) Clocks.at(Date(m.date)) else "",
+                if (m.failed) K.Bad else K.Soft,
+            )
+            if (url != null && stranger)
+                Words(
+                    "You don't know this sender. Its link may not be safe.",
+                    13,
+                    K.Accent,
+                    modifier = Modifier.padding(start = 8.dp, bottom = 2.dp),
+                )
+            else if (url != null)
+                Button("Open link", icon = KueSettings.Icons.WEB) {
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                    Intent.ACTION_VIEW,
+                                    Uri.parse(if (url.startsWith("www", true)) "https://$url" else url),
+                                )
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }
         }
     }
 
@@ -776,7 +941,7 @@ object Texts {
     private const val ASK = 4712
 
     @Composable
-    private fun Bubble(m: Said, under: String) {
+    private fun Bubble(m: Said, under: String, ink: Color) {
         val context = LocalContext.current
         val copy = {
             context
@@ -827,7 +992,8 @@ object Texts {
                 }
                 if (m.words.isNotBlank()) Words(m.words, 17, K.Ink)
             }
-            Words(under, 12, K.Soft, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
+            if (under.isNotEmpty())
+                Words(under, 12, ink, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
         }
     }
 
@@ -840,6 +1006,8 @@ object Texts {
             produceState(emptyList<Dialler.Entry>(), seen) {
                 value = withContext(Dispatchers.IO) { Dialler.everyone(context) }
             }
+        // Those on quick dial come first, in their order there.
+        val near = remember { Voice.near(Store.layout).withIndex().associate { it.value to it.index } }
         Title("Write to", { picking = false })
         Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp)) { Find(find, "Name or number") { find = it } }
         val digits = find.filter { it.isDigit() || it == '+' }
@@ -849,7 +1017,7 @@ object Texts {
                         it.name.contains(find.trim(), true) ||
                         digits.length >= 3 && it.number.filter { c -> c.isDigit() }.contains(digits.trimStart('+'))
                 }
-                .sortedBy { !it.starred }
+                .sortedWith(compareBy({ near[it.id] ?: Int.MAX_VALUE }, { !it.starred }))
         fun go(number: String, name: String, who: Pair<Long, String>?) {
             picking = false
             with = With(null, number, name, who)
@@ -898,11 +1066,14 @@ class TextsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Boot.start(this)
         enableEdgeToEdge(
-            SystemBarStyle.dark(Color.TRANSPARENT),
-            SystemBarStyle.dark(Color.TRANSPARENT),
+            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         if (savedInstanceState == null) take(intent)
-        setContent { Texts.Page { finish() } }
+        setContent {
+            Texts.Page { finish() }
+            Voice.Panel()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -923,18 +1094,22 @@ class TextsActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Voice.back()
         Texts.seen++
         runCatching { contentResolver.registerContentObserver(Uri.parse("content://mms-sms/"), true, changed) }
     }
 
     override fun onStop() {
         super.onStop()
+        Voice.left()
         runCatching { contentResolver.unregisterContentObserver(changed) }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         Texts.answered(requestCode)
+        if (requestCode == Voice.ASK)
+            Voice.permitted(this, grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED)
         Texts.seen++
     }
 }

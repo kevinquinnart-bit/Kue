@@ -9,4 +9,10 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
+
+    <!-- The windows of their own (calls, the dialler, messages): a dark page from the first moment, with no wallpaper. -->
+    <style name="KueTheme.Page">
+        <item name="android:windowShowWallpaper">false</item>
+        <item name="android:windowBackground">@color/page</item>
+    </style>
 </resources>
