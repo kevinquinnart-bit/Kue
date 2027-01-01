@@ -1,0 +1,24 @@
+1 Jan 19:21:07  KuePhone started (0.1.9000)
+1 Jan 19:21:07  Android's record: no new endings since the last look
+1 Jan 19:21:07  Rows of apps put on page 1 with that page's apps in them
+1 Jan 19:21:07  daily backup kept: KuePhone-2027-01-01.json
+1 Jan 19:21:08  new app art.kquinn.kuephone: in your rows of apps
+1 Jan 19:21:08  new app com.whatsapp: in your rows of apps
+1 Jan 19:21:08  filed 20 apps that were in no folder: Calendar in Office, Camera in Photos & Camera, Chrome in Browsers, Clock in Tools, Contacts in Phone & Messages, Drive in Office, Files in Tools, Gmail in Office, Google in Google, KuePhone in Kue, Maps in Travel, Messages in Phone & Messages, Phone in Phone & Messages, Photos in Photos & Camera, Settings in Developer, TMoble in Tools, Voice Search in Google, WhatsApp in Phone & Messages, YouTube in Music & Video, YT Music in Music & Video
+1 Jan 19:21:08  health connect steps one by one: The coroutine scope left the composition
+1 Jan 19:21:08  health connect steps: The coroutine scope left the composition
+1 Jan 19:21:08  phone folders made one: Contacts, Messages, Phone, WhatsApp
+1 Jan 19:21:08  misc: moved 0
+1 Jan 19:21:08  Voice put in the dock
+1 Jan 19:21:09  misc after look-up: moved 0
+1 Jan 19:21:09  sorted 20 apps into 10 folders
+1 Jan 19:21:12  calendar for the dashboard: 0 events today and tomorrow (0 today). Calendars on the phone: none
+1 Jan 19:21:18  KuePhone started (0.1.9000)
+1 Jan 19:21:18  Android's record: no new endings since the last look
+1 Jan 19:21:20  misc after look-up: moved 0
+1 Jan 19:21:20  calendar for the dashboard: 0 events today and tomorrow (0 today). Calendars on the phone: none
+1 Jan 19:21:53  profile: Simple (by hand)
+1 Jan 19:22:36  KuePhone started (0.1.9001)
+1 Jan 19:22:36  Android ended KuePhone at 1 Jan 19:22:32: an update went on · showing · memory 49 MB · Android says: stop art.kquinn.kuephone due to installPackageLI
+1 Jan 19:22:36  Android ended KuePhone at 1 Jan 19:22:35: stopped by you (force stop or swiped away) · in the background · memory 0 MB · Android says: [FORCE STOP] stop art.kquinn.kuephone due to pkg removed
+1 Jan 19:22:37  misc after look-up: moved 0

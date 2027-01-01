@@ -1,0 +1,62 @@
+    1  restarting adbd as root
+    6  uid=0(root) gid=0(ro 14 Physical size: 1080x2280 Physical density: 440
+   11  ---- people, a stand-in for WhatsApp, and the version out now
+   13   should be loaded. Notifying the device.
+   88  14 people
+   89  rming Streamed Install
+Success
+   90  nn.kuephone/.MainActivity
+TotalTime: 0
+WaitTime: 50
+Complete
+  174  ['7:22 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  174  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  174  ---- updated to the new one
+  178  rming Streamed Install
+Success
+  178  ['versionName=0.1.9001']
+  187  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  187  PASS the photos fill their places | {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  189  PASS everyone is there, by their whole name | ['7:22 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  189  ---- who rang
+  206  ['Phone', '1', 'Voice', 'Messages']
+  214  PASS a tap on the count says who and when | ['Missed call', 'S', 'Sinead', '7:22pm', 'Clear', 'Open Phone']
+  214  NotificationRecord(0x0ff29f64: pkg=com.google.android.dialer user=UserHandle{0} id=1 tag=GroupSummary_MissedCall importance=3 key=0|com.google.android.dialer|1|GroupSummary_MissedCall|10128: Notification(channel=phone_missed_call shortcut=null contentView=null vibrate=null sound=null defaults=0x4 flags=0x219 color=0xffc0c6dd groupKey=MissedCallGroup vis=PRIVATE publicVersion=Notification(channel=phone_missed_call shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x18 color=0xffc0c6dd groupKey=MissedCallGroup vis=PRIVATE)))
+      icon=Icon(typ=RESOURCE pkg=com.google.android.dialer id=0x7f08022d)
+            number=0
+                android.title=String (Missed call)
+                android.text=String (Sinead)
+            number=0
+                android.title=String (Missed call)
+                android.text=null
+    NotificationRecord(0x03cbebef: pkg=com.google.android.dialer user=UserHandle{0} id=1 tag=MissedCall_content://call_log/calls/1 importance=3 key=0|com.google.android.dialer|1|MissedCall_content://call_log/calls/1|10128: Notification(channel=phone_missed_call shortcut=0r13-4E3A44322A30 contentView=null vibrate=null sound=null defaults=0x4 flags=0
+  221  PASS Clear takes it away, and the card closes | ['7:23 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  222  PASS from the phone too | NotificationChannel{mId='phone_missed_call', mName=Mis..., mDescription=, mImportance=3, mBypassDnd=false, mLockscreenVisibility=-1000, mSound=null, mLights=true, mLightColor=0, mVibration=null, mUserLockedFields=0, mUserVisibleTaskShown=false, mVibrationEnabled=true, mShowBadge=true, mDeleted=false, mDeletedTimeMs=-1, mGroup='null', mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null, mBlockableSystem=false, mAllowBubbles=-1, mImportanceLockedDefaultApp=true, mOriginalImp=3, mParent=null, mConversationId=null, mDemoted=false, mImportantConvo=false}
+        NotificationChannel{mId='TelecomMissedCalls', mName=Mis..., mDescription=, mImportance=3, mBypassDnd=false, mLockscreenVisibility=-1000, mSound=, mLights=true, mLightColor=0, mVibration=null, mUserLockedFields=0, mUserVisibleTaskShown=false, mVibrationEnabled=true, mShowBadge=true, mDeleted=false, mDeletedTimeMs=-1, mGroup='null', mAudioAttributes=AudioAttributes: usage=USAGE_NOTIFICATION content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null, mBlockableSystem=false, mAllowBubbles=-1, mImportanceLockedDefaultApp=true, mOriginalImp=3, mParent=null, mConversatio
+  266  PASS three calls from two people | ['3 missed calls', 'S', 'Sinead (2)', '7:23pm', 'T', 'Tom', '7:23pm', 'Clear', 'Open Phone']
+  271  PASS a tap rings them back, asking first | ['T', 'Clear', 'Open Phone', 'T', 'Call Tom?', 'No', 'Call']
+  289  PASS the button itself still opens Phone | (['Call with', 'Phone', 'WhatsApp'], 'topResumedActivity=ActivityRecord{5fcdd92 u0 art.kquinn.kuephone/.MainActivity t124}\nFailed to write while dumping service activity: Broken pipe')
+  291  ---- texts
+  291  com.google.android.apps.messaging
+  291  OK
+  301  PASS the phone tells of it | 
+  309  PASS a tap on Messages says who and what | ['New message', 'Maeve', 'Messages', '7:24pm', 'Are you coming over later', 'Reply', 'Clear', 'Open Messages']
+  326  FAIL answered from there | ['7:25 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  333  Row: 0 address=07700900106, type=2, body=About six
+Row: 1 address=07700900106, type=1, body=Are you coming over later
+  333  PASS the text went out | Row: 0 address=07700900106, type=2, body=About six
+Row: 1 address=07700900106, type=1, body=Are you coming over later
+  336  PASS nothing new is left, and the card has closed | ['7:25 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  336  OK
+  343  OK
+  359  PASS two, from two people | ['2 new messages', 'Tom', 'Messages', '7:25pm', 'Ring me when you can', 'Reply', 'Clear', 'Sinead', 'Messages', '7:25pm', 'Happy new year', 'Reply', 'Clear', 'Clear all', 'Open Messages']
+  367  PASS Clear all: the card closes | ['7:25 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  367  PASS and they are gone from the phone too | 
+  375  PASS with nothing waiting it opens Messages | ['Messages', 'Write a message', 'TEXTS', 'T', 'Tom', 'Ring me when you can', '7:25pm', 'S', 'Sinead', 'Happy new year', '7:25pm', 'M', 'Maeve', 'About six', '7:25pm', "Open the phone's messages app"]
+  377  OK
+  397  PASS new at the top of the page too, with its own Reply and Clear | ['Messages', 'Write a message', 'NEW', 'Maeve', 'Messages', '7:25pm', 'Bring the cake', 'Reply', 'Clear', 'Open', 'TEXTS', 'T', 'Tom', 'Ring me when you can', '7:25pm', 'S', 'Sinead', 'Happy new year', '7:25pm', "Open the phone's messages app"]
+  405  PASS opened in full | ['Maeve', 'M', 'Bring the cake', '7:25pm', 'About six', '7:25pm', 'Are you coming over later', '7:24pm']
+  406  PASS read there, it is no longer new on the phone | 
+  408  PASS nothing stopped | []
+  408  ==== IN ALL 20 of 21
+  408  NOT RIGHT: answered from there
