@@ -1,0 +1,51 @@
+    1  
+    6  uid=0(root) gid=0(ro 14 Physical size: 1080x2280 Physical density: 440
+    8  ---- people, a stand-in for WhatsApp, and the version out now
+   11   should be loaded. Notifying the device.
+   83  14 people
+   85  rming Streamed Install
+Success
+   88  nn.kuephone/.MainActivity
+TotalTime: 0
+WaitTime: 71
+Complete
+  168  ['8:08 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  168  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  168  ---- updated to the new one
+  171  rming Streamed Install
+Success
+  171  ['versionName=0.1.9001']
+  180  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  180  PASS the photos fill their places | {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  182  PASS everyone is there, by their whole name | ['8:08 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  182  ---- an ordinary call, and the other side hangs up, with KuePhone as the phone's calling app
+  189  
+  191  calling app: art.kquinn.kuephone
+  207  topResumedActivity=ActivityRecord{80f49cc u0 art.kquinn.kuephone/.CallActivity t147}
+Failed to write while dumping service activity: Broken pipe ['A', 'Ann', '07700900100', 'Remember for next time', 'Mute', 'Keypad', 'Speaker', 'Hold', 'Add call', 'End']
+  207  OK
+  207  KO: no current call to/from number '07700900100'
+  213  ['A', 'Ann', '07700900100', 'Remember for next time', 'Mute', 'Keypad', 'Speaker', 'Hold', 'Add call', 'End'] OK
+  213  PASS a call made here is on KuePhone's page | ['A', 'Ann', '07700900100', 'Remember for next time', 'Mute', 'Keypad', 'Speaker', 'Hold', 'Add call', 'End']
+  229  FAIL 96-out: the page is gone as they hang up | 15.2 s, then topResumedActivity=ActivityRecord{80f49cc u0 art.kquinn.kuephone/.CallActivity t147}
+Failed to write while dumping service activity: Broken pipe
+  233  FAIL 96-out: the home screen is there | ['A', 'Ann', '07700900100', 'Remember for next time', 'Mute', 'Keypad', 'Speaker', 'Hold', 'Add call', 'End']
+  243  ['8:09 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  264  topResumedActivity=ActivityRecord{80f49cc u0 art.kquinn.kuephone/.CallActivity t147}
+Failed to write while dumping service activity: Broken pipe ['Internet, AndroidWifi', 'Internet', 'Bluetooth, On', 'Bluetooth', 'Flashlight, Off', 'Flashlight', 'Do Not Disturb, Off', 'Do Not Disturb', 'Dan', '•', 'now', 'Incoming call', 'Expand', 'Decline', 'Answer', 'Silent', 'Android System', 'Expand', '2', 'Serial console enabled', 'Performance is impacted. To disable, check bootloader.', 'Configure AT Translated Set 2 keyboard', 'Tap to select language and layout', 'Manage', '8:10\u202f', 'Fri, Jan 1', 'Applications are using your microphone.']
+  264  FAIL a call answered here is on KuePhone's page | ['Internet, AndroidWifi', 'Internet', 'Bluetooth, On', 'Bluetooth', 'Flashlight, Off', 'Flashlight', 'Do Not Disturb, Off', 'Do Not Disturb', 'Dan', '•', 'now', 'Incoming call', 'Expand', 'Decline', 'Answer', 'Silent', 'Android System', 'Expand', '2', 'Serial console enabled', 'Performance is impacted. To disable, check bootloader.', 'Configure AT Translated Set 2 keyboard', 'Tap to select language and layout', 'Manage', '8:10\u202f', 'Fri, Jan 1', 'Applications are using your microphone.']
+  280  FAIL 97-in: the page is gone as they hang up | 15.1 s, then topResumedActivity=ActivityRecord{80f49cc u0 art.kquinn.kuephone/.CallActivity t147}
+Failed to write while dumping service activity: Broken pipe
+  299  FAIL 97-in: the home screen is there | ['Internet, AndroidWifi', 'Internet', 'Bluetooth, On', 'Bluetooth', 'Flashlight, Off', 'Flashlight', 'Do Not Disturb, Off', 'Do Not Disturb', 'KuePhone', '•', '01:37', 'Collapse']
+  300  with the phone's own calling app
+  303  com.google.android.dialer
+  320  topResumedActivity=ActivityRecord{80f49cc u0 art.kquinn.kuephone/.CallActivity t147}
+Failed to write while dumping service activity: Broken pipe ['Ann, on hold', 'Swap', 'A', 'Ann', 'Mute', 'Keypad', 'Speaker', 'Join calls', 'End']
+  320  its own page was gone after 0.0 s: topResumedActivity=ActivityRecord{80f49cc u0 art.kquinn.kuephone/.CallActivity t147}
+  322  PASS nothing stopped | []
+  322  ==== IN ALL 4 of 9
+  322  NOT RIGHT: 96-out: the page is gone as they hang up
+  322  NOT RIGHT: 96-out: the home screen is there
+  322  NOT RIGHT: a call answered here is on KuePhone's page
+  322  NOT RIGHT: 97-in: the page is gone as they hang up
+  322  NOT RIGHT: 97-in: the home screen is there
