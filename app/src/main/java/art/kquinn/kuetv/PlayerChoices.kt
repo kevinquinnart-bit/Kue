@@ -47,7 +47,7 @@ object SoundSync {
     /** What the playing sound is moved by, in microseconds. Read by the sound as it plays, on its own thread. */
     @Volatile var offsetUs: Long = 0L
 
-    private fun prefs(context: Context) = context.getSharedPreferences("sound_sync", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "sound_sync")
 
     fun saved(context: Context, key: String): Int = prefs(context).getInt(key, 0)
 
@@ -86,7 +86,7 @@ object SubtitleSync {
     /** What the subtitles are moved by, in microseconds; positive is sooner. Read by the subtitles as they play. */
     @Volatile var offsetUs: Long = 0L
 
-    private fun prefs(context: Context) = context.getSharedPreferences("subtitle_sync", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "subtitle_sync")
 
     fun saved(context: Context, key: String): Int = prefs(context).getInt(key, 0)
 

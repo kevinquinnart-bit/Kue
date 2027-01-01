@@ -26,8 +26,7 @@ object Watched {
     var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(Profiles.scoped(context, "watched"), Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, Profiles.scoped(context, "watched"))
 
     private fun key(url: String) = url.hashCode().toString()
 

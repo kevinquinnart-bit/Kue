@@ -1887,8 +1887,13 @@ internal fun MainScreen(
                                     when (old) {
                                         SettingsPlan.START ->
                                             fold(if (phone) "The TV from this phone" else "Opening with the TV") {
-                                                // On the phone: the TV to standby, over the Wi-Fi.
+                                                // On the phone: its buttons, and the TV to standby, over the Wi-Fi.
                                                 if (phone) {
+                                                    FocusRow(
+                                                        RemotePage.NAME,
+                                                        { RemotePage.open = true },
+                                                        look = Look.OTHER,
+                                                    )
                                                     var asleep by remember { mutableStateOf(false) }
                                                     FocusRow(
                                                         if (asleep) "Finding the TV…" else "Put the TV to sleep",
@@ -2665,7 +2670,8 @@ internal fun MainScreen(
                                                 }
                                                 if (paired)
                                                     Note(
-                                                        if (met == 0L) "Looking for the $other…"
+                                                        if (Sync.otherIsOld) "Update KueTV on the $other first."
+                                                        else if (met == 0L) "Looking for the $other…"
                                                         else
                                                             "Last synced " +
                                                                 SimpleDateFormat("HH:mm", Locale.UK).format(Date(met))
@@ -3148,8 +3154,7 @@ internal fun MainScreen(
                                                 }
                                             }
                                             fold("Where this TV is") {
-                                                val town =
-                                                    remember(Towns.changes, Resumes.count) { Towns.now(context) }
+                                                val town = remember(Towns.changes, Resumes.count) { Towns.now(context) }
                                                 FocusRow(
                                                     "Your town",
                                                     { Towns.open = true },
@@ -3587,12 +3592,7 @@ internal fun MainScreen(
                     val group = index.playing(small)
                     if (group == null) onPlay(listOf(small), 0, true, SMALL_TV_KEY)
                     else {
-                        // Full screen with the channels around it, so ▲ ▼ change channel there. A favourite: the
-                        // favourites, in their order; else its category.
-                        val around =
-                            if (group in index.favourites(favs)) index.favouritesInOrder(favs, favourites::rank)
-                            else index.byCategory[group.listId].orEmpty()
-                        val list = around.ifEmpty { listOf(group) }
+                        val list = index.around(group, favourites)
                         val at = list.indexOf(group).coerceAtLeast(0)
                         onPlay(
                             list.map { livePlayable(it, library.account, library.serverAheadSec) },

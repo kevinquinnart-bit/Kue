@@ -1,0 +1,66 @@
+name: KueTV trial
+on:
+  push:
+    branches: [ claude/kuetv-remote-0101h ]
+permissions:
+  contents: write
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 2 }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '21' }
+      - uses: android-actions/setup-android@v4
+        with: { packages: 'platform-tools' }
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build
+        run: |
+          mkdir -p out apks ~/.gradle/init.d; (sudo apt-get install -y -qq ffmpeg > /dev/null 2>&1 &)
+          cat > ~/.gradle/init.d/mirror.gradle <<'X'
+          def swap = { r -> if (r instanceof MavenArtifactRepository && r.url.toString().contains('repo.maven.apache.org')) r.url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+          beforeSettings { s -> s.pluginManagement.repositories.all(swap); s.dependencyResolutionManagement.repositories.all(swap) }
+          allprojects { buildscript.repositories.all(swap); repositories.all(swap) }
+          X
+          keytool -genkeypair -keystore /tmp/kuetv.jks -storepass kuetv-fixed -keypass kuetv-fixed -alias kuetv -keyalg RSA -dname CN=check -validity 30
+          git worktree add -q /tmp/old HEAD~1
+          n=9000
+          for d in /tmp/old "$PWD"; do
+            cd "$d"; chmod +x gradlew; cp /tmp/kuetv.jks app/signing/kuetv.jks
+            python3 - <<'P'
+          p='app/build.gradle.kts'; s=open(p).read()
+          for a,b in (('            isEnable = true\n            reset()','            isEnable = false\n            reset()'),('excludes += listOf("lib/x86/**", "lib/x86_64/**")','excludes += listOf("lib/x86_64/**")'),('            isMinifyEnabled = true\n','            isMinifyEnabled = true\n            isDebuggable = true\n')):
+              assert s.count(a)==1; s=s.replace(a,b)
+          open(p,'w').write(s)
+          P
+            VERSION_NAME=0.1.$n VERSION_CODE=$n ./gradlew :app:assembleRelease > /tmp/build-$n.txt 2>&1 || { tail -c 30000 /tmp/build-$n.txt > "$GITHUB_WORKSPACE/out/build.txt"; exit 1; }
+            cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/apks/$([ $n = 9000 ] && echo old || echo new).apk"; n=$((n+1)); cd "$GITHUB_WORKSPACE"
+          done; ls -l apks
+      - name: KVM
+        run: |
+          command -v ffmpeg > /dev/null || (sudo apt-get -o DPkg::Lock::Timeout=300 update -qq; sudo apt-get -o DPkg::Lock::Timeout=300 install -y -qq ffmpeg) > /dev/null || true
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          (cd check; nohup python3 prov_remote.py > /tmp/prov.txt 2>&1 &)
+          cat > /tmp/send.sh <<'X'
+          rm -rf /tmp/o; cp -r "$GITHUB_WORKSPACE/out" /tmp/o; cp /tmp/prov.txt /tmp/phone.txt /tmp/o/ 2>/dev/null; cd /tmp/o && git init -q && git checkout -q -b p && git add -A
+          git -c user.name=Kue -c user.email=kue@kue.invalid commit -qm "trial" --allow-empty
+          git push -qf "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" p:refs/heads/claude/kuetv-remote-0101h-out
+          X
+          (while sleep 120; do TOKEN=${{ github.token }} bash /tmp/send.sh; done > /dev/null 2>&1 &)
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          ram-size: 2560M
+          disk-size: 4000M
+          disable-animations: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash check/both.sh
+      - name: Send the results
+        if: always()
+        run: TOKEN=${{ github.token }} bash /tmp/send.sh

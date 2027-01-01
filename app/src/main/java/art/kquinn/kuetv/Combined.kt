@@ -26,8 +26,7 @@ object Combined {
     var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences("combined", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "combined")
 
     /** The mark that begins the ids of everything from [account]. */
     fun mark(account: Account): String = "~" + LibraryCache.who(account) + "~"

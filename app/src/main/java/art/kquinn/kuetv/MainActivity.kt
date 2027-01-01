@@ -885,13 +885,13 @@ internal fun App() {
                         }
                 }
             }
-        val answering = server.start()
-        Report.note(
-            "Sync",
-            if (answering) "on: answering the other device"
-            else "on, but this device couldn't open its door to be asked; it can still ask",
-        )
         try {
+            val answering = withContext(Dispatchers.IO) { server.start() }
+            Report.note(
+                "Sync",
+                if (answering) "on: answering the other device"
+                else "on, but this device couldn't open its door to be asked; it can still ask",
+            )
             var round = 0
             while (true) {
                 // Gathered and packed away from the screen: on it, this held the remote up for up to 6 seconds every
@@ -1342,6 +1342,84 @@ internal fun App() {
         if (AddOns.showable(group.lightest.url)) LastLive.item = Playable(group.name, group.lightest.url)
         playing = Playing(listOf(livePlayable(group, lib.account, lib.serverAheadSec)), 0, true)
     }
+    // Everything picked on KueTV's pages is played through here, with anything there is to ask first.
+    val play: (List<Playable>, Int, Boolean, String) -> Unit = { items, index, live, key ->
+        browse.resumeKey = key
+        // The small TV shown while browsing carries on with this channel, in its lightest version.
+        if (live)
+            items.getOrNull(index)?.let {
+                val url =
+                    (it.streams.lastOrNull { s ->
+                            !s.label.startsWith("Free ") && !s.label.startsWith("Backup ")
+                        } ?: it.streams.lastOrNull())
+                        ?.url ?: it.url
+                // An add-on's TV channel has no address of its own to show in the small picture.
+                if (AddOns.showable(url)) LastLive.item = Playable(it.name, url)
+            }
+        val item = items.getOrNull(index)
+        // Both an add-on's stream and the provider's own copy: the user picks. Only one of them: it plays.
+        if (!live && item != null && item.url.isEmpty() && item.find == null) {
+            // From a catalogue, with no copy at the provider and no add-on that gives streams.
+            kueToast(context, "No add-on gives streams yet. Settings › Movies and series.")
+        } else if (!live && item?.find != null && item.url.isNotEmpty()) choice = Playing(items, index, false)
+        // From the provider while recordings fill every screen it allows: warned first.
+        else if (
+            live &&
+                item != null &&
+                (item.streams.isEmpty() || item.streams.any { s -> !s.label.startsWith("Free ") }) &&
+                screensAllowed.let { n -> n != null && TimedService.now(context).size >= n }
+        ) {
+            clash = Playing(items, index, true)
+        }
+        // The cloud recorder is on the provider: a free version plays by itself; otherwise asked
+        // first, so the recording isn't spoilt by a slip.
+        else if (
+            item != null &&
+                CloudRecorder.onProvider != null &&
+                (CloudRecorder.keepOff(context, item.url) ||
+                    item.streams.any { s -> CloudRecorder.keepOff(context, s.url) })
+        ) {
+            val free =
+                if (live)
+                    item.streams.indexOfFirst { s ->
+                        s.label.startsWith("Free ") && s.url !in CloudRecorder.offline
+                    }
+                else -1
+            if (free >= 0) {
+                kueToast(context, "Playing the free version. Your provider is recording.")
+                playing =
+                    Playing(
+                        items.toMutableList().also {
+                            it[index] =
+                                item.copy(
+                                    url = item.streams[free].url,
+                                    streams =
+                                        item.streams.filter { s ->
+                                            s.label.startsWith("Free ") && s.url !in CloudRecorder.offline
+                                        },
+                                    startStream = 0,
+                                )
+                        },
+                        index,
+                        live,
+                    )
+            } else cloudClash = Playing(items, index, live)
+        } else playing = Playing(items, index, live)
+    }
+    // Something found on the phone, to play here: as if it had been picked on this screen.
+    LaunchedEffect(Remote.wanted, library) {
+        val what = Remote.wanted ?: return@LaunchedEffect
+        val lib = library ?: return@LaunchedEffect
+        val found = withContext(Dispatchers.Default) { what.found(lib, favourites, addOns, Langs.of(chosenLang)) }
+        multi = null
+        choice = null
+        clash = null
+        cloudClash = null
+        playing = null
+        play(found.items, found.index, found.live, found.key)
+        // Last of all: it is what this waits on, and would be stopped by it.
+        Remote.wanted = null
+    }
     // On a phone the screens keep clear of the notch and the bars; the player uses the whole screen.
     val reminder = Reminders.showing
     /** OK on a reminder: watch that channel, in place of whatever is showing. */
@@ -1589,6 +1667,7 @@ internal fun App() {
             AerialLists.ownOpen -> AerialOwnScreen(onDone = { AerialLists.ownOpen = false })
             AerialLists.setupOpen -> AerialSetupScreen(onDone = { AerialLists.setupOpen = false })
             addLinkOpen -> AddLinkScreen(onDone = { addLinkOpen = false })
+            RemotePage.open && whole != null -> RemotePage.Page(whole, onDone = { RemotePage.open = false })
             addOnsOpen -> AddOnsScreen(onDone = { addOnsOpen = false })
             reportOpen -> ReportScreen(onDone = { reportOpen = false })
             aboutOpen -> AboutScreen(onDone = { aboutOpen = false })
@@ -1641,73 +1720,7 @@ internal fun App() {
                         library = lib,
                         state = browse,
                         favourites = favourites,
-                        onPlay = { items, index, live, key ->
-                            browse.resumeKey = key
-                            // The small TV shown while browsing carries on with this channel, in its lightest version.
-                            if (live)
-                                items.getOrNull(index)?.let {
-                                    val url =
-                                        (it.streams.lastOrNull { s ->
-                                                !s.label.startsWith("Free ") && !s.label.startsWith("Backup ")
-                                            } ?: it.streams.lastOrNull())
-                                            ?.url ?: it.url
-                                    // An add-on's TV channel has no address of its own to show in the small picture.
-                                    if (AddOns.showable(url)) LastLive.item = Playable(it.name, url)
-                                }
-                            val item = items.getOrNull(index)
-                            // Both an add-on's stream and the provider's own copy: the user picks. Only one of them: it
-                            // plays.
-                            if (!live && item != null && item.url.isEmpty() && item.find == null) {
-                                // From a catalogue, with no copy at the provider and no add-on that gives streams.
-                                kueToast(context, "No add-on gives streams yet. Settings › Movies and series.")
-                            } else if (!live && item?.find != null && item.url.isNotEmpty())
-                                choice = Playing(items, index, false)
-                            // From the provider while recordings fill every screen it allows: warned first.
-                            else if (
-                                live &&
-                                    item != null &&
-                                    (item.streams.isEmpty() ||
-                                        item.streams.any { s -> !s.label.startsWith("Free ") }) &&
-                                    screensAllowed.let { n -> n != null && TimedService.now(context).size >= n }
-                            ) {
-                                clash = Playing(items, index, true)
-                            }
-                            // The cloud recorder is on the provider: a free version plays by itself; otherwise asked
-                            // first, so the recording isn't spoilt by a slip.
-                            else if (
-                                item != null &&
-                                    CloudRecorder.onProvider != null &&
-                                    (CloudRecorder.keepOff(context, item.url) ||
-                                        item.streams.any { s -> CloudRecorder.keepOff(context, s.url) })
-                            ) {
-                                val free =
-                                    if (live)
-                                        item.streams.indexOfFirst { s ->
-                                            s.label.startsWith("Free ") && s.url !in CloudRecorder.offline
-                                        }
-                                    else -1
-                                if (free >= 0) {
-                                    kueToast(context, "Playing the free version. Your provider is recording.")
-                                    playing =
-                                        Playing(
-                                            items.toMutableList().also {
-                                                it[index] =
-                                                    item.copy(
-                                                        url = item.streams[free].url,
-                                                        streams =
-                                                            item.streams.filter { s ->
-                                                                s.label.startsWith("Free ") &&
-                                                                    s.url !in CloudRecorder.offline
-                                                            },
-                                                        startStream = 0,
-                                                    )
-                                            },
-                                            index,
-                                            live,
-                                        )
-                                } else cloudClash = Playing(items, index, live)
-                            } else playing = Playing(items, index, live)
-                        },
+                        onPlay = play,
                         onEdit = { editing = true },
                         onReload = { reload++ },
                         onDriveSignIn = { driveSignIn = true },
