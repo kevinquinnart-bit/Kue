@@ -1,18 +1,39 @@
   KueSounds
-  Songs. Pull down to go back
-* Search, view, select and sort
-  Songs · 0 songs · 0 albums
-  No music added yet.
-* Add your sounds, Choose where your music is
-  Add your sounds
-  Choose where your music is
-* Songs
-  Songs
-* Albums
-  Albums
-* Artists
-  Artists
-* Playlists
-  Playlists
-* More
-  More
+* Pull down to go back
+  Find Music
+* Name that song, Name that song
+  Name that song
+* Say what to play, Say what to play
+  Say what to play
+* Find by the words, Find by the words
+  Find by the words
+* Most played, Most played
+  Most played
+  Do More With It
+* In step, In step, Music to your own steps
+  In step
+  Music to your own steps
+* Name that tune, Name that tune
+  Name that tune
+* Practise, Practise, Slower, another key, again
+  Practise
+  Slower, another key, again
+* When you were young, When you were young
+  When you were young
+* Your headphones, Your headphones
+  Your headphones
+  Other Services
+* Spotify, Spotify
+  Spotify
+* YouTube, YouTube
+  YouTube
+  Tools & Settings
+* Car mode, Car mode
+  Car mode
+* Wake-up music, Wake-up music, Off
+  Wake-up music
+  Off
+* Sound, Sound
+  Sound
+* Settings, Settings
+  Settings

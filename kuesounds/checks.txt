@@ -1,3 +1,4 @@
 Test Case '-[Checks.Checks testPages]' started.
-Test Case '-[Checks.Checks testPages]' passed (954.242 seconds).
-** TEST EXECUTE SUCCEEDED **
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:140: error: -[Checks.Checks testPages] : Failed to resolve query: Application art.kquinn.kuesounds is not running
+Test Case '-[Checks.Checks testPages]' failed (439.554 seconds).
+** TEST EXECUTE FAILED **

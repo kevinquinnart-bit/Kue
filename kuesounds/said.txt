@@ -1,0 +1,18 @@
+Filtering the log data using "process == "KueSounds" AND (composedMessage CONTAINS "Kue" OR composedMessage CONTAINS "Calendars: ")"
+2027-01-01 04:30:16.751 Df KueSounds[41768:1bfb7] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:30:43.928 Df KueSounds[41768:1bfb7] (Foundation) KueBack: listening on KueCode_kobjc20
+2027-01-01 04:30:54.583 Df KueSounds[41768:1bfb7] (Foundation) KueBack: may begin: true
+2027-01-01 04:30:55.183 Df KueSounds[41768:1bfb7] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:32:14.567 Df KueSounds[44360:1d8db] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:34:10.575 Df KueSounds[45725:1e756] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:35:04.360 Df KueSounds[47701:1fd1d] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:36:25.052 Df KueSounds[47701:1fd1d] (KueSounds.debug.dylib) KueStopped: kotlin.ClassCastException: class art.kquinn.kuesounds.Radio.Station cannot be cast to class art.kquinn.kuesounds.Radio.Group
+2027-01-01 04:27:24.811 Df KueSounds[36847:18c6a] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:30:16.543 Df KueSounds[41768:1bfb7] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:30:43.720 Df KueSounds[41768:1bfb7] (Foundation) KueBack: listening on KueCode_kobjc20
+2027-01-01 04:30:54.375 Df KueSounds[41768:1bfb7] (Foundation) KueBack: may begin: true
+2027-01-01 04:30:54.975 Df KueSounds[41768:1bfb7] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:32:14.358 Df KueSounds[44360:1d8db] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:34:10.366 Df KueSounds[45725:1e756] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:35:04.152 Df KueSounds[47701:1fd1d] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:36:24.844 Df KueSounds[47701:1fd1d] (KueSounds.debug.dylib) KueStopped: kotlin.ClassCastException: class art.kquinn.kuesounds.Radio.Station cannot be cast to class art.kquinn.kuesounds.Radio.Group

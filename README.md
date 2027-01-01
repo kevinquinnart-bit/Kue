@@ -4,9 +4,9 @@ Tap an app's name for all its pictures.
 
 ## [KueSounds](kuesounds)
 
-Went through its pages. Builds for a real iPhone.
+Stopped part way through its pages. Builds for a real iPhone.
 
-<img src="kuesounds/music.png" width="24%" alt="KueSounds"> <img src="kuesounds/icon-say.png" width="24%" alt="KueSounds"> <img src="kuesounds/front-last-station.png" width="24%" alt="KueSounds"> <img src="kuesounds/4-podcasts.png" width="24%" alt="KueSounds">
+<img src="kuesounds/music.png" width="24%" alt="KueSounds"> <img src="kuesounds/music-more.png" width="24%" alt="KueSounds"> <img src="kuesounds/radio-1-where-you-are.png" width="24%" alt="KueSounds"> <img src="kuesounds/2-add-your-sounds.png" width="24%" alt="KueSounds">
 
 ## [KueTV](kuetv)
 

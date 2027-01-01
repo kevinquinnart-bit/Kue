@@ -1,11 +1,25 @@
   KueSounds
-  Songs. Pull down to go back
-* Search, view, select and sort
-  Songs · 0 songs · 0 albums
-  No music added yet.
-* Add your sounds, Choose where your music is
-  Add your sounds
-  Choose where your music is
+  More. Pull down to go back
+* Search everything
+  More
+* Favourites, 0 songs
+  Favourites
+  0 songs
+* Genres, Your music by its kind
+  Genres
+  Your music by its kind
+* Composers, Who wrote it
+  Composers
+  Who wrote it
+* On phone, Saved to play with no internet
+  On phone
+  Saved to play with no internet
+* Folders, As they are in your Drive
+  Folders
+  As they are in your Drive
+* Tags, Your own labels, like Running or Christmas
+  Tags
+  Your own labels, like Running or Christmas
 * Songs
   Songs
 * Albums
