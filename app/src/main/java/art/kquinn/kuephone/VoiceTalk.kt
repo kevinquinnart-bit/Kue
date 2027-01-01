@@ -1,4 +1,4 @@
-// v2026.12.26
+// v2027.1.1
 package art.kquinn.kuephone
 
 import androidx.compose.runtime.getValue
@@ -21,6 +21,12 @@ class VoiceTalk(private val phone: Doer) {
 
         /** What was heard, the likeliest first; empty when nothing was. [long]: a message, with pauses in it. */
         suspend fun hear(long: Boolean): List<String>
+
+        /** The person has tapped that they are done: what was heard so far is taken, with no more waiting. */
+        fun enough() {}
+
+        /** The app [who] would be rung by, by name; empty for the phone. */
+        suspend fun how(who: VoiceWords.Who, by: String?): String = ""
 
         suspend fun people(): List<VoiceWords.Who>
 
@@ -94,8 +100,11 @@ class VoiceTalk(private val phone: Doer) {
     var letter by mutableStateOf<String?>(null)
         private set
 
-    /** What the Yes button does here. */
+    /** What the Yes button does here, and the No button. */
     var yesWord by mutableStateOf("Yes")
+        private set
+
+    var noWord by mutableStateOf("No")
         private set
 
     var over by mutableStateOf(false)
@@ -118,7 +127,7 @@ class VoiceTalk(private val phone: Doer) {
         private set
 
     /** The message is being handed over, perhaps to another app. */
-    var handing = false
+    var handing by mutableStateOf(false)
         private set
 
     private var tap: CompletableDeferred<Reply>? = null
@@ -145,13 +154,25 @@ class VoiceTalk(private val phone: Doer) {
         tap?.complete(Reply.Picked(w))
     }
 
-    private suspend fun ask(words: String, k: Kind): Reply = coroutineScope {
+    /** All of it has been said. */
+    fun enough() = phone.enough()
+
+    /**
+     * Asks [words], and waits for the answer. [cue] is spoken after them and not shown: how to answer, or that it is
+     * their turn. [aloud]: what is spoken in place of [words], where that is more.
+     */
+    private suspend fun ask(
+        words: String,
+        k: Kind,
+        cue: String = CUES.getValue(k),
+        aloud: String = words,
+    ): Reply = coroutineScope {
         prompt = words
         kind = k
         val t = CompletableDeferred<Reply>()
         tap = t
         val heard = async {
-            phone.say(words)
+            phone.say("$aloud $cue")
             Reply.Heard(phone.hear(k == Kind.WORDS))
         }
         select<Reply> {
@@ -210,15 +231,11 @@ class VoiceTalk(private val phone: Doer) {
         val near = if (ask != null) null else phone.people().let { p -> p.firstOrNull { it.near } ?: p.firstOrNull() }
         var quiet = 0
         while (ask == null) {
+            val q = "Who would you like to call or message?"
+            val name = near?.name?.substringBefore(' ') ?: "Mary"
             val r =
-                ask(
-                    if (quiet == 0) "Who would you like to call or message?"
-                    else {
-                        val name = near?.name?.substringBefore(' ') ?: "Mary"
-                        "Say call or message, and a name, like call $name."
-                    },
-                    Kind.NAME,
-                )
+                if (quiet == 0) ask(q, Kind.NAME)
+                else ask(q, Kind.NAME, "You can say, call $name. Or, message $name. Speak now.", SORRY + q)
             when (r) {
                 is Reply.Tapped,
                 is Reply.Way,
@@ -235,8 +252,8 @@ class VoiceTalk(private val phone: Doer) {
                     }
                     val a = VoiceWords.best(heard)
                     if (a != VoiceWords.Ask.Nothing) ask = a
-                    else if (++quiet >= 3) {
-                        done("I didn't hear anyone, so I've stopped.")
+                    else if (++quiet >= TIMES) {
+                        done("I didn't hear a name, so I've stopped.")
                         return
                     }
                 }
@@ -259,19 +276,15 @@ class VoiceTalk(private val phone: Doer) {
         val from = new.map { it.group ?: it.from }.distinct()
         val n = new.sumOf { it.lines.size }
         who = if (from.size == 1) person(from[0]) else null
-        yesWord = "Read"
-        val q =
+        answers("Read")
+        val q = "Would you like me to read " + (if (n == 1) "it?" else "them?")
+        val all =
             (if (n == 1) "You have a new message from " else "You have $n new messages from ") +
                 VoiceWords.list(from) +
-                (if (n == 1) ". Shall I read it?" else ". Shall I read them?")
-        repeat(2) { turn ->
-            when (
-                val r =
-                    ask(
-                        if (turn == 0) q else (if (n == 1) "Shall I read it?" else "Shall I read them?") + SAY,
-                        Kind.YES_NO,
-                    )
-            ) {
+                ". " +
+                q
+        repeat(TIMES) { turn ->
+            when (val r = if (turn == 0) ask(all, Kind.YES_NO) else ask(q, Kind.YES_NO, aloud = SORRY + q)) {
                 is Reply.Tapped -> {
                     if (r.yes) return emptyList<String>() to VoiceWords.Ask.Read
                     phone.wasHeard(new)
@@ -312,7 +325,7 @@ class VoiceTalk(private val phone: Doer) {
             is VoiceWords.Ask.Call -> {
                 val number = VoiceWords.number(ask.name)
                 if (number != null) {
-                    if (yesNo("Call " + number.toList().joinToString(" ") + "?", "Call") == true) {
+                    if (yesNo("Would you like to call " + number.toList().joinToString(" ") + "?", "Call") == true) {
                         tell("Press the green button to call.")
                         phone.dial(number)
                         went = true
@@ -326,14 +339,15 @@ class VoiceTalk(private val phone: Doer) {
                             heard.drop(1).mapNotNull { (VoiceWords.parse(it) as? VoiceWords.Ask.Call)?.name })
                         .filter { it.isNotEmpty() }
                 if (ask.clear) {
-                    val w = choose(names, "Who would you like to call?") { "Call $it?" } ?: return
+                    val w = choose(names, "Who would you like to call?") { toCall(it) } ?: return
                     call(w, ask.by)
                     return
                 }
                 // A name and nothing else: which of the two is asked along with whether it is them.
                 val w =
-                    choose(names, "Who would you like to call or message?", either = true) { "Call or message $it?" }
-                        ?: return
+                    choose(names, "Who would you like to call or message?", either = true) {
+                        "Would you like to call $it, or send a message?"
+                    } ?: return
                 val to = way
                 if (to is VoiceWords.Ask.Text) message(w, to.body, to.by ?: ask.by)
                 else call(w, (to as? VoiceWords.Ask.Call)?.by ?: ask.by)
@@ -343,10 +357,20 @@ class VoiceTalk(private val phone: Doer) {
                     (listOf(ask.name) + heard.mapNotNull { (VoiceWords.parse(it) as? VoiceWords.Ask.Text)?.name })
                         .filter { it.isNotEmpty() }
                         .distinct()
-                val w = choose(names, "Who would you like to message?") { "Would you like to message $it?" } ?: return
+                val w = choose(names, "Who would you like to message?") { toWrite(it) } ?: return
                 message(w, ask.body, ask.by)
             }
         }
+    }
+
+    private fun toCall(name: String) = "Would you like to call $name?"
+
+    private fun toWrite(name: String) = "Would you like to send a message to $name?"
+
+    /** What the buttons for yes and no are called for the next question. */
+    private fun answers(yes: String, no: String = "No") {
+        yesWord = yes
+        noWord = no
     }
 
     /** A message to [w], who is agreed: its words, if they aren't known yet, then a yes, and it goes. */
@@ -358,12 +382,22 @@ class VoiceTalk(private val phone: Doer) {
         over = true
     }
 
+    /** A message to [w], who is known already, sent by [go]. */
+    suspend fun write(w: VoiceWords.Who, go: suspend (String) -> Sent) {
+        who = w
+        val words = write(null, w.name) ?: return
+        went = give(w, words, go)
+        over = true
+    }
+
+    private suspend fun give(w: VoiceWords.Who, words: String, by: String?): Boolean =
+        give(w, words) { phone.text(w, it, by) }
+
     /** Hands the message over and says how it went. */
-    private suspend fun give(w: VoiceWords.Who, words: String, by: String?): Boolean {
-        kind = Kind.DONE
-        prompt = "Sending"
+    private suspend fun give(w: VoiceWords.Who, words: String, go: suspend (String) -> Sent): Boolean {
         handing = true
-        val sent = phone.text(w, words, by)
+        tell("Sending your message to " + w.name + " now.")
+        val sent = go(words)
         who = w
         // Said even with the app it went to in front.
         tell(sent.say)
@@ -374,7 +408,8 @@ class VoiceTalk(private val phone: Doer) {
     private suspend fun call(w: VoiceWords.Who, by: String?) {
         who = w
         others = emptyList()
-        tell("Calling " + w.name + ".")
+        val how = phone.how(w, by)
+        tell("Calling " + w.name + (if (how.isEmpty()) "" else " by $how") + " now.")
         val trouble = phone.call(w, by)
         if (trouble != null) end(trouble)
         else {
@@ -385,9 +420,9 @@ class VoiceTalk(private val phone: Doer) {
 
     /** Yes, no, or null when it was to stop altogether. Hearing neither is a no. */
     private suspend fun yesNo(words: String, yes: String): Boolean? {
-        yesWord = yes
-        repeat(2) { n ->
-            when (val r = ask(if (n == 0) words else words + SAY, Kind.YES_NO)) {
+        answers(yes)
+        repeat(TIMES) { n ->
+            when (val r = ask(words, Kind.YES_NO, aloud = if (n == 0) words else SORRY + words)) {
                 is Reply.Tapped -> return r.yes
                 is Reply.Heard -> {
                     if (r.words.firstOrNull()?.let { VoiceWords.parse(it) } == VoiceWords.Ask.Stop) return null
@@ -436,8 +471,8 @@ class VoiceTalk(private val phone: Doer) {
         fun question(name: String) =
             when (way) {
                 null -> asks(name)
-                is VoiceWords.Ask.Text -> "Would you like to message $name?"
-                else -> "Call $name?"
+                is VoiceWords.Ask.Text -> toWrite(name)
+                else -> toCall(name)
             }
         val people = phone.people()
         if (people.isEmpty()) {
@@ -450,8 +485,8 @@ class VoiceTalk(private val phone: Doer) {
             if (names.isEmpty()) {
                 who = null
                 others = emptyList()
-                yesWord = "Yes"
-                when (val r = ask(if (turn == 0) again else "Say the name again.", Kind.NAME)) {
+                answers("Yes")
+                when (val r = ask(if (turn == 0) again else "Please say the name again.", Kind.NAME)) {
                     is Reply.Tapped,
                     is Reply.Way,
                     is Reply.Again,
@@ -476,8 +511,8 @@ class VoiceTalk(private val phone: Doer) {
                 missed = VoiceWords.plain(names.first())
                 val heard = names.first()
                 names = emptyList()
-                prompt = "I don't know $heard."
-                phone.say("I don't know $heard.")
+                prompt = "I can't find $heard in your contacts."
+                phone.say(prompt)
                 return@repeat
             }
             missed = VoiceWords.plain(names.first())
@@ -486,11 +521,11 @@ class VoiceTalk(private val phone: Doer) {
                 var w = one
                 who = w
                 others = found.filter { it.id != w.id }
-                yesWord = "Yes"
+                answers("Yes")
                 var q = question(w.name)
                 var turns = 0
                 while (true) {
-                    val r = ask(q, if (both()) Kind.WHICH else Kind.YES_NO)
+                    val r = ask(q, if (both()) Kind.WHICH else Kind.YES_NO, aloud = if (turns == 0) q else SORRY + q)
                     if (r is Reply.Picked) {
                         phone.learn(missed, r.who)
                         who = r.who
@@ -554,11 +589,11 @@ class VoiceTalk(private val phone: Doer) {
                             break
                         }
                     }
-                    if (++turns >= 2) {
+                    if (++turns >= TIMES) {
                         done("I didn't hear " + (if (both()) "call or message" else "yes or no") + ", so I've stopped.")
                         return null
                     }
-                    q = if (both()) "Say call, or say message." else question(w.name) + SAY
+                    q = question(w.name)
                 }
                 if (names.isNotEmpty()) break
                 // No to everyone it could have been.
@@ -572,69 +607,140 @@ class VoiceTalk(private val phone: Doer) {
         return null
     }
 
-    /** The words of a message to [to], read back and agreed; null when it was given up. */
+    /** The words of a message to [to], all there, read back and agreed; null when it was given up. */
     private suspend fun write(start: String?, to: String): String? {
         val name = to.substringBefore(' ')
         var words = start
-        repeat(4) {
-            if (words == null) {
-                letter = null
-                val r = ask("Say your message to $name.", Kind.WORDS)
-                if (r is Reply.Tapped) {
-                    leave()
-                    return null
-                }
-                val h = (r as? Reply.Heard)?.words?.firstOrNull()?.takeIf { it.isNotBlank() } ?: return@repeat
-                if (VoiceWords.parse(h) == VoiceWords.Ask.Stop) {
-                    leave()
-                    return null
-                }
-                words = VoiceWords.tidy(h)
-            }
-            letter = words
-            when (agreed(words, to)) {
-                true -> return words
-                false -> {
-                    leave()
-                    return null
-                }
-                null -> words = null
+        while (true) {
+            val all = words ?: dictated(name) ?: return null
+            when (agreed(all, name)) {
+                After.GOOD -> return all
+                After.AFRESH -> words = null
+                else -> return null
             }
         }
-        done("Nothing was sent.")
-        return null
     }
 
-    /** Whether [words] are to go to [to]; null: they are to be said again. */
-    private suspend fun agreed(words: String, to: String): Boolean? {
-        yesWord = "Send"
-        retry = true
-        try {
-            val back = "Your message is: " + words + (if (words.last().isLetterOrDigit()) "." else "")
-            val q = " Would you like to send this message to $to?"
-            repeat(2) { n ->
-                when (
-                    val r = ask(if (n == 0) back + q else "Say yes to send it, no to stop, or change.", Kind.YES_NO)
-                ) {
-                    is Reply.Again -> return null
-                    is Reply.Tapped -> return r.yes
-                    is Reply.Heard -> {
-                        if (r.words.any { VoiceWords.again(it) }) return null
-                        if (r.words.any { VoiceWords.parse(it) == VoiceWords.Ask.Stop }) return false
-                        r.words
-                            .firstNotNullOfOrNull { VoiceWords.yes(it) }
-                            ?.let {
-                                return it
-                            }
-                    }
-                    is Reply.Way,
-                    is Reply.Picked -> return false
+    /** What comes of a question about the message. */
+    private enum class After {
+        GOOD,
+        MORE,
+        AFRESH,
+        STOP,
+    }
+
+    /** Takes the message down, a piece at a time, until it is all there; null when it was given up. */
+    private suspend fun dictated(name: String): String? {
+        var words = ""
+        var quiet = 0
+        while (true) {
+            letter = words.ifEmpty { null }
+            val q = if (words.isEmpty()) "What would you like to say to $name?" else "What would you like to add?"
+            val r = ask(q, Kind.WORDS, aloud = if (quiet == 0) q else SORRY + q)
+            val h = (r as? Reply.Heard)?.words?.firstOrNull().orEmpty()
+            if (r !is Reply.Heard || VoiceWords.parse(h) == VoiceWords.Ask.Stop) {
+                leave()
+                return null
+            }
+            if (h.isBlank() && words.isEmpty()) {
+                if (++quiet < TIMES) continue
+                done("I didn't hear a message, so nothing was sent.")
+                return null
+            }
+            quiet = 0
+            words = VoiceWords.join(words, h)
+            var after = After.MORE
+            // More of it said in place of a yes or a no is put with the rest, and it is asked again.
+            while (after == After.MORE) {
+                val (then, more) = whole(words)
+                after = then
+                if (more.isEmpty()) break
+                words = VoiceWords.join(words, more)
+            }
+            when (after) {
+                After.GOOD -> return words
+                After.MORE -> {}
+                After.AFRESH -> words = ""
+                After.STOP -> {
+                    leave()
+                    return null
                 }
             }
-            return false
+        }
+    }
+
+    /**
+     * Whether the message is all there, with any more of it that was said instead. Nothing said is taken as a yes: it
+     * is read back next, and goes nowhere without one.
+     */
+    private suspend fun whole(words: String): Pair<After, String> {
+        letter = words
+        answers("Yes", "Add more")
+        val q = "Is that the full message?"
+        repeat(2) { n ->
+            when (val r = ask(q, Kind.YES_NO, "Say yes, or no to add more.", if (n == 0) q else SORRY + q)) {
+                is Reply.Tapped -> return (if (r.yes) After.GOOD else After.MORE) to ""
+                is Reply.Heard -> {
+                    val h = r.words.firstOrNull().orEmpty()
+                    if (VoiceWords.parse(h) == VoiceWords.Ask.Stop) return After.STOP to ""
+                    if (r.words.any { VoiceWords.more(it) }) return After.MORE to ""
+                    if (VoiceWords.again(h) && h.split(' ').size < 5) return After.AFRESH to ""
+                    val yes = r.words.firstNotNullOfOrNull { VoiceWords.agrees(it) }
+                    if (yes == true) return After.GOOD to ""
+                    return@repeat if (h.isBlank()) Unit else return After.MORE to VoiceWords.afterNo(h)
+                }
+                else -> return After.AFRESH to ""
+            }
+        }
+        return After.GOOD to ""
+    }
+
+    /** Reads [words] back to them: whether they are to go to [name] as they are. */
+    private suspend fun agreed(words: String, name: String): After {
+        letter = words
+        answers("Send")
+        retry = true
+        try {
+            val q = "Are you happy with that?"
+            val back = "Your message to $name says: " + words + (if (words.last().isLetterOrDigit()) ". " else " ")
+            repeat(TIMES) { n ->
+                when (
+                    val r =
+                        ask(
+                            q,
+                            Kind.YES_NO,
+                            "Say yes to send it, or no to change it.",
+                            if (n == 0) back + q else SORRY + q,
+                        )
+                ) {
+                    is Reply.Again -> return After.AFRESH
+                    is Reply.Tapped -> return if (r.yes) After.GOOD else afresh()
+                    is Reply.Heard -> {
+                        if (r.words.any { VoiceWords.parse(it) == VoiceWords.Ask.Stop }) {
+                            leave()
+                            return After.STOP
+                        }
+                        if (r.words.any { VoiceWords.again(it) }) return After.AFRESH
+                        val yes = r.words.firstNotNullOfOrNull { VoiceWords.agrees(it) }
+                        if (yes != null) return if (yes) After.GOOD else afresh()
+                    }
+                    is Reply.Way,
+                    is Reply.Picked -> return After.STOP
+                }
+            }
+            done("I didn't hear yes, so nothing was sent.")
+            return After.STOP
         } finally {
             retry = false
         }
+    }
+
+    /** Not happy with it: whether to say it again, or to leave it. */
+    private suspend fun afresh(): After {
+        retry = false
+        if (yesNo("Would you like to say it again?", "Yes") == true) return After.AFRESH
+        done("OK. Nothing was sent.")
+        return After.STOP
     }
 
     /** Reads out [offered], agreed to already, or else all that are waiting. */
@@ -669,7 +775,7 @@ class VoiceTalk(private val phone: Doer) {
                 true -> {
                     val words = write(null, to) ?: return
                     if (byText) give(p, words, Calls.PHONE)
-                    else tell(if (phone.answer(w, words)) "Sent." else "That didn't send.")
+                    else tell(if (phone.answer(w, words)) "Your message has been sent." else "That didn't send.")
                 }
             }
         }
@@ -677,6 +783,15 @@ class VoiceTalk(private val phone: Doer) {
     }
 
     private companion object {
-        const val SAY = " Say yes or no."
+        /** How many times one thing is asked when nothing is heard. */
+        const val TIMES = 3
+        const val SORRY = "Sorry, I didn't hear you. "
+        val CUES =
+            mapOf(
+                Kind.NAME to "Speak now.",
+                Kind.WORDS to "Speak now.",
+                Kind.YES_NO to "Say yes or no.",
+                Kind.WHICH to "Say call, or say message.",
+            )
     }
 }
