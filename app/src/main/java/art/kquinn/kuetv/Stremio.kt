@@ -25,8 +25,7 @@ object Stremio : AddOnAccount {
     override var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences("stremio", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "stremio")
 
     override fun key(context: Context): String = prefs(context).getString("key", "").orEmpty()
 

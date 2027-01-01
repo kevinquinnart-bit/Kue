@@ -81,8 +81,7 @@ object Reminders {
     /** The reminder popped up on screen now; null when none is. */
     var showing by mutableStateOf<Reminder?>(null)
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences("reminders", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "reminders")
 
     /** Reminders for programmes that haven't finished, soonest first. */
     fun all(context: Context): List<Reminder> {
