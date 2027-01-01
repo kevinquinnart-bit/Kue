@@ -1,4 +1,4 @@
-// v2027.1.1
+// v2027.1.1.2
 package art.kquinn.kuephone
 
 import android.appwidget.AppWidgetProviderInfo
@@ -162,6 +162,7 @@ object Sheets {
                                 }
                                 if (Phone.texts) KueSettings.Go("Open messages", "", K.look) { Texts.open(ctx) }
                             }
+                        Sheet.StayCalls -> Frame("WhatsApp calls", { Emblem(PhoneIcons.CALL) }) { AppCall.Settings() }
                         Sheet.SpamCalls -> Frame("Spam calls", { Emblem(Spam.SHIELD) }) { Spam.Settings() }
                         Sheet.CallTape ->
                             Frame("Record calls", { Emblem(KueSettings.Icons.MIC) }) { CallTape.Settings() }

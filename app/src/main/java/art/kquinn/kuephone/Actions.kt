@@ -1,4 +1,4 @@
-// v2026.12.25
+// v2027.1.1
 package art.kquinn.kuephone
 
 import android.accessibilityservice.AccessibilityService
@@ -6,9 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
-import android.view.accessibility.AccessibilityEvent
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
@@ -145,41 +143,4 @@ fun pullDownQuickSettings(context: Context) {
             Report.note("couldn't pull quick settings down: " + (it.cause?.message ?: it.message))
             Ui.say("This phone didn't let KuePhone open quick settings")
         }
-}
-
-/**
- * KuePhone's accessibility helper: only used to lock the screen, open recent apps, take a screenshot or show the power
- * menu when a gesture asks. It reads nothing on the screen.
- */
-class KueAccess : AccessibilityService() {
-    override fun onServiceConnected() {
-        super.onServiceConnected()
-        instance = this
-        on = true
-    }
-
-    override fun onUnbind(intent: Intent?): Boolean {
-        instance = null
-        on = false
-        return super.onUnbind(intent)
-    }
-
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
-
-    override fun onInterrupt() {}
-
-    companion object {
-        private var instance: KueAccess? = null
-        var on by mutableStateOf(false)
-            private set
-
-        fun act(global: Int): Boolean = instance?.performGlobalAction(global) ?: false
-
-        /** Whether KuePhone is switched on under Accessibility (read from the phone's settings). */
-        fun enabled(context: Context): Boolean = runCatching {
-            Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-                ?.contains(context.packageName + "/") == true
-        }
-            .getOrDefault(false)
-    }
 }

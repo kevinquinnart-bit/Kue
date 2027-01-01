@@ -840,7 +840,7 @@ object Voice {
         }
 
         /** How long a pause ends a message, by how long there is to answer. */
-        private val PAUSES = listOf(3_000L, 4_500L, 6_500L)
+        private val PAUSES = listOf(2_500L, 3_500L, 5_000L)
 
         /**
          * What was said: empty for nothing at all, null when it can't listen. The phone's speech service gives up after
@@ -865,7 +865,8 @@ object Voice {
                         all = VoiceWords.piece(all, some.first())
                         until = SystemClock.elapsedRealtime() + PAUSES[patience]
                     }
-                    if (enough || SystemClock.elapsedRealtime() >= until)
+                    // With less than this left there is no time to say anything in.
+                    if (enough || SystemClock.elapsedRealtime() >= until - 700)
                         return if (all.isEmpty()) emptyList() else listOf(all)
                     delay(50)
                 }
@@ -1019,8 +1020,8 @@ object Voice {
                     .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
                     .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                     .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, app.packageName)
-            // Time to think between words.
-            val pause = if (long) PAUSES[patience] else 2_500L
+            // Time to think between words; in a message, it is listened for again after that.
+            val pause = if (long) 2_000L else 2_500L
             i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, pause)
                 .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, pause)
             // The names it may hear are told only to a service that stays on the phone.
@@ -1562,7 +1563,8 @@ object Voice {
     /** Asked already and still no: Android won't ask again, so its own page is opened. */
     private fun denied(context: Context, p: String): Boolean = !has(context, p) && !askedFor.add(p)
 
-    private fun appPage(context: Context) {
+    /** KuePhone's own page in the phone's settings. */
+    internal fun appPage(context: Context) {
         runCatching {
             context.startActivity(
                 Intent(
