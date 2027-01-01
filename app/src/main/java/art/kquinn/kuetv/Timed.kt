@@ -135,7 +135,7 @@ object TimedStore {
     var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("timed", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "timed")
 
     /** The list as last read, with the text it came from: asked for often, and a slow TV took a second to read it. */
     @Volatile private var read: Pair<String, List<Timed>>? = null
