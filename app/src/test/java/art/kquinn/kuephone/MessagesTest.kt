@@ -10,6 +10,8 @@ import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
+import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -140,6 +142,35 @@ class MessagesTest {
             listOf(Messages.Waiting("sms:07700900123", Messages.TEXT, "Sam", null, listOf("Sam" to "Hi"), 1, null))
         Messages.clear(app, Messages.texts.single())
         assertTrue(Messages.texts.isEmpty())
+    }
+
+    /** A conversation has each day once, over its first message, and the time where somebody stopped. */
+    @Test
+    fun daysAndTimesInAConversation() {
+        val zone = ZoneId.systemDefault()
+        val today = LocalDate.of(2027, 1, 6)
+        fun said(id: String, mine: Boolean, day: LocalDate, hour: Int, minute: Int) =
+            Texts.Said(id, id, mine, day.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli())
+        val all =
+            listOf(
+                said("e", false, today, 9, 32),
+                said("d", false, today, 9, 30),
+                said("c", true, today.minusDays(1), 20, 0),
+                said("b", false, today.minusDays(1), 19, 59),
+                said("a", false, today.minusDays(20), 8, 0),
+            )
+        val shown =
+            Texts.shown(all, today).map { s ->
+                when (s) {
+                    is Texts.Shown.One -> s.m.id + if (s.time) " time" else ""
+                    is Texts.Shown.Day -> s.words
+                }
+            }
+        assertEquals(
+            listOf("e time", "d", "Today", "c time", "b time", "Yesterday", "a time", "17 December 2026"),
+            shown,
+        )
+        assertTrue(Texts.shown(emptyList(), today).isEmpty())
     }
 
     /** In an app's only notification for them all, each has a line of its own, and they go together. */

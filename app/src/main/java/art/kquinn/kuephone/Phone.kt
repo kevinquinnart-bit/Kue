@@ -636,6 +636,7 @@ object Phone {
         aiTalk = p.getBoolean("aiTalk", true)
         callBy = p.getString("callBy", "").orEmpty()
         checkCall = p.getBoolean("checkCall", true)
+        callsStay = p.getBoolean("callsStay", true)
         dialBy = p.getString("dialBy", "").orEmpty()
         ways =
             readMap(p.getString("callWays", "{}")) { o, k -> o.getString(k) }
@@ -932,6 +933,15 @@ object Phone {
     fun chooseCheckCall(on: Boolean) {
         checkCall = on
         save { putBoolean("checkCall", on) }
+    }
+
+    /** A call by WhatsApp begun here stays on KuePhone's own page. */
+    var callsStay by mutableStateOf(true)
+        private set
+
+    fun chooseCallsStay(on: Boolean) {
+        callsStay = on
+        save { putBoolean("callsStay", on) }
     }
 
     fun chooseDialBy(by: String) {
