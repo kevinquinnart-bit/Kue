@@ -1,4 +1,4 @@
-// v2027.1.1
+// v2027.1.1.1
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -117,7 +118,7 @@ object Calls {
         if (yes) ring(context, w) else Ui.say(nameOf(w.pkg) + " can't ring until KuePhone may make calls")
     }
 
-    /** Rings by that app, straight away. */
+    /** Rings by that app, straight away; kept on KuePhone's own page where that can be ([AppCall]). */
     fun ring(context: Context, w: Way) {
         val i =
             Intent(Intent.ACTION_VIEW)
@@ -126,8 +127,10 @@ object Calls {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val e = apps().firstOrNull { it.pkg == w.pkg }
         val go = {
+            AppCall.begin(context, w)
             runCatching { context.startActivity(i) }
                 .onFailure { x ->
+                    AppCall.drop()
                     Report.note("call by " + w.pkg + ": " + x.message)
                     // The apps take a call only from one that may make calls itself.
                     val may = context.checkSelfPermission(Manifest.permission.CALL_PHONE)
@@ -313,10 +316,10 @@ object Calls {
 
     /**
      * How person [id] is called, to tap: asked each time, by phone, or by an app that can ring them. Says so when none
-     * of the calling apps on this phone has them.
+     * of the calling apps on this phone has them. [alone]: not one of a list of people.
      */
     @Composable
-    fun Ways(id: Long) {
+    fun Ways(id: Long, alone: Boolean = false) {
         val context = LocalContext.current
         val have = apps().filter { it.pkg in DIRECT }
         if (have.isEmpty()) return
@@ -333,6 +336,14 @@ object Calls {
         Styles.Chips(by.map { if (it.isEmpty()) "Ask" else nameOf(it) }, by.indexOf(byOf(id))) {
             Phone.chooseWay(id, by[it])
         }
+        // Until it is set up, a call by WhatsApp opens WhatsApp.
+        if (
+            alone &&
+                apps.any { AppCall.keeps(it) } &&
+                Phone.callsStay &&
+                !remember(Nav.resumes, KueAccess.on) { AppCall.ready(context) }
+        )
+            KueSettings.Go("Keep WhatsApp calls in KuePhone", "Not set up", K.look) { Nav.sheet = Sheet.StayCalls }
     }
 
     /** One person, held: how they are called, and what the phone plays when they ring. */
@@ -346,7 +357,7 @@ object Calls {
     fun Own(id: Long, name: String) {
         if (apps().any { it.pkg in DIRECT }) {
             KueSettings.GroupLabel("Call by", K.look)
-            Ways(id)
+            Ways(id, alone = true)
         }
         Ringtones.Go(id, name)
     }

@@ -1,4 +1,4 @@
-// v2026.12.31.2
+// v2027.1.1
 package art.kquinn.kuephone
 
 import android.app.NotificationChannel
@@ -365,7 +365,8 @@ object Updates {
     /** What KuePhone is in the middle of, which closing it would cut off; null when nothing. */
     fun busy(context: Context): String? =
         when {
-            InCall.calls.isNotEmpty() || CallTape.job != null -> "a call is on"
+            InCall.calls.isNotEmpty() || CallTape.job != null || AppCall.now != null -> "a call is on"
+            Voice.talk?.over == false -> "it is being spoken to"
             Sos.talk != null -> "an emergency is on"
             KueDream.showing -> "its screen saver is on"
             Functions.torchIsLit(context) -> "the torch is on"
