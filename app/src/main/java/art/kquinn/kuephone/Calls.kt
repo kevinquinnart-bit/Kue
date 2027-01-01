@@ -1,16 +1,25 @@
 // v2026.12.24
 package art.kquinn.kuephone
 
+import android.Manifest
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.provider.ContactsContract
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
@@ -110,6 +119,13 @@ object Calls {
             runCatching { context.startActivity(i) }
                 .onFailure { x ->
                     Report.note("call by " + w.pkg + ": " + x.message)
+                    // The apps take a call only from one that may make calls itself.
+                    val may = context.checkSelfPermission(Manifest.permission.CALL_PHONE)
+                    if (x is SecurityException && may != PackageManager.PERMISSION_GRANTED) {
+                        Ui.say("Allow calls, then tap again")
+                        Host.ask(Manifest.permission.CALL_PHONE)
+                        return@onFailure
+                    }
                     Ui.say(nameOf(w.pkg) + " wouldn't ring from here")
                     if (e != null) Apps.open(context, e.key)
                 }
@@ -209,17 +225,20 @@ object Calls {
 
     // A person on quick dial
 
-    /** Rings [who] as quick dial is set to: by phone, by one app, or with the choice. */
+    /** How [id] is called: their own way when they have one, else what quick dial is set to (empty: it asks). */
+    fun byOf(id: Long): String = Phone.ways[id] ?: Phone.dialBy
+
+    /** Rings [who] their own way: by phone or by one app. With none set and more than one to choose from, it asks. */
     fun person(context: Context, who: Contacts.Person, scope: CoroutineScope, after: () -> Unit) {
         val number = who.number
-        val by = Phone.dialBy
+        val by = byOf(who.id)
+        fun dial() {
+            if (number != null) Contacts.callNow(context, number)
+            after()
+        }
         fun phone() {
-            if (number != null)
-                check(who, PHONE) {
-                    Contacts.callNow(context, number)
-                    after()
-                }
-            else Ui.say(who.name + " has no number")
+            if (number == null) Ui.say(who.name + " has no number")
+            else if (Phone.checkCall) asking = Asking(who, listOf(Choice(PHONE) { dial() })) else dial()
         }
         if (by == PHONE || apps().isEmpty()) {
             phone()
@@ -227,76 +246,134 @@ object Calls {
         }
         scope.launch {
             val ways = withContext(Dispatchers.IO) { ways(context, who.id) }
-            val one = ways.firstOrNull { it.pkg == by }
-            when {
-                one != null ->
-                    check(who, one.pkg) {
-                        ring(context, one)
-                        after()
+            val all =
+                (if (number != null) listOf(Choice(PHONE) { dial() }) else emptyList()) +
+                    ways.map { w ->
+                        Choice(w.pkg) {
+                            ring(context, w)
+                            after()
+                        }
                     }
+            val one = all.firstOrNull { it.by == by }
+            when {
+                one != null -> if (Phone.checkCall) asking = Asking(who, listOf(one)) else one.go()
                 ways.isEmpty() || by.isNotEmpty() -> {
                     if (by.isNotEmpty()) Ui.say(who.name + " isn't on " + nameOf(by) + ": ringing by phone")
                     phone()
                 }
-                else -> Nav.sheet = Sheet.CallWays(who.id, who.name, number)
+                else -> asking = Asking(who, all)
             }
         }
     }
 
     // "Call Mary?"
 
-    class Asking(val who: Contacts.Person, val by: String, val go: () -> Unit)
+    /** One way to ring somebody: by phone or by app [by]. */
+    class Choice(val by: String, val go: () -> Unit)
+
+    /** The question on the screen: whether to ring [who], and by which of [ways] when there is more than one. */
+    class Asking(val who: Contacts.Person, val ways: List<Choice>)
 
     var asking by mutableStateOf<Asking?>(null)
 
-    /** Asks first, unless that is switched off. */
-    private fun check(who: Contacts.Person, by: String, go: () -> Unit) {
-        if (Phone.checkCall) asking = Asking(who, by, go) else go()
-    }
-
-    /** Their photo, their name, and a large No and Call: the same as Voice's own question. */
+    /** Their photo, their name, and a large No and Call; or a No and each way to ring them. */
     @Composable
     fun Check() {
         val a = asking ?: return
         BackHandler { asking = null }
+        val one = a.ways.singleOrNull()
         Voice.Question(
             VoiceWords.Who(a.who.id, a.who.name),
             "Call " + a.who.name + "?",
-            if (a.by == PHONE) "" else "By " + nameOf(a.by),
-            "Call",
-            { asking = null },
+            if (one == null || one.by == PHONE) "" else "By " + nameOf(one.by),
+            a.ways.map { w ->
+                val app = if (one != null) null else apps().firstOrNull { it.pkg == w.by }
+                Voice.Answer(
+                    if (one != null) "Call" else nameOf(w.by),
+                    app?.let { e -> { AppIcon(e.key, Voice.ROUND, Modifier.clip(CircleShape)) } },
+                ) {
+                    asking = null
+                    w.go()
+                }
+            },
         ) {
             asking = null
-            a.go()
         }
     }
 
-    /** One person: by phone, or by each app they can be rung with. */
+    /**
+     * How person [id] is called, to tap: asked each time, by phone, or by an app that can ring them. Says so when none
+     * of the calling apps on this phone has them.
+     */
     @Composable
-    fun Ways(id: Long, name: String, number: String?) {
+    fun Ways(id: Long) {
         val context = LocalContext.current
-        val found by produceState(emptyList<Way>(), id) { value = withContext(Dispatchers.IO) { ways(context, id) } }
-        Sheets.Frame("Call $name", { Sheets.Emblem(PhoneIcons.CALL) }) {
-            if (number != null)
-                More.ChoiceRow("Phone", false, picture = { KueSettings.Icon(PhoneIcons.CALL, 28.dp, K.Accent) }) {
-                    Nav.sheet = null
-                    Contacts.callNow(context, number)
+        val have = apps().filter { it.pkg in DIRECT }
+        if (have.isEmpty()) return
+        val found by
+            produceState<List<Way>?>(null, id, Nav.resumes) {
+                value = withContext(Dispatchers.IO) { ways(context, id) }
+            }
+        val apps = (found ?: return).map { it.pkg }
+        if (apps.isEmpty()) {
+            Words("Phone only. Not on " + have.joinToString(" or ") { nameOf(it.pkg) } + " on this phone.", 13, K.Soft)
+            return
+        }
+        val by = listOf("", PHONE) + apps
+        Styles.Chips(by.map { if (it.isEmpty()) "Ask" else nameOf(it) }, by.indexOf(byOf(id))) {
+            Phone.chooseWay(id, by[it])
+        }
+    }
+
+    /** One person, held: how they are called, and what the phone plays when they ring. */
+    @Composable
+    fun Person(id: Long, name: String) {
+        Sheets.Frame(name, { Sheets.Emblem(PhoneIcons.CONTACT) }) { Own(id, name) }
+    }
+
+    /** What is person [id]'s own: how they are called, and their ringtone. */
+    @Composable
+    fun Own(id: Long, name: String) {
+        if (apps().any { it.pkg in DIRECT }) {
+            KueSettings.GroupLabel("Call by", K.look)
+            Ways(id)
+        }
+        Ringtones.Go(id, name)
+    }
+
+    /** Everyone on quick dial [dial], each with how they are called. */
+    @Composable
+    fun Everyone(dial: Int) {
+        val context = LocalContext.current
+        val ids = Store.layout.dialWhole(dial)
+        val names by
+            produceState<Map<Long, String>?>(null, ids) {
+                value =
+                    withContext(Dispatchers.IO) {
+                        ids.mapNotNull { id -> Contacts.person(context, id)?.let { id to it.name } }.toMap()
+                    }
+            }
+        Sheets.Frame("How each is called", { Sheets.Emblem(PhoneIcons.CALL) }) {
+            val known = names
+            if (known == null) {
+                Working("Getting your people")
+                return@Frame
+            }
+            for (id in ids) known[id]?.let { name ->
+                key(id) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Words(name, 15, bold = true)
+                        Ways(id)
+                    }
                 }
-            for (w in found) More.ChoiceRow(
-                nameOf(w.pkg),
-                false,
-                picture = { apps().firstOrNull { it.pkg == w.pkg }?.let { AppIcon(it.key, 32.dp) } },
-            ) {
-                Nav.sheet = null
-                ring(context, w)
             }
         }
     }
 
-    /** Quick dial's own choice, among its settings. */
+    /** Quick dial [dial]'s own choices, among its settings. */
     @Composable
-    fun DialChoice() {
-        val by = listOf(PHONE, "") + apps().filter { it.pkg in DIRECT }.map { it.pkg }
+    fun DialChoice(dial: Int) {
+        val by = listOf("", PHONE) + apps().filter { it.pkg in DIRECT }.map { it.pkg }
         if (by.size > 2)
             KueSettings.Choices(
                 "Tap a photo to call by",
@@ -306,6 +383,12 @@ object Calls {
             ) {
                 Phone.chooseDialBy(by[it])
             }
+        if (by.size > 2 && Store.layout.dialWhole(dial).isNotEmpty()) {
+            val own = Store.layout.dialWhole(dial).count { it in Phone.ways }
+            KueSettings.Go("How each is called", if (own == 0) "" else "$own set", K.look) {
+                Nav.sheet = Sheet.DialWays(dial)
+            }
+        }
         KueSettings.Toggle("Check before calling", "Tap a photo, then Call.", Phone.checkCall, K.look) {
             Phone.chooseCheckCall(it)
         }

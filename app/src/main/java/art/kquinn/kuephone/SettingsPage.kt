@@ -59,6 +59,7 @@ object SettingsPage {
             KueSettings.Place("look", "Look and feel", null, "Screensaver"),
             KueSettings.Place("app", "KuePhone", null, "Voice"),
             KueSettings.Place("app", "KuePhone", null, "Calls and messages"),
+            KueSettings.Place("app", "KuePhone", null, "Ringtone"),
             KueSettings.Place("app", "KuePhone", null, "SOS"),
             KueSettings.Place("app", "KuePhone", null, "SIM card"),
             KueSettings.Place("app", "KuePhone", "Home screen", "Add to the page"),
@@ -206,6 +207,7 @@ object SettingsPage {
                         KueSettings.Go("Calls and messages", if (Phone.dialler) "Dialler on" else "", look) {
                             Nav.sheet = Sheet.CallsTexts
                         }
+                    Ringtones.Go()
                     KueSettings.Go("Voice", Voice.now(), look) { Nav.sheet = Sheet.Voice }
                     KueSettings.Go("SOS", Sos.now(), look) { Nav.sheet = Sheet.Sos }
                     KueSettings.Go("SIM card", "", look) { Nav.sheet = Sheet.Sim }

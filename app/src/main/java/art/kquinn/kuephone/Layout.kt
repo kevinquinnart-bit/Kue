@@ -150,8 +150,13 @@ data class Layout(
     val dialAcross: Map<Int, Int> = emptyMap(),
     /** Rows of people the card's quick dial shows before a "+N" that opens everyone. */
     val dialRows: Int = 2,
-    /** Each quick dial's photo size (0 smaller, 1 standard, 2 larger, 3 largest), by the same ids as [dialAcross]. */
+    /**
+     * Each quick dial's photo size (0 smaller, 1 standard, 2 larger, 3 largest, 4 as big as its place), by the same ids
+     * as [dialAcross].
+     */
     val dialPhoto: Map<Int, Int> = emptyMap(),
+    /** How big each quick dial's names are, where they don't go by their photos, by the same ids. */
+    val dialName: Map<Int, Int> = emptyMap(),
     /** A quick dial too full for its page carries on in another on the next page: from one to the next ([flowDial]). */
     val dialNext: Map<Int, Int> = emptyMap(),
     /** Apps and folders boxes ([AppsBox]): each one's things ("f:" folder id, "a:" app key) by its widget number. */
@@ -187,7 +192,10 @@ data class Layout(
 
     fun acrossFor(id: Int): Int = (dialAcross[dialHead(id)] ?: 3).coerceIn(1, 5)
 
-    fun photoStepFor(id: Int): Int = (dialPhoto[dialHead(id)] ?: 1).coerceIn(0, 3)
+    fun photoStepFor(id: Int): Int = (dialPhoto[dialHead(id)] ?: 1).coerceIn(0, Dial.FILL)
+
+    /** How big the names on quick dial [id] were made; null while they go by their photos. */
+    fun nameFor(id: Int): Int? = dialName[dialHead(id)]?.coerceIn(8, 32)
 
     fun boxFor(id: Int): List<String> = boxes[id] ?: emptyList()
 
@@ -395,6 +403,13 @@ data class Layout(
                                     .mapNotNull { k -> k.toIntOrNull()?.let { it to d.getInt(k) } }
                                     .toMap()
                             } ?: emptyMap(),
+                        dialName =
+                            o.optJSONObject("dialw")?.let { d ->
+                                d.keys()
+                                    .asSequence()
+                                    .mapNotNull { k -> k.toIntOrNull()?.let { it to d.getInt(k) } }
+                                    .toMap()
+                            } ?: emptyMap(),
                     )
                     .let { l -> l.copy(panelStyles = l.stylesFrom(o.optJSONObject("styles"))) }
                     .let { if (o.optInt("v", 1) < 2) it.barsAsDrawn() else it }
@@ -486,6 +501,7 @@ data class Layout(
             .put("bars", JSONObject().also { o -> bars.forEach { (k, v) -> o.put(k.toString(), v.toJson()) } })
             .put("dialn", JSONObject().also { o -> dialNext.forEach { (k, v) -> o.put(k.toString(), v) } })
             .put("dialp", JSONObject().also { o -> dialPhoto.forEach { (k, v) -> o.put(k.toString(), v) } })
+            .put("dialw", JSONObject().also { o -> dialName.forEach { (k, v) -> o.put(k.toString(), v) } })
             .put("home", JSONArray(home.map { itemJson(it) }))
             .put("dock", JSONArray(dock.map { itemJson(it) }))
             .put("shutters", JSONObject().also { o -> shutters.forEach { (k, v) -> o.put(k, v) } })

@@ -123,8 +123,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * The Kue card. KuePhone draws it itself, so it sits on a page, the feed or the dock like any widget: hold to move it,
  * Resize to size it. Taller, it shows more: time and date and the weather; then the next events; then steps and the
- * extras chosen in Settings. The weather is Norway's forecast ([Norway]), credited in the week's sheet, where a tap on a
- * day shows that day hour by hour.
+ * extras chosen in Settings. The weather is Norway's forecast ([Norway]), credited in the week's sheet, where a tap on
+ * a day shows that day hour by hour.
  */
 object KueCard {
     /** Its number among the widgets: below any number Android gives a real widget. */
@@ -307,7 +307,8 @@ object KueCard {
             val (lat, lon) = p.getString("wat", null)!!.split('|').map { it.toDouble() }
             val zone = ZoneId.of(p.getString("wz", null)!!)
             val body = Norway.kept(folder(context), lat, lon)!!
-            weather = Forecast.read(body, p.getString("wp", "") ?: "", System.currentTimeMillis(), zone, lat, lon, at = 0L)
+            weather =
+                Forecast.read(body, p.getString("wp", "") ?: "", System.currentTimeMillis(), zone, lat, lon, at = 0L)
         }
     }
 
@@ -695,7 +696,8 @@ object KueCard {
 
     /**
      * Now playing: what plays in KueSounds or any other player, its picture, and back, play or pause, and on, from
-     * Android's media sessions. A tap anywhere else on it opens the player. With nothing playing, a tap opens KueSounds.
+     * Android's media sessions. A tap anywhere else on it opens the player. With nothing playing, a tap opens
+     * KueSounds.
      */
     @Composable
     private fun NowPlaying(context: Context) {
@@ -1163,6 +1165,7 @@ object KueCard {
                         transformOrigin = TransformOrigin(1f, 0f)
                     },
                 )
+                if (!still) with(Waiting) { Corner(key, waiting) }
             }
         }
     }

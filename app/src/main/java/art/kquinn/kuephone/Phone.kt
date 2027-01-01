@@ -636,7 +636,11 @@ object Phone {
         aiTalk = p.getBoolean("aiTalk", true)
         callBy = p.getString("callBy", "").orEmpty()
         checkCall = p.getBoolean("checkCall", true)
-        dialBy = p.getString("dialBy", Calls.PHONE) ?: Calls.PHONE
+        dialBy = p.getString("dialBy", "").orEmpty()
+        ways =
+            readMap(p.getString("callWays", "{}")) { o, k -> o.getString(k) }
+                .mapNotNull { (k, v) -> k.toLongOrNull()?.let { it to v } }
+                .toMap()
         dockNames = p.getBoolean("dockNames", true)
         if (!p.contains("dockNamed")) {
             dockNames = true
@@ -899,12 +903,21 @@ object Phone {
     var aiTalk by mutableStateOf(true)
         private set
 
-    /** What the Phone button opens (empty: asks; [Calls.PHONE], or an app), and what a tap on quick dial rings with. */
+    /** What the Phone button opens, and what a tap on quick dial rings with: [Calls.PHONE], an app, or empty to ask. */
     var callBy by mutableStateOf("")
         private set
 
-    var dialBy by mutableStateOf(Calls.PHONE)
+    var dialBy by mutableStateOf("")
         private set
+
+    /** The people with a way of their own to be called, by contact: empty to ask, [Calls.PHONE], or an app. */
+    var ways by mutableStateOf<Map<Long, String>>(emptyMap())
+        private set
+
+    fun chooseWay(person: Long, by: String) {
+        ways = ways + (person to by)
+        save { putString("callWays", mapJson(ways.mapKeys { it.key.toString() })) }
+    }
 
     fun chooseCallBy(by: String) {
         callBy = by
