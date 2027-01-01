@@ -55,7 +55,7 @@ object FreeGuides {
     private var readAt = 0L
     private const val READ_MS = 3 * 3_600_000L
 
-    private fun prefs(context: Context) = context.getSharedPreferences("free_guides", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "free_guides")
 
     /** Freeview, Ireland and guides added in Settings are on to begin with. */
     fun isOn(context: Context, id: String): Boolean =

@@ -8,6 +8,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalTextStyle
@@ -913,9 +915,19 @@ private fun HomeTop(library: Library, channels: List<ChannelGroup>, hero: State<
             }
         }
     if (LocalPhone.current) {
-        Column(Modifier.fillMaxWidth()) {
-            KueLogo(36.dp)
-            Text(clock, color = Soft, fontSize = 18.sp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                KueLogo(36.dp)
+                Text(clock, color = Soft, fontSize = 18.sp)
+            }
+            Box(
+                Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = UiLang.tr(RemotePage.NAME)) {
+                    RemotePage.open = true
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                KueSettings.Icon(TvSettingIcons.REMOTE, 28.dp, AccentInk, 2f)
+            }
         }
         return
     }
@@ -1174,9 +1186,9 @@ private fun <T> PosterRow(
 }
 
 /**
- * The banner across the top of Home on a TV, in place of Amazon's: what is new on each streaming service, a title
- * at a time, with its picture. It moves on by itself every eight seconds; with the remote on it, ◀ ▶ go back and on,
- * and OK opens it in that service's app.
+ * The banner across the top of Home on a TV, in place of Amazon's: what is new on each streaming service, a title at a
+ * time, with its picture. It moves on by itself every eight seconds; with the remote on it, ◀ ▶ go back and on, and OK
+ * opens it in that service's app.
  */
 @Composable
 private fun TrendingBanner(slides: List<Trending.Slide>, clock: String, modifier: Modifier) {

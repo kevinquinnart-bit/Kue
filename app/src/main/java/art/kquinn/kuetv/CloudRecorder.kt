@@ -161,7 +161,7 @@ object CloudRecorder {
         Report.note("Recorder's subtitles", now)
     }
 
-    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("cloud", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "cloud")
 
     fun address(context: Context): String = prefs(context).getString("address", "").orEmpty()
 
