@@ -1,0 +1,189 @@
+    2  restarting adbd as root
+    6  uid=0(root) gid=0(ro 14 Physical size: 1080x2280 Physical density: 440
+    8  ---- people, a stand-in for WhatsApp, and the version out now
+   11   should be loaded. Notifying the device.
+   79  14 people
+   80  rming Streamed Install
+Success
+   82  nn.kuephone/.MainActivity
+TotalTime: 0
+WaitTime: 18
+Complete
+  159  ['8:42 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  159  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  159  ---- updated to the new one
+  162  rming Streamed Install
+Success
+  162  ['versionName=0.1.9001']
+  170  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  170  PASS the photos fill their places | {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  173  PASS everyone is there, by their whole name | ['8:42 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  173  ---- texts
+  173  com.google.android.apps.messaging
+  173  OK
+  183  PASS the phone tells of it | 
+  190  PASS a tap on Messages says who and what | ['New message', 'M', 'Maeve', '8:42pm', 'Are you coming over later', 'Reply', 'Speak', 'Clear', 'Open Messages']
+  205  PASS answered from there | ['8:43 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  212  Row: 0 address=07700900106, type=2, body=About six
+Row: 1 address=07700900106, type=1, body=Are you coming over later
+  212  PASS the text went out | Row: 0 address=07700900106, type=2, body=About six
+Row: 1 address=07700900106, type=1, body=Are you coming over later
+  214  PASS nothing new is left, and the card has closed | ['8:43 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  214  OK
+  221  OK
+  237  PASS two, from two people | ['2 new messages', 'T', 'Tom', '8:43pm', 'Ring me when you can', 'Reply', 'Speak', 'Clear', 'S', 'Sinead', '8:43pm', 'Happy new year', 'Reply', 'Speak', 'Clear', 'Clear all', 'Open Messages']
+  245  PASS Clear all: the card closes | ['8:44 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  245  PASS and they are gone from the phone too | 
+  253  PASS with nothing waiting it opens Messages | ['Messages', 'T', 'Tom', '8:43pm', 'Ring me when you can', 'S', 'Sinead', '8:43pm', 'Happy new year', 'M', 'Maeve', '8:43pm', 'About six', "Open the phone's messages app", 'Speak a message', 'Write a message']
+  256  OK
+  275  PASS new at the top of the page too, with its own Reply, Speak and Clear | ['Messages', 'NEW', 'M', 'Maeve', '8:44pm', 'Bring the cake', 'Reply', 'Speak', 'Clear', 'EARLIER', 'T', 'Tom', '8:43pm', 'Ring me when you can', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message']
+  283  PASS a tap shows it in full, with its day | ['Maeve', 'M', 'Bring the cake', '8:44pm', 'About six', '8:43pm', 'Are you coming over later', '8:42pm', 'Today', 'Speak it', 'Send']
+  284  PASS read there, it is no longer new on the phone | 
+  289  PASS nor on the page | ['Messages', 'M', 'Maeve', '8:44pm', 'Bring the cake', 'T', 'Tom', '8:43pm', 'Ring me when you can', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message']
+  297  PASS who to write to | ['Write to', 'A', 'Ann', '07700900100', 'C', 'Christopher', '07700900101', 'D', 'Dan', '07700900102', 'E', 'Eva', '07700900103', 'J', 'Joe', '07700900104', 'L', 'Liz', '07700900105', 'M', 'Maeve', '07700900106', 'Max']
+  304  PASS nobody has written yet: to speak, or to write | ['Ann', 'A', 'Tap to speak your message', 'Or write it below', 'Send']
+  306  ---- a message said aloud, to a stand-in that hears what it is told to
+  306   should be loaded. Notifying the device.
+  306  <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <boolean name="whatsapp" value="false" />
+    <boolean name="slow" value="true" />
+    
+    <boolean name="speaks" value="true" />
+    <boolean name="onDevice" value="true" />
+    <boolean name="inDock1" value="true" />
+    <int name="readNew" value="0" />
+<boolean name="onDevice" value="false" /><int name="speed" value="1" /></map>
+  323      2 ['Messages', 'Ring me when you can', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'Who would you like to message?', 'Listen', 'Stop']
+  325      5 ['Messages', 'Ring me when you can', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'Who would you like to message?', 'Speak now', 'Stop']
+  333      13 ['Messages', 'Ring me when you can', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'Who would you like to message?', '“Maeve”', 'Speak now', 'Stop']
+  336      15 ['Messages', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'M', 'Would you like to send a message to Maeve?', 'Listen', 'No', 'Yes']
+  342      22 ['Messages', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'M', 'Would you like to send a message to Maeve?', 'Speak now', 'No', 'Yes']
+  346      26 ['Messages', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'M', 'Would you like to send a message to Maeve?', '“yes”', 'Speak now', 'No', 'Yes']
+  348      28 ['Messages', 'Ring me when you can', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'M', 'What would you like to say to Maeve?', 'Listen', 'Stop']
+  353      33 ['Messages', 'Ring me when you can', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'M', 'What would you like to say to Maeve?', 'Speak now', 'Stop']
+  356      36 ['Messages', 'Ring me when you can', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I', 'Speak now', 'Stop', 'Done']
+  358      38 ['Messages', 'Ring me when you can', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way', 'Speak now', 'Stop', 'Done']
+  363      42 ['Messages', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way', 'Is that the full message?', 'Listen', 'Add more', 'Yes']
+  369      49 ['Messages', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way', 'Is that the full message?', 'Speak now', 'Add more', 'Yes']
+  373      53 ['Messages', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way', '“no”', 'Is that the full message?', 'Speak now', 'Add more', 'Yes']
+  376      55 ['Messages', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way', 'What would you like to add?', 'Listen', 'Stop']
+  380      59 ['Messages', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way', 'What would you like to add?', 'Speak now', 'Stop']
+  383      62 ['Messages', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way with', 'Speak now', 'Stop', 'Done']
+  385      65 ['Messages', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way with the cake', 'Speak now', 'Stop', 'Done']
+  389      69 ['Messages', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way with the cake', 'Is that the full message?', 'Listen', 'Add more', 'Yes']
+  396      75 ['Messages', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way with the cake', 'Is that the full message?', 'Speak now', 'Add more', 'Yes']
+  398      78 ['Messages', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way with the cake', '“yes”', 'Is that the full message?', 'Speak now', 'Add more', 'Yes']
+  402      82 ['Messages', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way with the cake', 'Are you happy with that?', 'Listen', 'No', 'Change', 'Send']
+  412      92 ['Messages', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way with the cake', 'Are you happy with that?', 'One moment', 'No', 'Change', 'Send']
+  415      94 ['Messages', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way with the cake', 'Are you happy with that?', 'Speak now', 'No', 'Change', 'Send']
+  417      97 ['Messages', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way with the cake', '“yes”', 'Are you happy with that?', 'Speak now', 'No', 'Change', 'Send']
+  419      99 ['Messages', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way with the cake', 'Sending your message to Maeve now.', 'Listen']
+  422      102 ['Messages', 'I am on my way with the cake', 'Ring me when you can', 'S', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way with the cake', 'Your message has been sent.', 'Listen']
+  424      104 ['Messages', 'I am on my way with the cake', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message', 'I am on my way with the cake', 'Your message has been sent.']
+  432  --------- beginning of main
+01-01 20:45:22.320  8847  8847 I EAR     : will hear [-, Maeve, yes, I am on my way, -, no, with the cake, -, yes, yes]
+01-01 20:45:28.987  8847  8847 I EAR     : listening, next is -
+01-01 20:45:33.546  8847  8847 I EAR     : listening, next is Maeve
+01-01 20:45:37.049  8847  8847 I EAR     : hears Maeve
+01-01 20:45:45.075  8847  8847 I EAR     : listening, next is yes
+01-01 20:45:48.578  8847  8847 I EAR     : hears yes
+01-01 20:45:55.735  8847  8847 I EAR     : listening, next is I am on my way
+01-01 20:45:59.239  8847  8847 I EAR     : hears I am on my way
+01-01 20:46:01.804  8847  8847 I EAR     : listening, next is -
+01-01 20:46:12.155  8847  8847 I EAR     : listening, next is no
+01-01 20:46:15.661  8847  8847 I EAR     : hears no
+01-01 20:46:22.297  8847  8847 I EAR     : listening, next is with the cake
+01-01 20:46:25.801  8847  8847 I EAR     : hears with the cake
+01-01 20:46:28.371  8847  8847 I EAR     : listening, next is -
+01-01 20:46:38.676  8847  8847 I EAR     : listening, next is yes
+01-01 20:46:42.179  8847  8847 I EAR     : hears yes
+01-01 20:46:56.670  8847  8847 I EAR     : listening, next is yes
+01-01 20:47:00.171  8847  8847 I EAR
+  432  PASS on the screen: Speak now | 
+  432  PASS on the screen: Who would you like to message? | 
+  432  PASS on the screen: Would you like to send a message to Maeve? | 
+  432  PASS on the screen: What would you like to say to Maeve? | 
+  432  PASS on the screen: Is that the full message? | 
+  432  PASS on the screen: Add more | 
+  432  PASS on the screen: What would you like to add? | 
+  432  PASS on the screen: I am on my way with the cake | 
+  432  PASS on the screen: Are you happy with that? | 
+  432  PASS on the screen: Sending your message to Maeve now. | 
+  432  PASS on the screen: Your message has been sent. | 
+  432  PASS it waited through a silence | 10
+  434  PASS and the whole message went | the cake
+Row: 1 address=07700900106, type=1, body=Bring the cake
+Row: 2 address=07700900113, type=1, body=Ring me when you can
+Row: 3 address=07700900112, type=1, body=Happy new year
+Row: 4 address=07700900106, type=2, body=About six
+Row: 5 address=07700900106, type=1, body=Are you coming over later
+  439  PASS back on Messages, with it there | ['Messages', 'M', 'Maeve', '8:47pm', 'I am on my way with the cake', 'T', 'Tom', '8:43pm', 'Ring me when you can', 'S', 'Sinead', '8:43pm', 'Happy new year', "Open the phone's messages app", 'Speak a message', 'Write a message']
+  450      2 ['Maeve', 'M', 'I am on my way with the cake', 'Bring the cake', '8:44pm', 'About six', '8:43pm', '8:42pm', 'Today', 'Speak it', 'Send', 'M', 'What would you like to say to Maeve?', 'Listen', 'Stop']
+  452      4 ['Maeve', 'M', 'I am on my way with the cake', 'Bring the cake', '8:44pm', 'About six', '8:43pm', '8:42pm', 'Today', 'Speak it', 'Send', 'M', 'What would you like to say to Maeve?', 'One moment', 'Stop']
+  455      7 ['Maeve', 'M', 'I am on my way with the cake', 'Bring the cake', '8:44pm', 'About six', '8:43pm', '8:42pm', 'Today', 'Speak it', 'Send', 'M', 'What would you like to say to Maeve?', 'Speak now', 'Stop']
+  457      9 ['Maeve', 'M', 'I am on my way with the cake', 'Bring the cake', '8:44pm', 'About six', '8:43pm', '8:42pm', 'Today', 'Speak it', 'Send', 'See', 'Speak now', 'Stop', 'Done']
+  460      12 ['Maeve', 'M', 'I am on my way with the cake', 'Bring the cake', '8:44pm', 'About six', '8:43pm', '8:42pm', 'Today', 'Speak it', 'Send', 'See you at six', 'Speak now', 'Stop', 'Done']
+  464      16 ['Maeve', 'M', 'I am on my way with the cake', 'Bring the cake', '8:44pm', 'About six', '8:43pm', 'Today', 'Speak it', 'Send', 'See you at six', 'Is that the full message?', 'Listen', 'Add more', 'Yes']
+  470      22 ['Maeve', 'M', 'I am on my way with the cake', 'Bring the cake', '8:44pm', 'About six', '8:43pm', 'Today', 'Speak it', 'Send', 'See you at six', 'Is that the full message?', 'Speak now', 'Add more', 'Yes']
+  473      25 ['Maeve', 'M', 'I am on my way with the cake', 'Bring the cake', '8:44pm', 'About six', '8:43pm', 'Today', 'Speak it', 'Send', 'See you at six', '“yes”', 'Is that the full message?', 'Speak now', 'Add more', 'Yes']
+  476      28 ['Maeve', 'M', 'I am on my way with the cake', 'Bring the cake', '8:44pm', 'About six', '8:43pm', 'Today', 'Speak it', 'Send', 'See you at six', 'Are you happy with that?', 'Listen', 'No', 'Change', 'Send']
+  486      38 ['Maeve', 'M', 'I am on my way with the cake', 'Bring the cake', '8:44pm', 'About six', '8:43pm', 'Today', 'Speak it', 'Send', 'See you at six', 'Are you happy with that?', 'Speak now', 'No', 'Change', 'Send']
+  490      42 ['Maeve', 'M', 'I am on my way with the cake', 'Bring the cake', '8:44pm', 'About six', '8:43pm', 'Today', 'Speak it', 'Send', 'See you at six', '“no”', 'Are you happy with that?', 'Speak now', 'No', 'Change', 'Send']
+  493      45 ['Maeve', 'M', 'I am on my way with the cake', 'Bring the cake', '8:44pm', 'Today', 'Speak it', 'Send', 'See you at six', 'Would you like to say it again?', 'Listen', 'No', 'Yes']
+  497      49 ['Maeve', 'M', 'I am on my way with the cake', 'Bring the cake', '8:44pm', 'Today', 'Speak it', 'Send', 'See you at six', 'Would you like to say it again?', 'Speak now', 'No', 'Yes']
+  501      53 ['Maeve', 'M', 'I am on my way with the cake', 'Bring the cake', '8:44pm', 'Today', 'Speak it', 'Send', 'See you at six', '“no”', 'Would you like to say it again?', 'Speak now', 'No', 'Yes']
+  504      56 ['Maeve', 'M', 'I am on my way with the cake', 'Bring the cake', '8:44pm', 'About six', '8:43pm', '8:42pm', 'Today', 'Speak it', 'Send', 'OK. Nothing was sent.', 'Listen', 'Stop']
+  514  --------- beginning of main
+01-01 20:47:30.013  8847  8847 I EAR     : will hear [See you at six, -, yes, no, no]
+01-01 20:47:36.642  8847  8847 I EAR     : listening, next is See you at six
+01-01 20:47:40.146  8847  8847 I EAR     : hears See you at six
+01-01 20:47:42.739  8847  8847 I EAR     : listening, next is -
+01-01 20:47:53.099  8847  8847 I EAR     : listening, next is yes
+01-01 20:47:56.604  8847  8847 I EAR     : hears yes
+01-01 20:48:10.103  8847  8847 I EAR     : listening, next is no
+01-01 20:48:13.604  8847  8847 I EAR     : hears no
+01-01 20:48:20.903  8847  8847 I EAR     : listening, next is no
+01-01 20:48:24.406  8847  8847 I EAR     : hears no
+  515  PASS told no, nothing goes | 
+  535      2 ['8:48 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'T', 'What would you like to say to Tom?', 'Listen', 'Stop']
+  538      4 ['8:49 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'T', 'What would you like to say to Tom?', 'Listen', 'Stop']
+  540      7 ['8:49 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'T', 'What would you like to say to Tom?', 'Speak now', 'Stop']
+  542      9 ['8:49 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'I', 'Speak now', 'Stop', 'Done']
+  545      12 ['8:49 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'I am home now', 'Speak now', 'Stop', 'Done']
+  549      16 ['8:49 pm', '100', 'Settings', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'I am home now', 'Is that the full message?', 'Listen', 'Add more', 'Yes']
+  556      23 ['8:49 pm', '100', 'Settings', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'I am home now', 'Is that the full message?', 'Speak now', 'Add more', 'Yes']
+  559      26 ['8:49 pm', '100', 'Settings', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'I am home now', '“yes”', 'Is that the full message?', 'Speak now', 'Add more', 'Yes']
+  561      28 ['8:49 pm', '100', 'Settings', 'Ann', 'Christopher', 'Dan', 'Eva', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'I am home now', 'Are you happy with that?', 'Listen', 'No', 'Change', 'Send']
+  572      38 ['8:49 pm', '100', 'Settings', 'Ann', 'Christopher', 'Dan', 'Eva', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'I am home now', 'Are you happy with that?', 'Speak now', 'No', 'Change', 'Send']
+  576      43 ['8:49 pm', '100', 'Settings', 'Ann', 'Christopher', 'Dan', 'Eva', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', '1', 'I am home now', '“yes”', 'Are you happy with that?', 'Speak now', 'No', 'Change', 'Send']
+  579      45 ['8:49 pm', '100', 'Settings', 'Ann', 'Christopher', 'Dan', 'Eva', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages', '1', 'I am home now', 'Sending your message to Tom now.', 'Listen']
+  581      48 ['8:49 pm', '100', 'Settings', 'Ann', 'Christopher', 'Dan', 'Eva', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages', 'I am home now', 'Your message has been sent.', 'Listen']
+  583      50 ['8:49 pm', '100', 'Settings', 'Liz', 'Maeve', 'Max', 'Niamh', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages', 'I am home now', 'Your message has been sent.']
+  592  --------- beginning of main
+01-01 20:48:55.146  8847  8847 I EAR     : will hear [I am home now, -, yes, yes]
+01-01 20:49:01.995  8847  8847 I EAR     : listening, next is I am home now
+01-01 20:49:05.498  8847  8847 I EAR     : hears I am home now
+01-01 20:49:08.071  8847  8847 I EAR     : listening, next is -
+01-01 20:49:18.402  8847  8847 I EAR     : listening, next is yes
+01-01 20:49:21.905  8847  8847 I EAR     : hears yes
+01-01 20:49:35.131  8847  8847 I EAR     : listening, next is yes
+01-01 20:49:38.634  8847  8847 I EAR     : hears yes
+  593  PASS a new message answered aloud from its card | 8:48 pm / 100 / Settings / A / Ann / C / Christopher / D / Dan / E / Eva / J / Joe / L / Liz / M / Maeve / M / Max / N / Niamh / O / Oisin / R / S / S / T / Messages / 1 / T / What would you like to say to Tom? / Listen / Stop / 8:49 pm / 100 / Settings / A / Ann / C / Christopher / D / Dan / E / Eva / J / Joe / L / Liz / M / Maeve / M / Max / N / Niamh / O / Oisin / R / S / S / T / Messages / 1 / T / What would you like to say to Tom? / Listen / Stop / 8:49 pm / 100 / Settings / A / Ann / C / Christopher / D / Dan / E / Eva / J / Joe / L / Liz / M / Maeve / M / Max / N / Niamh / O / Oisin / R
+  597  PASS and it is no longer new | 
+  603      2 ['8:50 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', 'Who would you like to call or message?', 'Listen', 'Stop']
+  608      7 ['8:50 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', 'Who would you like to call or message?', 'Speak now', 'Stop']
+  611      10 ['8:50 pm', '100', 'Settings', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', 'Who would you like to call or message?', '“call”', 'Speak now', 'Stop']
+  613      12 ['8:50 pm', '100', 'Settings', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', 'A', 'Would you like to call Ann?', 'Listen', 'No', 'Yes']
+  618      16 ['8:50 pm', '100', 'Settings', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', 'A', 'Would you like to call Ann?', 'Speak now', 'No', 'Yes']
+  622      21 ['8:50 pm', '100', 'Settings', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'S', 'S', 'T', 'Messages', 'A', 'Would you like to call Ann?', '“yes”', 'Speak now', 'No', 'Yes']
+  625      23 ['8:50 pm', '100', 'Settings', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages', 'A', 'Calling Ann now.']
+  638  --------- beginning of main
+01-01 20:50:03.317  8847  8847 I EAR     : will hear [call Ann, yes]
+01-01 20:50:10.479  8847  8847 I EAR     : listening, next is call Ann
+01-01 20:50:13.983  8847  8847 I EAR     : hears call Ann
+01-01 20:50:21.160  8847  8847 I EAR     : listening, next is yes
+01-01 20:50:24.664  8847  8847 I EAR     : hears yes
+  642  PASS a call by voice | 8:50 pm / 100 / Settings / A / Ann / C / Christopher / D / Dan / E / Eva / J / Joe / L / Liz / M / Maeve / M / Max / N / Niamh / O / Oisin / R / S / S / T / Messages / Who would you like to call or message? / Listen / Stop / 8:50 pm / 100 / Settings / A / Ann / C / Christopher / D / Dan / E / Eva / J / Joe / L / Liz / M / Maeve / M / Max / N / Niamh / O / Oisin / R / S / S / T / Messages / Who would you like to call or message? / Speak now / Stop / 8:50 pm / 100 / Settings / A / Ann / C / Christopher / D / Dan / E / Eva / J / Joe / L / Liz / M / Maeve / M / Max / N / Niamh / O / Oisin / R / S 
+  647  PASS nothing stopped | []
+  647  ==== IN ALL 36 of 36
