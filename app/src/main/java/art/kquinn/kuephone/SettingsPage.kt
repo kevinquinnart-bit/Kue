@@ -1,4 +1,4 @@
-// v2027.1.1
+// v2027.1.1.2
 package art.kquinn.kuephone
 
 import android.Manifest
@@ -832,7 +832,7 @@ object SettingsPage {
                 )
             }
         }
-        row("Accessibility", "Lock, recent apps and screenshot gestures", accessOn) {
+        row("Accessibility", "Lock and recent apps by gesture, WhatsApp calls kept here", accessOn) {
             Actions.openAccessibility(context)
         }
         row("Display over other apps", "Opens again after an update", reopen) { Updates.openReopenPermission(context) }

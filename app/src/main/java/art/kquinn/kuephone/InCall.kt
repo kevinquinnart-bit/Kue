@@ -1,4 +1,4 @@
-// v2026.12.31.5
+// v2027.1.1
 package art.kquinn.kuephone
 
 import android.annotation.SuppressLint
@@ -31,6 +31,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -38,11 +39,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -65,7 +70,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationCompat
+import androidx.lifecycle.Lifecycle
 import java.util.Locale
 import kotlin.concurrent.thread
 import kotlinx.coroutines.delay
@@ -85,6 +92,8 @@ object InCall {
         var ended by mutableStateOf("")
         /** Whether the contacts have been looked in for them. */
         var looked = false
+        /** It has ended, and goes from the screen in a moment. */
+        internal var over = false
         /** What is left to send once the other end is ready: an extension, a PIN. */
         var more by mutableStateOf<String?>(null)
         val name: String
@@ -168,8 +177,10 @@ object InCall {
         val context = LocalContext.current
         val v = o.verdict
         val bad = v?.likely == true
-        Dialler.Face(o.who?.first, o.who?.second, size, bad)
-        Spacer(Modifier.height(16.dp))
+        if (size >= 40) {
+            Dialler.Face(o.who?.first, o.who?.second, size, bad)
+            Spacer(Modifier.height(if (size < 128) 8.dp else 16.dp))
+        }
         val shown =
             if (o.who == null && !o.number.isNullOrBlank() && !o.group) Dialler.shown(context, o.number!!) else o.name
         Words(
@@ -234,10 +245,11 @@ object InCall {
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            if (!o.number.isNullOrBlank()) Small(PhoneIcons.MESSAGE, "Reply by text", words) {
-                words = !words
-                later = false
-            }
+            if (!o.number.isNullOrBlank())
+                Small(PhoneIcons.MESSAGE, "Reply by text", words) {
+                    words = !words
+                    later = false
+                }
             if (!o.number.isNullOrBlank() && !o.group)
                 Small(BetweenUi.CLOCK, "Ring back", later, "Turn it down and be told to ring back") {
                     later = !later
@@ -252,13 +264,7 @@ object InCall {
         }
         Spacer(Modifier.height(20.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            Big(
-                "Decline",
-                K.CallRed,
-                "M4 14.5c0-3 3.6-5 8-5s8 2 8 5v1.5l-4.5-.8-.6-2.7a12 12 0 0 0-5.8 0l-.6 2.7L4 16z",
-            ) {
-                end(o)
-            }
+            Big("Decline", K.CallRed, DOWN) { end(o) }
             Big("Answer", K.CallGreen, PhoneIcons.CALL) { answer(o) }
         }
         Spacer(Modifier.height(12.dp))
@@ -272,6 +278,7 @@ object InCall {
     @Composable
     private fun ColumnScope.Talking(o: One) {
         val context = LocalContext.current
+        val dens = LocalDensity.current
         var pad by remember { mutableStateOf(false) }
         var sent by remember(o) { mutableStateOf("") }
         var out by remember { mutableStateOf(false) }
@@ -288,43 +295,48 @@ object InCall {
                 Words(other.name + ", on hold", 15, K.Soft, modifier = Modifier.weight(1f))
                 Words("Swap", 15, K.Accent, bold = true)
             }
-        Column(
-            Modifier.weight(1f).fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            // With the keypad up there is room for the name alone.
-            if (pad) Words(o.name, 24, K.Ink, bold = true, centre = true)
-            else {
-                Who(o, 128)
-                if (!o.group) BetweenUi.OnCall(o.number, writes = o.state == Call.STATE_ACTIVE)
-            }
-            var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-            LaunchedEffect(o) {
-                while (true) {
-                    now = System.currentTimeMillis()
-                    delay(500)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            // On a small screen the face gives way, so that how the call is going, and what is under it, stay in sight.
+            val face = minOf(maxHeight - with(dens) { 130.sp.toDp() } - (if (o.group) 0.dp else 52.dp), 128.dp)
+            Column(
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                // With the keypad up there is room for the name alone.
+                if (pad) Words(o.name, 24, K.Ink, bold = true, centre = true) else Who(o, face.value.toInt())
+                var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+                LaunchedEffect(o) {
+                    while (true) {
+                        now = System.currentTimeMillis()
+                        delay(500)
+                    }
                 }
-            }
-            Words(
-                when (o.state) {
-                    Call.STATE_ACTIVE ->
-                        if (o.since > 0) clock(((now - o.since) / 1000).coerceAtLeast(0)) else "Connected"
-                    Call.STATE_HOLDING -> "On hold"
-                    Call.STATE_DISCONNECTED,
-                    Call.STATE_DISCONNECTING -> o.ended.ifEmpty { "Call ended" }
-                    else -> "Calling"
-                },
-                17,
-                if (o.state == Call.STATE_ACTIVE) K.KueBlue else K.Soft,
-                centre = true,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-            Recording(o)
-            o.more?.let { m ->
-                Button("Send $m", main = true) {
-                    o.call?.postDialContinue(true)
-                    o.more = null
+                Words(
+                    when (o.state) {
+                        Call.STATE_ACTIVE ->
+                            if (o.since > 0) clock(((now - o.since) / 1000).coerceAtLeast(0)) else "Connected"
+                        Call.STATE_HOLDING -> "On hold"
+                        Call.STATE_DISCONNECTED,
+                        Call.STATE_DISCONNECTING -> o.ended.ifEmpty { "Call ended" }
+                        else -> "Calling"
+                    },
+                    17,
+                    if (o.state == Call.STATE_ACTIVE) K.KueBlue else K.Soft,
+                    centre = true,
+                    modifier =
+                        Modifier.padding(top = 8.dp).semantics {
+                            // Read out as it changes, but not each second of the time.
+                            if (o.state != Call.STATE_ACTIVE) liveRegion = LiveRegionMode.Polite
+                        },
+                )
+                if (!pad && !o.group) BetweenUi.OnCall(o.number, writes = o.state == Call.STATE_ACTIVE)
+                Recording(o)
+                o.more?.let { m ->
+                    Button("Send $m", main = true) {
+                        o.call?.postDialContinue(true)
+                        o.more = null
+                    }
                 }
             }
         }
@@ -365,7 +377,7 @@ object InCall {
                 Small(PhoneIcons.APPS, if (pad) "Hide keypad" else "Keypad", pad) { pad = !pad }
                 val more = routes and (CallAudioState.ROUTE_BLUETOOTH or CallAudioState.ROUTE_WIRED_HEADSET) != 0
                 Small(
-                    "M5 9v6h3.5l5 4.5V4.5L8.5 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11",
+                    SOUND,
                     if (more) ROUTES.firstOrNull { it.first == route }?.second ?: "Sound" else "Speaker",
                     route != CallAudioState.ROUTE_EARPIECE,
                 ) {
@@ -408,9 +420,7 @@ object InCall {
                 }
         }
         Spacer(Modifier.height(16.dp))
-        Big("End", K.CallRed, "M4 14.5c0-3 3.6-5 8-5s8 2 8 5v1.5l-4.5-.8-.6-2.7a12 12 0 0 0-5.8 0l-.6 2.7L4 16z") {
-            end(o)
-        }
+        Big("End", K.CallRed, DOWN) { end(o) }
         Spacer(Modifier.height(8.dp))
     }
 
@@ -490,17 +500,21 @@ object InCall {
         Big("End", K.CallRed, KueSettings.Icons.CROSS) { end(o) }
     }
 
+    /** A loudspeaker, and a telephone put down. */
+    internal const val SOUND = "M5 9v6h3.5l5 4.5V4.5L8.5 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"
+    internal const val DOWN = "M4 14.5c0-3 3.6-5 8-5s8 2 8 5v1.5l-4.5-.8-.6-2.7a12 12 0 0 0-5.8 0l-.6 2.7L4 16z"
+
     @Composable
-    private fun Small(icon: String, word: String, lit: Boolean, does: String = word, onTap: () -> Unit) {
+    internal fun Small(icon: String, word: String, lit: Boolean, does: String = word, onTap: () -> Unit) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.size(width = 96.dp, height = 84.dp),
+            modifier =
+                Modifier.size(width = 96.dp, height = 84.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable(role = Role.Button, onClickLabel = does, onClick = onTap),
         ) {
             Box(
-                Modifier.size(56.dp)
-                    .clip(CircleShape)
-                    .background(if (lit) K.Accent else K.Raised)
-                    .clickable(role = Role.Button, onClickLabel = does, onClick = onTap),
+                Modifier.size(56.dp).clip(CircleShape).background(if (lit) K.Accent else K.Raised),
                 contentAlignment = Alignment.Center,
             ) {
                 KueSettings.Icon(icon, 24.dp, if (lit) K.OnAccent else K.Ink, 2f)
@@ -511,15 +525,15 @@ object InCall {
     }
 
     @Composable
-    private fun Big(word: String, colour: Color, icon: String, onTap: () -> Unit) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                Modifier.size(80.dp)
-                    .clip(CircleShape)
-                    .background(colour)
+    internal fun Big(word: String, colour: Color, icon: String, onTap: () -> Unit) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier =
+                Modifier.widthIn(min = 96.dp)
+                    .clip(RoundedCornerShape(16.dp))
                     .clickable(role = Role.Button, onClickLabel = word, onClick = onTap),
-                contentAlignment = Alignment.Center,
-            ) {
+        ) {
+            Box(Modifier.size(80.dp).clip(CircleShape).background(colour), contentAlignment = Alignment.Center) {
                 KueSettings.Icon(icon, 36.dp, Color.White, 2.4f)
             }
             Spacer(Modifier.height(6.dp))
@@ -587,7 +601,14 @@ class CallLine : InCallService() {
         call.unregisterCallback(listen)
         val o = InCall.calls.firstOrNull { it.call === call } ?: return
         CallTape.follow(this)
-        // How it ended stays on the screen for a moment.
+        gone(o)
+        tell()
+    }
+
+    /** Ended, by either side: how stays on the screen for a moment, then its page goes. */
+    private fun gone(o: InCall.One) {
+        if (o.over) return
+        o.over = true
         Handler(mainLooper)
             .postDelayed(
                 {
@@ -595,9 +616,8 @@ class CallLine : InCallService() {
                     Dialler.seen++
                     tell()
                 },
-                1_400,
+                900,
             )
-        tell()
     }
 
     @Deprecated("Deprecated in Java")
@@ -626,6 +646,8 @@ class CallLine : InCallService() {
                     else -> "Call ended"
                 }
         CallTape.follow(this)
+        // Without waiting for Android to take it off its list as well.
+        if (s == Call.STATE_DISCONNECTED) gone(o)
         tell()
     }
 
@@ -747,17 +769,25 @@ class CallActivity : ComponentActivity() {
             near = p.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "kuephone:call")
         setContent {
             val none = InCall.calls.isEmpty()
-            LaunchedEffect(none) {
-                if (none) {
+            // A call by WhatsApp that is kept here, when there is no other.
+            val theirs = AppCall.now
+            LaunchedEffect(none, theirs == null) {
+                if (none && theirs == null) {
                     delay(300)
-                    if (InCall.calls.isEmpty()) finishAndRemoveTask()
+                    if (InCall.calls.isEmpty() && AppCall.now == null) finishAndRemoveTask()
                 }
             }
             val ear =
-                InCall.route == CallAudioState.ROUTE_EARPIECE &&
-                    InCall.front?.let { !it.ringing && it.state != Call.STATE_DISCONNECTED } == true
+                if (none) theirs != null && !theirs.loud && theirs.stage != AppCall.Stage.ENDED
+                else
+                    InCall.route == CallAudioState.ROUTE_EARPIECE &&
+                        InCall.front?.let { !it.ringing && it.state != Call.STATE_DISCONNECTED } == true
             LaunchedEffect(ear) { hold(ear) }
-            InCall.Page { moveTaskToBack(true) }
+            if (none && theirs != null) {
+                // The app's own page is what stands behind this one: back is to the home screen.
+                BackHandler { AppCall.home(applicationContext) }
+                AppCall.Page(theirs)
+            } else InCall.Page { moveTaskToBack(true) }
         }
     }
 
@@ -774,6 +804,18 @@ class CallActivity : ComponentActivity() {
         up = true
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Once what it shows has been drawn.
+        val v = window.decorView
+        v.postOnAnimation { v.postOnAnimation { seen = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) } }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        seen = false
+    }
+
     override fun onStop() {
         super.onStop()
         up = false
@@ -786,5 +828,9 @@ class CallActivity : ComponentActivity() {
 
     companion object {
         var up = false
+
+        /** In front, and drawn. */
+        internal var seen = false
+            private set
     }
 }

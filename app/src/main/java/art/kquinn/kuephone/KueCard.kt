@@ -1146,7 +1146,7 @@ object KueCard {
                 else
                     Styles.ButtonFace(
                         style.sign.ifEmpty { Functions.iconOf(key) },
-                        if (hears) "Listening" else Panels.name(key),
+                        if (hears) "Speak now" else Panels.name(key),
                         worn,
                         if (docked) Store.layout.dockWords() else emptyList(),
                     )
