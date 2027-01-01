@@ -1,0 +1,69 @@
+Filtering the log data using "process == "KuePhotos" AND (composedMessage CONTAINS "Kue" OR composedMessage CONTAINS "Calendars: ")"
+2027-01-01 04:40:53.137 Df KuePhotos[50201:22128] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:42:14.558 Df KuePhotos[50201:22128] (Foundation) KueBack: may begin: false
+2027-01-01 04:42:25.516 Df KuePhotos[50201:22128] (Foundation) KueBack: may begin: true
+2027-01-01 04:42:26.129 Df KuePhotos[50201:22128] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:42:51.083 Df KuePhotos[50201:22128] (Foundation) KueBack: may begin: true
+2027-01-01 04:42:51.668 Df KuePhotos[50201:22128] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:43:01.137 Df KuePhotos[50201:22128] (Foundation) KueBack: may begin: true
+2027-01-01 04:43:01.750 Df KuePhotos[50201:22128] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:43:14.083 Df KuePhotos[50201:22128] (Foundation) KueBack: may begin: true
+2027-01-01 04:43:14.684 Df KuePhotos[50201:22128] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:43:23.467 Df KuePhotos[50201:22128] (Foundation) KueBack: may begin: true
+2027-01-01 04:43:24.067 Df KuePhotos[50201:22128] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:43:38.528 Df KuePhotos[53269:24362] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:43:55.726 Df KuePhotos[53269:24a46] (KuePhotos.debug.dylib) KueSeen: outdoor, sky
+2027-01-01 04:44:19.486 Df KuePhotos[53269:248cc] (KuePhotos.debug.dylib) KuePlaces: what is at 53.96, -1.0873: no answer in time
+2027-01-01 04:44:26.727 Df KuePhotos[53269:25391] (KuePhotos.debug.dylib) KueSeen: outdoor, sky
+2027-01-01 04:44:58.536 Df KuePhotos[53269:256d3] (KuePhotos.debug.dylib) KueSeen: outdoor, sky
+2027-01-01 04:44:58.895 Df KuePhotos[53269:24362] (Foundation) KueBack: may begin: true
+2027-01-01 04:44:59.485 Df KuePhotos[53269:24362] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:45:04.165 Df KuePhotos[53269:2586b] (KuePhotos.debug.dylib) KueSeen: outdoor, sky
+2027-01-01 04:45:16.714 Df KuePhotos[53269:25a0a] (KuePhotos.debug.dylib) KueSeen: outdoor, sky
+2027-01-01 04:45:29.105 Df KuePhotos[53269:25aca] (KuePhotos.debug.dylib) KueSeen: outdoor, sky
+2027-01-01 04:45:58.359 Df KuePhotos[55769:25cf0] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:46:07.608 Df KuePhotos[55769:26000] (KuePhotos.debug.dylib) KueSeen: outdoor, sky
+2027-01-01 04:48:48.083 Df KuePhotos[60566:28892] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:49:43.902 Df KuePhotos[60566:28892] (Foundation) KueBack: may begin: true
+2027-01-01 04:49:44.335 Df KuePhotos[60566:28892] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:50:44.552 Df KuePhotos[61862:298a4] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:52:30.350 Df KuePhotos[62624:2a1fc] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:53:30.633 Df KuePhotos[64607:2b522] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:54:52.570 Df KuePhotos[67491:2d1dc] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:55:54.724 Df KuePhotos[69461:2e494] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:56:03.481 Df KuePhotos[69461:2e771] (KuePhotos.debug.dylib) KueSeen: outdoor, sky
+2027-01-01 04:56:18.539 Df KuePhotos[69461:2e494] (Foundation) KueBack: listening on KueCode_kobjc20
+2027-01-01 04:40:53.058 Df KuePhotos[50201:22128] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:42:14.479 Df KuePhotos[50201:22128] (Foundation) KueBack: may begin: false
+2027-01-01 04:42:25.438 Df KuePhotos[50201:22128] (Foundation) KueBack: may begin: true
+2027-01-01 04:42:26.050 Df KuePhotos[50201:22128] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:42:51.005 Df KuePhotos[50201:22128] (Foundation) KueBack: may begin: true
+2027-01-01 04:42:51.590 Df KuePhotos[50201:22128] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:43:01.059 Df KuePhotos[50201:22128] (Foundation) KueBack: may begin: true
+2027-01-01 04:43:01.671 Df KuePhotos[50201:22128] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:43:14.005 Df KuePhotos[50201:22128] (Foundation) KueBack: may begin: true
+2027-01-01 04:43:14.605 Df KuePhotos[50201:22128] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:43:23.388 Df KuePhotos[50201:22128] (Foundation) KueBack: may begin: true
+2027-01-01 04:43:23.988 Df KuePhotos[50201:22128] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:43:38.450 Df KuePhotos[53269:24362] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:43:55.648 Df KuePhotos[53269:24a46] (KuePhotos.debug.dylib) KueSeen: outdoor, sky
+2027-01-01 04:44:19.408 Df KuePhotos[53269:248cc] (KuePhotos.debug.dylib) KuePlaces: what is at 53.96, -1.0873: no answer in time
+2027-01-01 04:44:26.648 Df KuePhotos[53269:25391] (KuePhotos.debug.dylib) KueSeen: outdoor, sky
+2027-01-01 04:44:58.457 Df KuePhotos[53269:256d3] (KuePhotos.debug.dylib) KueSeen: outdoor, sky
+2027-01-01 04:44:58.816 Df KuePhotos[53269:24362] (Foundation) KueBack: may begin: true
+2027-01-01 04:44:59.406 Df KuePhotos[53269:24362] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:45:04.086 Df KuePhotos[53269:2586b] (KuePhotos.debug.dylib) KueSeen: outdoor, sky
+2027-01-01 04:45:16.636 Df KuePhotos[53269:25a0a] (KuePhotos.debug.dylib) KueSeen: outdoor, sky
+2027-01-01 04:45:29.026 Df KuePhotos[53269:25aca] (KuePhotos.debug.dylib) KueSeen: outdoor, sky
+2027-01-01 04:45:58.281 Df KuePhotos[55769:25cf0] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:46:07.530 Df KuePhotos[55769:26000] (KuePhotos.debug.dylib) KueSeen: outdoor, sky
+2027-01-01 04:48:48.005 Df KuePhotos[60566:28892] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:49:43.823 Df KuePhotos[60566:28892] (Foundation) KueBack: may begin: true
+2027-01-01 04:49:44.257 Df KuePhotos[60566:28892] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:50:44.473 Df KuePhotos[61862:298a4] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:52:30.272 Df KuePhotos[62624:2a1fc] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:53:30.555 Df KuePhotos[64607:2b522] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:54:52.491 Df KuePhotos[67491:2d1dc] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:55:54.646 Df KuePhotos[69461:2e494] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:56:03.402 Df KuePhotos[69461:2e771] (KuePhotos.debug.dylib) KueSeen: outdoor, sky
+2027-01-01 04:56:18.461 Df KuePhotos[69461:2e494] (Foundation) KueBack: listening on KueCode_kobjc20

@@ -1,1 +1,0 @@
-2026-12-31 07:28:51.434 KuePhotos[17952:57617] KueBack: listening on UIWindow

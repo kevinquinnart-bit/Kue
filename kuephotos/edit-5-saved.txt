@@ -1,11 +1,32 @@
   KuePhotos
+  Saving
+* Leave it as it was
+* Photos
+  Photos
+* Undo
+* Save
+  Save
 * Settings
-  IMG_0111.HEIC
-* Back
+  Wed 30 Dec 2026
+  Tue 12 May 2026
   Fri 30 Mar 2018
-* More
-  3 of 8
-* Share
-* Favourite
-* Edit
-* Put in the bin
+  Wed 8 Aug 2012
+  Sun 13 Mar 2011
+  IMG_0111.HEIC
+  Drag across a face, a number plate or an address. What's under it is gone from the copy for good.
+* Hide every face
+  Hide every face
+* Look
+  Look
+* Light
+  Light
+* Albums
+  Albums
+* Shape
+  Shape
+* Favourites
+  Favourites
+* Hide
+  Hide
+* Draw
+  Draw

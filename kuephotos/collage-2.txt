@@ -1,14 +1,25 @@
   KuePhotos
-* Stop picking
-  1 picked
-* Share
-* Favourite
-* Lock away
-* Put in the bin
-  Fri 30 Mar 2018
-  Wed 8 Aug 2012
-  Sun 13 Mar 2011
-  Fri 9 Oct 2009
+  Collage
+  The collage
+* Even
+  Even
+* One large
+  One large
+* Strip
+  Strip
+* Square
+  Square
+* 4 by 5
+  4 by 5
+* Wide
+  Wide
+* White edges
+  White edges
+  Edges
+  12
+  Edges, 12
+* Save it
+  Save it
 * Photos
   Photos
 * Albums

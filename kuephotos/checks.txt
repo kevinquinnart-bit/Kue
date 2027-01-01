@@ -1,6 +1,3 @@
 Test Case '-[Checks.Checks testPages]' started.
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:272: error: -[Checks.Checks testPages] : failed - step 50: no "Places" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:272: error: -[Checks.Checks testPages] : failed - step 99: no "Make a collage" on the page
-/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:272: error: -[Checks.Checks testPages] : failed - step 102: no "Save it" on the page
-Test Case '-[Checks.Checks testPages]' failed (1084.670 seconds).
-** TEST EXECUTE FAILED **
+Test Case '-[Checks.Checks testPages]' passed (1031.007 seconds).
+** TEST EXECUTE SUCCEEDED **

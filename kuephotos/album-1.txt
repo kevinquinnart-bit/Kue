@@ -2,7 +2,19 @@
 * Photos
   Photos
 * Settings
-  Reading your photos
+  MADE FOR YOU
+* Videos, 1 item
+  Videos
+  1 item
+* Places, 5 places
+  Places
+  5 places
+* Locked, Opens with your face or passcode
+  Locked
+  Opens with your face or passcode
+* Archive, 0 items
+  Archive
+  0 items
 * Photos
   Photos
 * Albums

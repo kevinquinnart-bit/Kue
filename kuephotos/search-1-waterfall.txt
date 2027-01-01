@@ -29,8 +29,8 @@
   Search
   Typing Predictions
   “w”
-  what
-  we
+  was
+  with
 * Emoji
 * Dictate
 * Dictate
