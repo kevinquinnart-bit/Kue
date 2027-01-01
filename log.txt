@@ -1,0 +1,24 @@
+    1  
+    7  uid=0(root) gid=0(ro 14 Physical size: 1080x2280 Physical density: 440
+   10  ---- people, a stand-in for WhatsApp, and the version out now
+   15   should be loaded. Notifying the device.
+   99  14 people
+  100  rming Streamed Install
+Success
+  102  nn.kuephone/.MainActivity
+TotalTime: 0
+WaitTime: 22
+Complete
+  132     nothing called Continue ['Hej', 'Welcome to KuePhone', 'Get started']
+  152     nothing called Continue ['Hello', 'Welcome to KuePhone', 'Get started']
+  172     nothing called Continue ['Bonjour', 'Welcome to KuePhone', 'Get started']
+  190     nothing called Style ['Bonjour', 'Welcome to KuePhone', 'Get started']
+  207     nothing called Simple ['Bonjour', 'Welcome to KuePhone', 'Get started']
+  229     nothing called Continue ['Ciao', 'Welcome to KuePhone', 'Get started']
+  247     nothing called Quick dial people ['Ciao', 'Welcome to KuePhone', 'Get started']
+  297  no favourites row
+  319     nothing called Continue ['Ciao', 'Welcome to KuePhone', 'Get started']
+  336     nothing called Start using KuePhone ['Ciao', 'Welcome to KuePhone', 'Get started']
+  344  ['Hello', 'Welcome to KuePhone', 'Get started']
+  344  {'dialx': '{}', 'dialp': '{}'}
+  344  ---- what happened on his: three across tried, then five again
