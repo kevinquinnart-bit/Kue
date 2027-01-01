@@ -1,0 +1,21 @@
+    1  restarting adbd as root
+    6  uid=0(root) gid=0(ro 14 Physical size: 1080x2280 Physical density: 440
+    8  ---- people, a stand-in for WhatsApp, and the version out now
+   10   should be loaded. Notifying the device.
+   76  14 people
+   77  rming Streamed Install
+Success
+   79  ephone/.MainActivity
+TotalTime: 1183
+WaitTime: 1269
+Complete
+   96     nothing called Get started ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+  117     nothing called Continue ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+  136     nothing called Continue ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+  157     nothing called Continue ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+  176     nothing called Style ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+  196     nothing called Simple ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+  220     nothing called Continue ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+  239     nothing called Quick dial people ["Pixel Launcher isn't responding", 'Close app', 'Wait']
+  286  no favourites row
+  307     nothing called Continue ["Pixel Launcher isn't responding", 'Close app', 'Wait']
