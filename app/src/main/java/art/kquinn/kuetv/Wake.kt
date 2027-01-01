@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2027.1.1
 package art.kquinn.kuetv
 
 /**
@@ -57,6 +57,8 @@ internal object Wake {
                 Recent,
                 Recordings,
                 Reminders,
+                Remote,
+                RemotePage,
                 Renames,
                 Resumes,
                 RteCatchUp,

@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2027.1.1
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -63,6 +63,11 @@ class LanguagesTest {
         assertEquals("Denenen 5 taneden 3 tanesi yanıt verdi", UiLang.tr("3 of 5 tried answered"))
         UiLang.set(context, "ja")
         assertEquals("アンテナ放送を見る", UiLang.tr("Watch aerial TV"))
+        // The phone's remote, with a film's own name in the line.
+        UiLang.set(context, "de")
+        assertEquals("Heat · Pausiert", UiLang.tr("Heat · Paused"))
+        assertEquals("Staffel 2", UiLang.tr("Season 2"))
+        assertEquals("Nichts heißt „heet“. Das ist ähnlich:", UiLang.tr("Nothing is called \"heet\". These are close:"))
     }
 
     @Test

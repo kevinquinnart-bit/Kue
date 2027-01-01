@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2027.1.1
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -25,8 +25,7 @@ object Stremio : AddOnAccount {
     override var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences("stremio", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "stremio")
 
     override fun key(context: Context): String = prefs(context).getString("key", "").orEmpty()
 

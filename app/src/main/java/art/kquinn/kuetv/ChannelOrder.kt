@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2027.1.1
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -11,8 +11,7 @@ object ChannelOrder {
     var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(Profiles.scoped(context, "channel_order"), Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, Profiles.scoped(context, "channel_order"))
 
     fun of(context: Context, category: String): List<String> =
         prefs(context).getString(category, "").orEmpty().split('\n').filter { it.isNotEmpty() }

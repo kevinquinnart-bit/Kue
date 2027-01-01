@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2027.1.1
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -12,8 +12,7 @@ object AddOnStore {
     var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences("addons", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "addons")
 
     fun all(context: Context): List<AddOn> =
         prefs(context)

@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2027.1.1
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -17,6 +17,10 @@ internal object OneScreen {
     private const val HOME = "home"
 
     private var last: WeakReference<MainActivity>? = null
+
+    /** The screen in use, while there is one. */
+    val screen: MainActivity?
+        get() = last?.get()?.takeIf { !it.isDestroyed && !it.isFinishing }
 
     /** Opens KueTV, or brings it forward. With [home] it goes to its own Home, as the remote's Home button has it. */
     fun intent(context: Context, home: Boolean = false): Intent =

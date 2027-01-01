@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2027.1.1
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -15,8 +15,7 @@ import androidx.compose.runtime.setValue
  * name and picture.
  */
 object Positions {
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(Profiles.scoped(context, "positions"), Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, Profiles.scoped(context, "positions"))
 
     private fun key(url: String) = url.hashCode().toString()
 

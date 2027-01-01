@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2027.1.1
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -25,7 +25,7 @@ import kotlin.concurrent.thread
  * which keeps it going whatever app is on screen). Nothing leaves the home network.
  *
  * Also plays a YouTube video sent from the phone: share the link to "Play on the TV", and the TV opens that video in
- * its own YouTube app. Only YouTube links are taken.
+ * its own YouTube app. Only YouTube links are taken. And it is where the phone's remote is heard ([Remote]).
  */
 object TvRemote {
     const val PORT = 8769
@@ -70,6 +70,8 @@ object TvRemote {
         val path = first.split(' ').getOrNull(1).orEmpty()
         when {
             path == "/hello" -> send(client, "text/plain", HELLO)
+            path.startsWith(Remote.PATH) ->
+                send(client, "text/plain", app?.let { Remote.answer(it, path.removePrefix(Remote.PATH)) } ?: "no")
             path.startsWith("/play?") -> {
                 val link = runCatching {
                     URLDecoder.decode(path.substringAfter("u=").substringBefore('&'), "UTF-8")

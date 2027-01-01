@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2027.1.1
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -86,7 +86,7 @@ object Recordings {
     }
 
     fun drive(context: Context): Drive {
-        val prefs = context.applicationContext.getSharedPreferences("drive", Context.MODE_PRIVATE)
+        val prefs = Safe.prefs(context, "drive")
         val keep =
             object : Keep {
                 override fun get(key: String): String? = prefs.getString(key, null)

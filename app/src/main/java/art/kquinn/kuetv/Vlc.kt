@@ -1,4 +1,4 @@
-// v2026.12.24
+// v2027.1.1
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -117,6 +117,7 @@ fun VlcScreen(items: List<Playable>, startIndex: Int, live: Boolean, onClose: ()
     var note by remember { mutableStateOf<String?>("Starting in VLC…") }
     var showing by remember { mutableIntStateOf(1) }
     var paused by remember { mutableStateOf(false) }
+    TellsThePhone(items.getOrNull(index)?.name.orEmpty(), live, paused)
     var timeMs by remember { mutableLongStateOf(0L) }
     var lengthMs by remember { mutableLongStateOf(0L) }
     var failed by remember { mutableIntStateOf(0) }

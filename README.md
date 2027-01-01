@@ -1,4 +1,4 @@
-<!-- v2026.12.31 -->
+<!-- v2027.1.1 -->
 # KueTV
 
 An IPTV app for Android TV and Android phones (one app, it lays itself out for each), written from scratch. No code from any other IPTV player.
@@ -7,6 +7,7 @@ An IPTV app for Android TV and Android phones (one app, it lays itself out for e
 - `PhoneSetup.kt`: typing the provider details on a phone instead of with the remote
 - `MainActivity.kt`: opening the app, and what is over everything else; `MainScreen.kt`: the bar at the top and the part showing under it
 - `HomePage.kt`, `GuidePage.kt`, `ProgrammePages.kt`, `SearchPage.kt`, `RecordingsPage.kt`, `AppsPage.kt`, `CategoriesPage.kt`, `YourThingsPage.kt`: each part
+- `Finder.kt`: searching the lists by name, whatever way it is typed, a slip of the finger included
 - `TitlePages.kt`, `PeopleSheets.kt`, `Posters.kt`: films, series and who is in them
 - `AccountPages.kt`, `VpnPage.kt`, `AddOnPages.kt`, `HelpPages.kt`: sign-ins, the VPN, add-ons, updates and the report
 - `Theme.kt`: colours, letters and signs; `Parts.kt`: the rows, boxes and buttons every page is made of; `PopUps.kt`: the menus
@@ -23,6 +24,9 @@ An IPTV app for Android TV and Android phones (one app, it lays itself out for e
 - `Updates.kt`: checking for a newer KueTV each time it opens, and putting it on; `Prepared.kt`: on a TV, while it is off, with KueTV's code made ready to run
 - `OneScreen.kt`: opening KueTV, always the one screen of it
 - `TvApps.kt`: the free UK and Irish TV apps (opens them, or the app store)
+- `Remote.kt`, `RemotePage.kt`: the phone as the TV's remote, and something found on the phone played on the TV
+- `Sync.kt`, `Sealed.kt`: the TV and the phone keeping in step, in words only they can read
+- `Safe.kt`: the sign-ins kept on the device, and everything with one in it, locked with a key from the device's own key store
 - `PhoneLink.kt`, `Relay.kt`: the TV's Irish players fetching through the phone's connection
 - `app/src/test`: tests against a pretend provider
 - `cloud-recorder/recorder.py`: the cloud recorder, a small server's program that records while the TV is off, writes down what is said in each recording, and gives one a link of its own when it is shared, a secure one (https) with a certificate from Let's Encrypt when port 443 is let in to it; `pack-words.sh` packs what it does that with

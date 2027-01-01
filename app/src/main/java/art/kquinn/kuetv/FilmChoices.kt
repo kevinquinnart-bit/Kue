@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2027.1.1
 package art.kquinn.kuetv
 
 import android.content.ActivityNotFoundException
@@ -26,8 +26,7 @@ object Watched {
     var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(Profiles.scoped(context, "watched"), Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, Profiles.scoped(context, "watched"))
 
     private fun key(url: String) = url.hashCode().toString()
 

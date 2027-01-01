@@ -1,4 +1,4 @@
-// v2026.12.27.2
+// v2027.1.1
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -23,7 +23,8 @@ import kotlin.concurrent.thread
  * are more than a few hours old, and whenever the user reloads.
  *
  * They are packed ([Packer]), not kept as text: a provider's list can hold over a hundred thousand films and channels,
- * and a TV took so long to read those as text that KueTV sat on its loading page.
+ * and a TV took so long to read those as text that KueTV sat on its loading page. And they are locked ([Safe]): every
+ * address in them has the sign-in in it.
  */
 object LibraryCache {
     /** Kept lists older than this are fetched again in the background when the app opens. */
@@ -67,7 +68,7 @@ object LibraryCache {
         val part = File(file.path + ".part")
         // Barely squeezed: it is read back far more often than it is written, and the packing has done most of it.
         val quick = Deflater(Deflater.BEST_SPEED)
-        DeflaterOutputStream(part.outputStream(), quick, 64 * 1024).use { out ->
+        DeflaterOutputStream(Safe.into(part.outputStream()), quick, 64 * 1024).use { out ->
             Packer(out).apply {
                 number(MARK)
                 text(0, who(account))
@@ -125,14 +126,23 @@ object LibraryCache {
 
     /** The kept lists, if there are any and they are [account]'s; null otherwise, or when the file can't be read. */
     fun read(file: File, account: Account): Read? {
-        if (file.exists()) return runCatching { packed(file, account) }.getOrNull()
+        if (file.exists()) {
+            val read = runCatching { packed(file, account) }.getOrNull() ?: return null
+            if (Safe.locks && !Safe.isLocked(file)) again(file, account, read)
+            return read
+        }
         val old = asText(file).takeIf { it.exists() } ?: return null
         val read = runCatching { text(old, account) }.getOrNull() ?: return null
-        // Packed for next time, out of the way of the screen.
-        thread(name = "KueTV packing", priority = Thread.MIN_PRIORITY) {
-            runCatching { if (!file.exists()) write(file, account, read.library, read.at) }
-        }
+        again(file, account, read)
         return read
+    }
+
+    /** Kept the way they are now for next time, out of the way of the screen. */
+    private fun again(file: File, account: Account, read: Read) {
+        val was = file.lastModified()
+        thread(name = "KueTV packing", priority = Thread.MIN_PRIORITY) {
+            runCatching { if (file.lastModified() == was) write(file, account, read.library, read.at) }
+        }
     }
 
     /** The lists being read since before there was a screen, and whose. */
@@ -160,7 +170,7 @@ object LibraryCache {
     }
 
     private fun packed(file: File, account: Account): Read? =
-        InflaterInputStream(file.inputStream(), Inflater(), 64 * 1024).use { from ->
+        InflaterInputStream(Safe.from(file), Inflater(), 64 * 1024).use { from ->
             val p = Unpacker(from)
             if (p.number() != MARK || p.text(0) != who(account)) return null
             val at = p.number()

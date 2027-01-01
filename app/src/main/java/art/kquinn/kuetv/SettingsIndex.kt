@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2027.1.1
 package art.kquinn.kuetv
 
 /**
@@ -147,6 +147,7 @@ internal object SettingsIndex {
             Entry("Recording", "Recordings in Drive", "Recordings in Drive"),
             Entry("Recording", "Recordings in Drive", "Keep recordings for"),
             Entry("Phone and TV", null, "Phone and TV"),
+            Entry("Phone and TV", "The TV from this phone", RemotePage.NAME),
             Entry("Phone and TV", "The TV from this phone", "Put the TV to sleep"),
             Entry("Phone and TV", "The TV from this phone", "Search the TV by voice"),
             Entry("Phone and TV", "The TV from this phone", "Make the TV open KueTV"),

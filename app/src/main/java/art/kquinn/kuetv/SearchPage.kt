@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2027.1.1
 package art.kquinn.kuetv
 
 import androidx.compose.foundation.background
@@ -149,11 +149,13 @@ internal fun Pane.SearchPane(
         if (state.query.trim().length >= 2) delay(350)
         settled = state.query
     }
+    // The names are made ready as Search opens, so the first letters typed don't wait for them.
+    LaunchedEffect(library) { withContext(Dispatchers.Default) { library.names } }
     val found by
-        produceState(Found(emptyList(), emptyList(), emptyList()), library, settled) {
+        produceState(Found(emptyList(), emptyList(), emptyList()), library, settled, state.searchSort) {
             value =
                 withContext(Dispatchers.Default) {
-                    runCatching { Finder.search(library, settled) }
+                    runCatching { Finder.search(library, settled, state.searchSort) }
                         .getOrDefault(Found(emptyList(), emptyList(), emptyList()))
                 }
         }
@@ -698,6 +700,23 @@ internal fun Pane.SearchPane(
                                 )
                             }
                         }
+                        // Only close to what was typed: said so, and a title that is exactly it, in the catalogues or
+                        // an app, goes before them.
+                        val plainAsked = CatchUpApps.plain(asked)
+                        val isAsked: (SearchHit) -> Boolean = { CatchUpApps.plain(it.title) == plainAsked }
+                        if (
+                            found.near &&
+                                (wantLive && channelsFound.isNotEmpty() ||
+                                    wantFilms && filmsFound.isNotEmpty() ||
+                                    wantShows && showsFound.isNotEmpty()) &&
+                                filmHits.values.none(isAsked) &&
+                                showHits.values.none(isAsked)
+                        )
+                            item(key = "near") {
+                                Box(Modifier.padding(bottom = 8.dp)) {
+                                    Note("Nothing is called \"$asked\". These are close:")
+                                }
+                            }
                         if (peopleFirst && wantFilms) peopleRows()
                         if ((wantLive || wantShows) && players.isNotEmpty()) {
                             item(key = "h:players") { Heading("Watch now") }
@@ -919,7 +938,13 @@ internal fun Pane.SearchPane(
                             }
                         if (!peopleFirst && wantFilms && people.isNotEmpty()) peopleRows()
                         val sorted: (LinkedHashMap<String, SearchHit>) -> List<Map.Entry<String, SearchHit>> = { m ->
-                            sortHits(m.entries.toList(), state.searchSort, { it.value.title }, { it.value.year })
+                            val all = m.entries.toList()
+                            sortHits(
+                                if (found.near) all.sortedBy { !isAsked(it.value) } else all,
+                                state.searchSort,
+                                { it.value.title },
+                                { it.value.year },
+                            )
                         }
                         for ((heading, hits) in
                             listOf(

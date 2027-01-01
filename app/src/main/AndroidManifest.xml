@@ -99,6 +99,8 @@
     <application
         android:name=".KueApp"
         android:allowBackup="true"
+        android:backupAgent=".KueBackup"
+        android:fullBackupOnly="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:banner="@drawable/kuetv_banner"

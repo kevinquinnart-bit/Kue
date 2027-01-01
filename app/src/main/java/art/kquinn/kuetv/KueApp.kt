@@ -1,4 +1,4 @@
-// v2026.12.29.2
+// v2027.1.1
 package art.kquinn.kuetv
 
 import android.app.ActivityManager
@@ -44,6 +44,8 @@ class KueApp : ICSOpenVPNApplication() {
         // Only KueTV's own process (the VPN runs in a second one, which starts this too).
         val main = Build.VERSION.SDK_INT < 28 || Application.getProcessName() == packageName
         if (main) Thread { runCatching { readSettings() } }.start()
+        // The key to what is kept locked: the first screen needs it, and the device takes a moment to give it.
+        if (main) Thread { runCatching { Safe.ready(this) } }.start()
         // Straight after an update KueTV handed over: open it before anything else.
         runCatching {
             if (Report.file == null) Report.keepIn(File(filesDir, "report.txt"))

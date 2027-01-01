@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2027.1.1
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -913,9 +913,12 @@ private fun HomeTop(library: Library, channels: List<ChannelGroup>, hero: State<
             }
         }
     if (LocalPhone.current) {
-        Column(Modifier.fillMaxWidth()) {
-            KueLogo(36.dp)
-            Text(clock, color = Soft, fontSize = 18.sp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                KueLogo(36.dp)
+                Text(clock, color = Soft, fontSize = 18.sp)
+            }
+            RemotePage.Way()
         }
         return
     }
@@ -1174,9 +1177,9 @@ private fun <T> PosterRow(
 }
 
 /**
- * The banner across the top of Home on a TV, in place of Amazon's: what is new on each streaming service, a title
- * at a time, with its picture. It moves on by itself every eight seconds; with the remote on it, ◀ ▶ go back and on,
- * and OK opens it in that service's app.
+ * The banner across the top of Home on a TV, in place of Amazon's: what is new on each streaming service, a title at a
+ * time, with its picture. It moves on by itself every eight seconds; with the remote on it, ◀ ▶ go back and on, and OK
+ * opens it in that service's app.
  */
 @Composable
 private fun TrendingBanner(slides: List<Trending.Slide>, clock: String, modifier: Modifier) {

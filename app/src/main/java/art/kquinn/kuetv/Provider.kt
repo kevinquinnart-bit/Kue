@@ -1,4 +1,4 @@
-// v2026.12.29
+// v2027.1.1
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -175,6 +175,9 @@ class Library(
 
     /** Live TV's lists, worked out once for these lists (see [LiveIndex]). */
     val liveIndex: LiveIndex by lazy { LiveIndex(this) }
+
+    /** The names as they are searched, made when they are first searched. */
+    val names: Finder.Names by lazy { Finder.Names(this) }
 
     /** The channels with the versions of the same channel (4K, FHD, HD, SD) kept together as one. */
     val groups: List<ChannelGroup> by lazy {
@@ -762,38 +765,13 @@ data class Programme(
     val startText: String,
 )
 
-/** What a search found, at most [Finder.LIMIT] of each kind. */
-class Found(val channels: List<Channel>, val films: List<Film>, val shows: List<Show>) {
-    val isEmpty: Boolean
-        get() = channels.isEmpty() && films.isEmpty() && shows.isEmpty()
-}
-
-object Finder {
-    const val LIMIT = 40
-
-    /** Every word typed must be somewhere in the name, in any order, whatever the capitals. */
-    fun search(library: Library, typed: String): Found {
-        val words = typed.lowercase().split(' ').filter { it.isNotBlank() }
-        if (words.isEmpty() || words.sumOf { it.length } < 2) return Found(emptyList(), emptyList(), emptyList())
-        val hit: (String) -> Boolean = { name ->
-            val n = name.lowercase()
-            words.all { n.contains(it) }
-        }
-        return Found(
-            library.channels.asSequence().filter { hit(it.name) }.take(LIMIT).toList(),
-            library.films.asSequence().filter { hit(it.name) }.take(LIMIT).toList(),
-            library.shows.asSequence().filter { hit(it.name) }.take(LIMIT).toList(),
-        )
-    }
-}
-
 /**
  * The user's favourites, kept on the TV. A channel or film from a login is known by its number there; from a playlist
  * link it is known by its address, because a playlist's numbering changes when it does.
  */
 class Favourites(context: Context) {
     // Each profile has its own; Main's are kept where they always were.
-    private val prefs = context.getSharedPreferences(Profiles.scoped(context, "favourites"), Context.MODE_PRIVATE)
+    private val prefs = Safe.prefs(context, Profiles.scoped(context, "favourites"))
     var keys by mutableStateOf(prefs.getStringSet("keys", emptySet()).orEmpty().toSet())
         private set
 
@@ -843,7 +821,7 @@ object AccountStore {
     private const val FILE = "account"
 
     fun load(context: Context): Account {
-        val p = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val p = Safe.prefs(context, FILE)
         return Account(
             server = p.getString("server", "").orEmpty(),
             user = p.getString("user", "").orEmpty(),
@@ -853,8 +831,7 @@ object AccountStore {
     }
 
     fun save(context: Context, account: Account) {
-        context
-            .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        Safe.prefs(context, FILE)
             .edit()
             .putString("server", account.server)
             .putString("user", account.user)
@@ -1579,6 +1556,17 @@ class LiveIndex(lib: Library) {
         favourites(keys)
             .sortedBy { place[it] ?: 0 }
             .sortedBy { g -> rank(g.versions.map { Favourites.key(it.channel, login) }) }
+
+    /**
+     * [group] with the channels around it, for ▲ ▼ to change channel: a favourite's are the favourites, in their order;
+     * another's are its category.
+     */
+    fun around(group: ChannelGroup, favourites: Favourites): List<ChannelGroup> {
+        val list =
+            if (group in favourites(favourites.keys)) favouritesInOrder(favourites.keys, favourites::rank)
+            else byCategory[group.listId].orEmpty()
+        return if (group in list) list else listOf(group)
+    }
 
     /** The channels at these addresses, in the order of the addresses. */
     fun at(urls: List<String>): List<ChannelGroup> = urls.mapNotNull { byUrl[it] }.distinct()

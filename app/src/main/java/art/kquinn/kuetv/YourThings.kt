@@ -1,7 +1,12 @@
-// v2026.12.24
+// v2027.1.1
 package art.kquinn.kuetv
 
+import android.app.backup.BackupAgent
+import android.app.backup.BackupDataInput
+import android.app.backup.BackupDataOutput
+import android.app.backup.FullBackupDataOutput
 import android.content.Context
+import android.os.ParcelFileDescriptor
 import android.view.KeyEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -32,8 +37,7 @@ object Profiles {
     var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences("profiles", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "profiles")
 
     private fun encode(p: Profile) =
         JsonObject()
@@ -146,8 +150,7 @@ object History {
     var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(Profiles.scoped(context, "history"), Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, Profiles.scoped(context, "history"))
 
     fun encode(e: Entry) =
         listOf(e.kind, e.name.replace(SEP, " "), e.key, e.poster.replace(SEP, ""), e.atMs.toString()).joinToString(SEP)
@@ -186,8 +189,7 @@ object Providers {
     var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences("providers", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "providers")
 
     fun all(context: Context): List<Account> =
         prefs(context)
@@ -287,24 +289,47 @@ object Backup {
  * The file Android's own backup keeps: the same parts as the Drive backup. Android copies only this file (see
  * res/xml/data_extraction_rules.xml), so it stays well under its 25 MB a app. When Android puts KueTV back on a new
  * device, the file is there before KueTV first opens, with no note yet that it was used: [waiting] gives it.
+ *
+ * It has the sign-ins in it, so it is kept locked here. Another device couldn't open it then, so it is unlocked for
+ * Android to copy, and only for as long as that takes ([KueBackup]).
  */
 object AutoBackup {
     private const val FILE = "phone-backup.json"
 
+    /** As Android copies it, and as it brings it back. */
     private fun file(context: Context) = File(context.filesDir, FILE)
+
+    private fun locked(context: Context) = File(context.filesDir, "phone-backup.locked")
 
     private fun prefs(context: Context) = context.getSharedPreferences("auto_backup", Context.MODE_PRIVATE)
 
     /** Writes the parts, noting this device has its own set-up, so they are never brought back over it. */
     fun keep(context: Context, text: String) {
-        val f = file(context)
+        Safe.ready(context)
+        // With the key not given this time, what the parts hold isn't this device's set-up.
+        if (Safe.shut) return
+        val f = if (Safe.locks) locked(context) else file(context)
         val part = File(f.path + ".part")
-        part.writeText(text)
+        Safe.into(part.outputStream()).use { it.write(text.toByteArray()) }
         if (!part.renameTo(f)) {
             f.delete()
             part.renameTo(f)
         }
+        if (Safe.locks) file(context).delete()
         prefs(context).edit().putBoolean("mine", true).apply()
+    }
+
+    /** Puts it where Android looks for it, readable, while [copy] runs. */
+    fun lend(context: Context, copy: () -> Unit) {
+        Safe.ready(context)
+        val from = locked(context)
+        val to = file(context)
+        try {
+            if (from.exists() && Safe.locks) Safe.from(from).use { kept -> to.outputStream().use { kept.copyTo(it) } }
+            copy()
+        } finally {
+            if (from.exists()) to.delete()
+        }
     }
 
     /** The parts Android brought back with a fresh install, not yet used, or null. */
@@ -318,6 +343,15 @@ object AutoBackup {
     }
 }
 
+/** What Android asks for KueTV's own part of a backup, and of moving to a new device. */
+class KueBackup : BackupAgent() {
+    override fun onFullBackup(data: FullBackupDataOutput) = AutoBackup.lend(this) { super.onFullBackup(data) }
+
+    override fun onBackup(before: ParcelFileDescriptor?, data: BackupDataOutput?, now: ParcelFileDescriptor?) = Unit
+
+    override fun onRestore(data: BackupDataInput?, version: Int, now: ParcelFileDescriptor?) = Unit
+}
+
 /** The user's own categories of live channels: a name and the channels in it, in the order added. */
 object MyCategories {
     data class Mine(val id: String, val name: String, val channels: List<String>)
@@ -327,8 +361,7 @@ object MyCategories {
     var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(Profiles.scoped(context, "my_categories"), Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, Profiles.scoped(context, "my_categories"))
 
     fun all(context: Context): List<Mine> =
         prefs(context).getString("all", "").orEmpty().split('\n').mapNotNull { line ->
@@ -384,8 +417,7 @@ object Renames {
     var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences("renames", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "renames")
 
     fun all(context: Context): Map<String, String> =
         prefs(context).all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap()
@@ -478,11 +510,7 @@ object HiddenChannels {
     var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(
-            Profiles.scoped(context, "hidden_channels"),
-            Context.MODE_PRIVATE,
-        )
+    private fun prefs(context: Context) = Safe.prefs(context, Profiles.scoped(context, "hidden_channels"))
 
     fun all(context: Context): Set<String> = prefs(context).getStringSet("ids", emptySet()).orEmpty().toSet()
 

@@ -1,4 +1,4 @@
-// v2026.12.31
+// v2027.1.1
 package art.kquinn.kuetv
 
 import android.app.Activity
@@ -556,6 +556,7 @@ fun PlayerScreen(
     // When the remote last moved along the buttons, or changed channel, with its arrow held down.
     val steppedAt = remember { longArrayOf(0L) }
     var paused by remember { mutableStateOf(false) }
+    TellsThePhone(items.getOrNull(index)?.name.orEmpty(), live, paused)
     // A wind button held down: how far it has wound so far (back is negative), and how fast.
     var held by remember { mutableLongStateOf(0L) }
     // The channel and version the box was last brought up for.
@@ -880,7 +881,8 @@ fun PlayerScreen(
                                 back?.ms
                                     ?: Positions.of(context, item.key).takeIf { it > 0 }
                                     // Played right to its end with nobody pressing anything: their own last place.
-                                    ?: last?.takeIf {
+                                    ?: last
+                                        ?.takeIf {
                                             Nod.ranOut(it, item.key, player.duration, System.currentTimeMillis())
                                         }
                                         ?.ms
@@ -909,10 +911,9 @@ fun PlayerScreen(
                                 player.seekTo(place)
                                 player.pause()
                                 resumeRow = 0
-                                nod =
-                                    last?.takeIf { n ->
-                                        Nod.offer(n, item.key, place, items.map { it.key }, System.currentTimeMillis())
-                                    }
+                                nod = last?.takeIf { n ->
+                                    Nod.offer(n, item.key, place, items.map { it.key }, System.currentTimeMillis())
+                                }
                                 resumeAsk = place
                             } else if (place > 0 && index in carriedOn) {
                                 // Another stream of the same film, after the first gave up: back to the same place.
@@ -3092,7 +3093,8 @@ fun PlayerScreen(
                             verticalAlignment = Alignment.Bottom,
                         ) {
                             // Names too wide for their button go on two lines, on all of them alike.
-                            val lines = if (if (phone) buttons.any { it.label.length > 10 } else buttons.size > 8) 2 else 1
+                            val lines =
+                                if (if (phone) buttons.any { it.label.length > 10 } else buttons.size > 8) 2 else 1
                             buttons.forEachIndexed { i, b ->
                                 if (b.icon == Icon.LIVE) return@forEachIndexed
                                 val on = !phone && controls && i == pickNow()
@@ -4126,8 +4128,20 @@ private fun ButtonIcon(b: Control, color: Color) {
                             }
                         drawPath(bubble, color, style = Stroke(2.dp.toPx(), join = StrokeJoin.Round))
                         val thick = 2.dp.toPx()
-                        drawLine(color, Offset(w * 0.26f, h * 0.33f), Offset(w * 0.74f, h * 0.33f), thick, StrokeCap.Round)
-                        drawLine(color, Offset(w * 0.26f, h * 0.5f), Offset(w * 0.58f, h * 0.5f), thick, StrokeCap.Round)
+                        drawLine(
+                            color,
+                            Offset(w * 0.26f, h * 0.33f),
+                            Offset(w * 0.74f, h * 0.33f),
+                            thick,
+                            StrokeCap.Round,
+                        )
+                        drawLine(
+                            color,
+                            Offset(w * 0.26f, h * 0.5f),
+                            Offset(w * 0.58f, h * 0.5f),
+                            thick,
+                            StrokeCap.Round,
+                        )
                     }
                     Icon.PAUSE -> {
                         drawRect(color, Offset(w * 0.22f, h * 0.18f), Size(w * 0.2f, h * 0.64f))

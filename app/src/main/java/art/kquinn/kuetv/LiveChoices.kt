@@ -1,4 +1,4 @@
-// v2026.12.28
+// v2027.1.1
 package art.kquinn.kuetv
 
 import android.content.Context
@@ -15,8 +15,7 @@ object Recent {
     var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences(Profiles.scoped(context, "recent"), Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, Profiles.scoped(context, "recent"))
 
     fun export(context: Context): String = all(context).joinToString("\n")
 
@@ -69,8 +68,7 @@ object SeriesLinks {
     var changes by mutableIntStateOf(0)
         private set
 
-    private fun prefs(context: Context) =
-        context.applicationContext.getSharedPreferences("series_links", Context.MODE_PRIVATE)
+    private fun prefs(context: Context) = Safe.prefs(context, "series_links")
 
     fun all(context: Context): List<Link> =
         prefs(context).getString("all", "").orEmpty().split('\n').mapNotNull { line ->
