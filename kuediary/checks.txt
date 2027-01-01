@@ -1,3 +1,4 @@
 Test Case '-[Checks.Checks testPages]' started.
-Test Case '-[Checks.Checks testPages]' passed (1695.859 seconds).
-** TEST EXECUTE SUCCEEDED **
+/Users/runner/work/Kue/Kue/ios/Checks/Checks.swift:290: error: -[Checks.Checks testPages] : failed - step 54: no "Add a task" on the page
+Test Case '-[Checks.Checks testPages]' failed (1397.673 seconds).
+** TEST EXECUTE FAILED **

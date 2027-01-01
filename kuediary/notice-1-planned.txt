@@ -23,9 +23,9 @@
   Ring the bank tomorrow at ten
 * Speak
   Today  1
-* Water the plants, 07:05
+* Water the plants, 04:30
   Water the plants
-  07:05
+  04:30
   Coming up  1
 * Ring the bank, Tomorrow · 10:00
   Ring the bank

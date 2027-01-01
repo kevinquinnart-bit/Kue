@@ -3,14 +3,14 @@
   Diary
 * Search the journal
 * Settings
-  31
-* Thursday, December 2026
-  Thursday
-  December 2026
+  1
+* Friday, January 2027
+  Friday
+  January 2027
 * Day before
 * Day after
-  What have you been meaning to say to someone?
-  What have you been meaning to say to someone?
+  What would you do again tomorrow?
+  What would you do again tomorrow?
 * Speak
 * Diary
   Diary

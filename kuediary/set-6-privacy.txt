@@ -11,9 +11,9 @@
 * Backup and sync, 1 copy kept on this phone
   Backup and sync
   1 copy kept on this phone
-* Privacy and storage, Your diary stays on this phone
+* Privacy and storage, On this phone and in your calendars
   Privacy and storage
-  Your diary stays on this phone
+  On this phone and in your calendars
   Your diary and journal stay on this phone and go only where you save a backup. Shared with other apps, the diary is in y
 * Device permissions
   Device permissions

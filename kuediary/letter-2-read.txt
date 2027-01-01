@@ -2,41 +2,30 @@
 * Save
   Save
   Add to diary
-  What's on
-  What's on
 * Speak
-* Paste a message
-  Paste a message
-* Photo of a letter
-  Photo of a letter
-  Reading it
 * Entry
   Entry
 * Task
   Task
 * Which diary, My diary
   My diary
-* Start day, Thu 31 Dec
-  Thu 31 Dec
-* Start time, 08:00
-  08:00
+* Start day, Sat 12 Jun
+  Sat 12 Jun
+* Start time, 14:30
+  14:30
   All day
   All day
   to
-* End day, Thu 31 Dec
-  Thu 31 Dec
-* End time, 09:00
-  09:00
+* End day, Sat 12 Jun
+  Sat 12 Jun
+* End time, 16:15
+  16:15
 * Repeats, No repeat
   No repeat
 * Remind me, 30 min before
   30 min before
 * Another reminder
   Another reminder
-  Where
-  Where
-  Notes
-  Notes
 * Speak
 * Video call
   Video call

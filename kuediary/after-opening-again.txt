@@ -19,60 +19,64 @@
   Year
 * Tasks
   Tasks
-  December 2026
-* Thu, 31
-  Thu
-  31
-* 07:00, Choir practice, 08:00, Palm Hall, York · Every week
-  07:00
-  Choir practice
-  08:00
-  Palm Hall, York · Every week
-* 07:00, Dentist, 08:00
-  07:00
-  Dentist
-  08:00
-* Water the plants, 07:05
-  Water the plants
-  07:05
   January 2027
 * Fri, 1
   Fri
   1
+* Water the plants, 04:30
+  Water the plants
+  04:30
+* 05:00, Choir practice, 06:00, Palm Hall, York · Every week
+  05:00
+  Choir practice
+  06:00
+  Palm Hall, York · Every week
+* 05:00, D, 06:00
+  05:00
+  D
+  06:00
+* Sat, 2
+  Sat
+  2
 * Ring the bank, 10:00
   Ring the bank
   10:00
-* Thu, 7
-  Thu
-  7
-* 07:00, Choir practice, 08:00, Palm Hall, York · Every week
-  07:00
+* Fri, 8
+  Fri
+  8
+* 05:00, Choir practice, 06:00, Palm Hall, York · Every week
+  05:00
   Choir practice
-  08:00
-  Palm Hall, York · Every week
-* Thu, 14
-  Thu
-  14
-* 07:00, Choir practice, 08:00, Palm Hall, York · Every week
-  07:00
-  Choir practice
-  08:00
+  06:00
   Palm Hall, York · Every week
 * Fri, 15
   Fri
   15
+* 05:00, Choir practice, 06:00, Palm Hall, York · Every week
+  05:00
+  Choir practice
+  06:00
+  Palm Hall, York · Every week
 * 19:30, Quiz night, 21:30, The Old Station, York · The third Friday of the month · from Sam
   19:30
   Quiz night
   21:30
   The Old Station, York · The third Friday of the month · from Sam
-* Thu, 21
-  Thu
-  21
-* 07:00, Choir practice, 08:00, Palm Hall, York · Every week
-  07:00
+* Fri, 22
+  Fri
+  22
+* 05:00, Choir practice, 06:00, Palm Hall, York · Every week
+  05:00
   Choir practice
-  08:00
+  06:00
+  Palm Hall, York · Every week
+* Fri, 29
+  Fri
+  29
+* 05:00, Choir practice, 06:00, Palm Hall, York · Every week
+  05:00
+  Choir practice
+  06:00
   Palm Hall, York · Every week
   February 2027
 * Diary

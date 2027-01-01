@@ -19,12 +19,14 @@
   Year
 * Tasks
   Tasks
-  Let KueDiary put your diary in the phone's calendar, so the Calendar app and its widgets show it.
-* Allow the calendar
-  Allow the calendar
+  Put your name on the cover.
+  Name or initials
+  Name or initials
+* Not now
+  Not now
 * Month before
-* December 2026
-  December 2026
+* January 2027
+  January 2027
 * Month after
   M
   T
@@ -33,8 +35,14 @@
   F
   S
   S
+* 28
+  28
+* 29
+  29
 * 30
   30
+* 31
+  31
 * 1
   1
 * 2
@@ -97,25 +105,13 @@
   30
 * 31
   31
-* 1
-  1
-* 2
-  2
-* 3
-  3
-  Thursday 31 December
-  Today
-  Now: Choir practice, 48 min left
-* 07:00, Choir practice, 08:00, Palm Hall, York · Every week
-  07:00
-  Choir practice
-  08:00
-  Palm Hall, York · Every week
-* 07:00, Dentist, 08:00
-  07:00
-  Dentist
-  08:00
   Friday 1 January
+  Today
+  Next: Choir practice in 26 min
+* Water the plants, 04:30
+  Water the plants
+  04:30
+  Saturday 2 January
   Tomorrow
 * Diary
   Diary

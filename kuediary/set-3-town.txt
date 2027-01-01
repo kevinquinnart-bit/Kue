@@ -1,27 +1,33 @@
   KueDiary
   Settings
+* Dates and times
+  Dates and times
+* What shows
+  What shows
+* Invites and video calls
+  Invites and video calls
 * Quick words
   Quick words
-* Weather, Off
+* Weather, On
   Weather
-  Off
-  The next nine days' weather on every day, and rain on the hours it's due.
-* Find
-  Find
-  No place by that name was found. Check you're online, or try the nearest big town.
+  On
+  York, England, United Kingdom
+* No weather
   Weather: Based on data from MET Norway (api.met.no), CC BY 4.0. Only the place is sent, to about a kilometre.
 * Journal
   Journal
 * Daily, Off
   Daily
   Off
-* Phone calendar, Off
+* Phone calendar, On
   Phone calendar
-  Off
-  Typing Predictions
-  “Y”
-  You
-  Yes
-* Emoji
-* Dictate
-* Dictate
+  On
+* Look and feel, Text size 3 of 5
+  Look and feel
+  Text size 3 of 5
+* Notifications, Notices: on
+  Notifications
+  Notices: on
+* Backup and sync, 1 copy kept on this phone
+  Backup and sync
+  1 copy kept on this phone

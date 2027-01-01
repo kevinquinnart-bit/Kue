@@ -20,7 +20,7 @@
 * Tasks
   Tasks
 * Year before
-* 2026
+* 2027
 * Year after
 * Jan
   Jan
@@ -47,9 +47,6 @@
 * Dec
   Dec
   The fuller the day, the bluer its square.
-  Where your time went
-  My diary
-  2 hours
 * Diary
   Diary
 * Journal

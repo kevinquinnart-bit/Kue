@@ -11,8 +11,8 @@
   Every 2 weeks
 * Every month
   Every month
-* The last Thursday of the month
-  The last Thursday of the month
+* The first Friday of the month
+  The first Friday of the month
 * Every year
   Every year
 * Another way

@@ -14,7 +14,8 @@
   The next nine days' weather on every day, and rain on the hours it's due.
 * Find
   Find
-  No place by that name was found. Check you're online, or try the nearest big town.
+* York, England, United Kingdom
+  York, England, United Kingdom
   Weather: Based on data from MET Norway (api.met.no), CC BY 4.0. Only the place is sent, to about a kilometre.
   Typing Predictions
   “Y”

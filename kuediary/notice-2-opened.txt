@@ -17,10 +17,10 @@
   Task
 * Which diary, My diary
   My diary
-* Start day, Thu 31 Dec
-  Thu 31 Dec
-* Start time, 07:05
-  07:05
+* Start day, Fri 1 Jan
+  Fri 1 Jan
+* Start time, 04:30
+  04:30
   All day
   All day
   Some time, no day yet
@@ -33,8 +33,8 @@
   Today 09:00
 * Tomorrow 09:00
   Tomorrow 09:00
-* Sat 2 09:00
-  Sat 2 09:00
+* Sun 3 09:00
+  Sun 3 09:00
 * Repeats, No repeat
   No repeat
 * Remind me, At the time

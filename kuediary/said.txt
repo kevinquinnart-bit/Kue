@@ -1,0 +1,25 @@
+Filtering the log data using "process == "KueDiary" AND (composedMessage CONTAINS "Kue" OR composedMessage CONTAINS "Calendars: ")"
+2027-01-01 04:19:45.743 Df KueDiary[33853:16f8d] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:22:48.389 Df KueDiary[33853:16f8d] (Foundation) KueBack: listening on KueCode_kobjc23
+2027-01-01 04:31:56.609 Df KueDiary[54270:23275] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:32:48.410 Df KueDiary[54270:23275] (Foundation) KueBack: may begin: true
+2027-01-01 04:32:48.999 Df KueDiary[54270:23275] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:32:51.332 Df KueDiary[54270:23275] (Foundation) KueBack: may begin: true
+2027-01-01 04:32:51.949 Df KueDiary[54270:23275] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:33:17.770 Df KueDiary[56782:24a01] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:33:52.122 Df KueDiary[57919:254e8] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:35:32.704 Df KueDiary[57919:25680] (KueDiary.debug.dylib) KuePlaces: York, England: York, England, United Kingdom | York, England, United Kingdom
+2027-01-01 04:36:50.651 Df KueDiary[61496:27a93] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:40:49.799 Df KueDiary[63681:29593] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:41:59.396 Df KueDiary[63681:29593] (Foundation) KueBack: listening on KueCode_kobjc20
+2027-01-01 04:31:56.382 Df KueDiary[54270:23275] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:32:48.183 Df KueDiary[54270:23275] (Foundation) KueBack: may begin: true
+2027-01-01 04:32:48.771 Df KueDiary[54270:23275] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:32:51.105 Df KueDiary[54270:23275] (Foundation) KueBack: may begin: true
+2027-01-01 04:32:51.722 Df KueDiary[54270:23275] (Foundation) KueBack: swiped 308.99999999999994
+2027-01-01 04:33:17.543 Df KueDiary[56782:24a01] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:33:51.895 Df KueDiary[57919:254e8] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:35:32.477 Df KueDiary[57919:25680] (KueDiary.debug.dylib) KuePlaces: York, England: York, England, United Kingdom | York, England, United Kingdom
+2027-01-01 04:36:50.424 Df KueDiary[61496:27a93] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:40:49.572 Df KueDiary[63681:29593] (Foundation) KueBack: listening on UIWindow
+2027-01-01 04:41:59.169 Df KueDiary[63681:29593] (Foundation) KueBack: listening on KueCode_kobjc20
