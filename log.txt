@@ -1,0 +1,47 @@
+    2  restarting adbd as root
+    6  uid=0(root) gid=0(root) groups=0(root),1004(input),1007(log),1011(adb),1015(sdcard_rw),1028(sdcard_r),1078(ext_data_rw),1079(ext_obb_rw),3001(net_bt_admin),3002(net_bt),3003(inet),3006(net_bw_stats),3009(readproc),3011(uhid),3012(readtracefs) context=u:r:su:s0 14
+   15  Performing Streamed Install
+Success
+   15  ['versionName=0.1.443']
+   16  PASS readable before | ['/data/data/art.kquinn.kuetv/shared_prefs/account.xml']
+   18  Starting: Intent { cmp=art.kquinn.kuetv/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: art.kquinn.kuetv/.MainActivity
+TotalTime: 1855
+WaitTime: 1859
+Complete
+   28  PASS still signed in | ['TV', 'Friday 1 January · 11:24', 'TV remote', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels · On now', 'Judge Rinder']
+   29  PASS no password anywhere on the phone | []
+   29  PASS nor an address with the username | []
+   29  []
+   32  Starting: Intent { cmp=art.kquinn.kuetv/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: art.kquinn.kuetv/.MainActivity
+TotalTime: 1116
+WaitTime: 1139
+Complete
+   37  PASS opened again, still signed in | ['TV', 'Friday 1 January · 11:24', 'TV remote', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels · On now', 'Judge Rinder']
+   37  remote
+   39  PASS the remote is on Home | 
+   64  -rw------- 1 u0_a192 u0_a192    550 2027-01-01 11:24 phone-backup.locked
+   66  Backup Manager now enabled
+Selected transport com.android.localtransport/.LocalTransport (formerly com.google.android.gms/.backup.BackupTransportService)
+   67  PASS Android copies it | ogress: 2048/1536
+Package art.kquinn.kuetv with progress: 2560/1536
+Package art.kquinn.kuetv with progress: 3584/1536
+Package art.kquinn.kuetv with result: Success
+Backup finished with result: Success
+   67  PASS nothing readable after that | []
+   73  Starting: Intent { cmp=art.kquinn.kuetv/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: art.kquinn.kuetv/.MainActivity
+TotalTime: 1129
+WaitTime: 1132
+Complete
+   83  PASS put on again, signed in from the backup | ['TV', 'Friday 1 January · 11:25', 'TV remote', 'Search', 'Live TV', 'TV Guide', 'Catch-up', 'Movies', 'Series', 'Recordings', 'TV apps', 'Settings', 'Favourite channels · On now', 'Judge Rinder']
+   96  PASS and locked again | []
+   96  PASS nothing stopped | []
+   96  ==== IN ALL 11 of 11 []
