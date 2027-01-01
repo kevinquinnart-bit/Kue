@@ -1,0 +1,97 @@
+    2  
+    6  uid=0(root) gid=0(ro 14 Physical size: 1080x2280 Physical density: 440
+    9  ---- people, a stand-in for WhatsApp, and the version out now
+   11   should be loaded. Notifying the device.
+   89  14 people
+   90  rming Streamed Install
+Success
+   92  nn.kuephone/.MainActivity
+TotalTime: 0
+WaitTime: 44
+Complete
+  176  ['8:41 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  176  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  180  accessibility on in the version out now: attributes:{id=0, touchExplorationEnabled=false, serviceHandlesDoubleTap=false, requestMultiFingerGestures=false, requestTwoFingerPassthrough=false, sendMotionEventsEnabledfalse, displayMagnificationEnabled=false, autoclickEnabled=false, nonInteractiveUiTimeout=0, interactiveUiTimeout=0, installedServiceCount=4, magnificationModes={0=1}, magnificationCapabilities=3, audioDescriptionByDefaultEnabled=false, magnificationFollowTypingEnabled=true, alwaysOnMagnificationEnabled=true}
+     Bound services:{Service[label=KuePhone, feedbackType[FEEDBACK_GENERIC], capabilities=0, eventTypes=TYPE_ANNOUNCEMENT, notificationTimeout=1000, requestA11yBtn=false]}
+     Enabled services:{{art.kquinn.kuephone/a
+  180  ---- updated to the new one
+  183  rming Streamed Install
+Success
+  184  ['versionName=0.1.9001']
+  193  {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  193  PASS the photos fill their places | {'dialx': '{&quot;-1004&quot;:5}', 'dialp': '{&quot;-1004&quot;:4}', 'dialw': '{}'}
+  195  PASS everyone is there, by their whole name | ['8:42 pm', 'Fri 1 January', '100', 'Full', 'Settings', 'Quick dial', 'A', 'Ann', 'C', 'Christopher', 'D', 'Dan', 'E', 'Eva', 'J', 'Joe', 'L', 'Liz', 'M', 'Maeve', 'M', 'Max', 'N', 'Niamh', 'O', 'Oisin', 'R', 'Ruth', 'S', 'Sam', 'S', 'Sinead', 'T', 'Tom', 'Add', 'Phone', 'Voice', 'Messages']
+  195  ---- calling
+  201  PASS asks which | ['8:42 pm', 'Settings', 'Ruth', 'S', 'Sam', 'Phone', 'Voice', 'Messages', 'M', 'Call Maeve?', 'No', 'Phone', 'WhatsApp']
+  207  PASS rings by WhatsApp | (['content://com.android.contacts/data/16'], 'topResumedActivity=ActivityRecord{735e4e1 u0 com.whatsapp/.Voip t116}\nFailed to write while dumping service activity: Broken pipe')
+  225     nothing called Ann ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  227  FAIL one only on the phone has the plain question | ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  246     nothing called Call ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  250  PASS rings by phone | topResumedActivity=ActivityRecord{41e36be u0 art.kquinn.kuephone/.CallActivity t117}
+  262  FAIL held: how they are called, ringtone, size, off | ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  282  FAIL then asks only that, by WhatsApp | ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  300     nothing called Call ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  302  FAIL and rings by it | []
+  332     nothing called Call ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  337  FAIL with calls taken away alone, it still rings in one go | ([], '')
+  367     nothing called Call ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  372  FAIL with all of calls taken away, Android asks | (['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End'], '')
+  390     nothing called Allow ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  409     nothing called Allow ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  412  FAIL and after the yes it rings by itself | ([], '')
+  413  ---- a WhatsApp call kept in KuePhone
+  413   should be loaded. Notifying the device.
+  413  accessibility after the update: attributes:{id=0, touchExplorationEnabled=false, serviceHandlesDoubleTap=false, requestMultiFingerGestures=false, requestTwoFingerPassthrough=false, sendMotionEventsEnabledfalse, displayMagnificationEnabled=false, autoclickEnabled=false, nonInteractiveUiTimeout=0, interactiveUiTimeout=0, installedServiceCount=4, magnificationModes={0=1}, magnificationCapabilities=3, audioDescriptionByDefaultEnabled=false, magnificationFollowTypingEnabled=true, alwaysOnMagnificationEnabled=true}
+     Bound services:{Service[label=KuePhone, feedbackType[FEEDBACK_GENERIC], capabilities=1, eventTypes=, notificationTimeout=100, requestA11yBtn=false]}
+     Enabled services:{{art.kquinn.kuephone/art.kquinn.kuephone
+  413  PASS the helper is on again by itself after the update | attributes:{id=0, touchExplorationEnabled=false, serviceHandlesDoubleTap=false, requestMultiFingerGestures=false, requestTwoFingerPassthrough=false, sendMotionEventsEnabledfalse, displayMagnificationEnabled=false, autoclickEnabled=false, nonInteractiveUiTimeout=0, interactiveUiTimeout=0, installedServiceCount=4, magnificationModes={0=1}, magnificationCapabilities=3, audioDescriptionByDefaultEnabled=false, magnificationFollowTypingEnabled=true, alwaysOnMagnificationEnabled=true}
+     Bound services:{Service[label=KuePhone, feedbackType[FEEDBACK_GENERIC], capabilities=1, eventTypes=, notificationTimeout=100, requestA11yBtn=false]}
+     Enabled services:{{art.kquinn.kuephone/art.kquinn.kuephone
+  431  FAIL a person's card offers it | ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  450     nothing called Keep WhatsApp calls in KuePhone ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  454  FAIL and says what to switch on | ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  472     nothing called Open Accessibility ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  475  
+  511     nothing called Call ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  520  FAIL not set up, WhatsApp opens as it did | ['M', 'Maeve', 'WhatsApp', 'Ringing…', 'Mute', 'Speaker', 'End']
+  526  attributes:{id=0, touchExplorationEnabled=false, serviceHandlesDoubleTap=false, requestMultiFingerGestures=false, requestTwoFingerPassthrough=false, sendMotionEventsEnabledfalse, displayMagnificationEnabled=false, autoclickEnabled=false, nonInteractiveUiTimeout=0, interactiveUiTimeout=0, installedServiceCount=4, magnificationModes={0=1}, magnificationCapabilities=3, audioDescriptionByDefaultEnabled=false, magnificationFollowTypingEnabled=true, alwaysOnMagnificationEnabled=true}
+     Bound services:{Service[label=KuePhone, feedbackType[FEEDBACK_GENERIC], capabilities=1, eventTypes=, notificationTimeout=100, requestA11yBtn=false]}
+     Enabled services:{{art.kquinn.kuephone/art.kquinn.kuephone
+  873     nothing called Maeve []
+  931     no Call to tap []
+  987  
+  987  []
+  987  
+  987  FAIL the question was answered for them | 
+  987  FAIL KuePhone's page is in front, with its buttons | []
+  987  PASS nothing of the other app's is in sight | []
+  987  FAIL it says what WhatsApp says | []
+ 1047  FAIL answered: the time runs | []
+ 1391     nothing called Speaker []
+ 1454  FAIL Speaker | ('--------- beginning of main\n01-01 20:55:20.276 10424 10424 I STANDIN : far: answer', '')
+ 1796     nothing called Mute []
+ 1859  FAIL Mute | ([], '--------- beginning of main\n01-01 20:55:20.276 10424 10424 I STANDIN : far: answer')
+ 2201     nothing called Muted []
+ 2264  FAIL and back | ([], '--------- beginning of main\n01-01 20:55:20.276 10424 10424 I STANDIN : far: answer')
+ 2323  FAIL on the home screen there is a way back | []
+ 2383  FAIL and a tap on it goes back | 
+ 2383  FAIL the microphone was heard all along | []
+ 2726     nothing called End []
+ 2730  FAIL End ends it | --------- beginning of main
+01-01 20:55:20.276 10424 10424 I STANDIN : far: answer
+ 2730  FAIL and the home screen is back | 
+ 2787  FAIL with nothing left over it | []
+ 2787  the far end hangs up
+ 3132     nothing called Maeve []
+ 3190     no Call to tap []
+ 3193  
+ 3206  FAIL the page closes by itself as they hang up | 12.8 s, 
+ 3206  no answer, and its own page stays up behind
+ 3551     nothing called Maeve []
+ 3609     no Call to tap []
+ 3679  FAIL still the home screen is back | ('', [])
+ 3679  no internet
+ 4024     nothing called Maeve []
+ 4082     no Call to tap []
+ 4138  FAIL what it says instead is left in sight | ([], [])
+ 4140  a phone where the contact opens the chat
