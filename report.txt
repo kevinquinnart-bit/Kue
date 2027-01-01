@@ -1,0 +1,27 @@
+1 Jan 20:53:14  KuePhone started (0.1.9000)
+1 Jan 20:53:14  Rows of apps put on page 1 with that page's apps in them
+1 Jan 20:53:14  Android's record: no new endings since the last look
+1 Jan 20:53:14  daily backup kept: KuePhone-2027-01-01.json
+1 Jan 20:53:16  calendar for the dashboard: 0 events today and tomorrow (0 today). Calendars on the phone: none
+1 Jan 20:53:17  new app art.kquinn.kuephone: in your rows of apps
+1 Jan 20:53:17  new app com.whatsapp: in your rows of apps
+1 Jan 20:53:17  filed 20 apps that were in no folder: Calendar in Office, Camera in Photos & Camera, Chrome in Browsers, Clock in Tools, Contacts in Phone & Messages, Drive in Office, Files in Tools, Gmail in Office, Google in Google, KuePhone in Kue, Maps in Travel, Messages in Phone & Messages, Phone in Phone & Messages, Photos in Photos & Camera, Settings in Developer, TMoble in Tools, Voice Search in Google, WhatsApp in Phone & Messages, YouTube in Music & Video, YT Music in Music & Video
+1 Jan 20:53:18  health connect steps one by one: The coroutine scope left the composition
+1 Jan 20:53:18  health connect steps: The coroutine scope left the composition
+1 Jan 20:53:18  calendar for the dashboard: 0 events today and tomorrow (0 today). Calendars on the phone: none
+1 Jan 20:53:18  phone folders made one: Contacts, Messages, Phone, WhatsApp
+1 Jan 20:53:18  misc: moved 0
+1 Jan 20:53:18  Voice put in the dock
+1 Jan 20:53:18  misc after look-up: moved 0
+1 Jan 20:53:18  sorted 20 apps into 10 folders
+1 Jan 20:53:21  KuePhone started (0.1.9000)
+1 Jan 20:53:21  Android's record: no new endings since the last look
+1 Jan 20:53:22  misc after look-up: moved 0
+1 Jan 20:53:22  calendar for the dashboard: 0 events today and tomorrow (0 today). Calendars on the phone: none
+1 Jan 20:53:55  profile: Simple (by hand)
+1 Jan 20:54:41  KuePhone started (0.1.9001)
+1 Jan 20:54:41  Android ended KuePhone at 1 Jan 20:54:41: another reason Android didn't name · showing · memory 51 MB · Android says: [INVALID START] [INVALID START] killedByAm=true;No entry in mProcessNames;pendingStart=false;
+1 Jan 20:54:42  misc after look-up: moved 0
+1 Jan 20:58:27  KuePhone started (0.1.9001)
+1 Jan 20:58:27  Android ended KuePhone at 1 Jan 20:58:27: stopped by you (force stop or swiped away) · showing · memory 38 MB · Android says: [FORCE STOP] stop art.kquinn.kuephone due to from pid 10617
+1 Jan 20:58:28  misc after look-up: moved 0
